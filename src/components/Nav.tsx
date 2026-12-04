@@ -1,0 +1,73 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+
+const ICONS: Record<string, React.ReactNode> = {
+  home: <path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
+  trening: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>),
+  ekipa: (<><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5" /><circle cx="17.5" cy="9" r="2.5" /><path d="M16.5 14.6c2.5.2 4.3 2 5 5" /></>),
+  kviz: (<><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M8 9h8M8 13h8M8 17h5" /></>),
+  profil: (<><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4 4-6 8-6s7 2 8 6" /></>),
+  admin: (<><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z" /></>),
+};
+
+export const MAIN_ITEMS = [
+  { href: '/', label: 'Početna', icon: 'home' },
+  { href: '/trening', label: 'Trening', icon: 'trening' },
+  { href: '/ekipa', label: 'Ekipa', icon: 'ekipa' },
+  { href: '/kviz', label: 'Kviz', icon: 'kviz' },
+];
+
+function Icon({ name, size = 22 }: { name: string; size?: number }) {
+  return (
+    <svg aria-hidden width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      {ICONS[name]}
+    </svg>
+  );
+}
+
+function isActive(path: string, href: string) {
+  return href === '/' ? path === '/' : path.startsWith(href);
+}
+
+export function BottomNav() {
+  const path = usePathname();
+  return (
+    <nav aria-label="Glavna navigacija" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-line bg-bg/95 px-2 pb-[max(env(safe-area-inset-bottom),12px)] pt-2 backdrop-blur md:hidden">
+      {MAIN_ITEMS.map((it) => {
+        const active = isActive(path, it.href);
+        return (
+          <Link key={it.href} href={it.href} aria-current={active ? 'page' : undefined}
+            className={`flex min-h-[52px] flex-col items-center justify-center gap-1 text-[12px] ${active ? 'font-semibold text-red-text' : 'text-muted'}`}>
+            <Icon name={it.icon} />
+            {it.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+export function SideNav({ isAdmin, name }: { isAdmin: boolean; name: string }) {
+  const path = usePathname();
+  const items = [...MAIN_ITEMS, { href: '/profil', label: 'Profil', icon: 'profil' }, ...(isAdmin ? [{ href: '/admin', label: 'Upravljanje', icon: 'admin' }] : [])];
+  return (
+    <aside className="sticky top-0 hidden h-dvh w-[240px] shrink-0 flex-col gap-2 border-r border-line px-4 py-8 md:flex">
+      <div className="mb-6 px-3">
+        <div className="h-display text-[20px]">De Ligt Akademija</div>
+        <div className="text-[13px] text-muted">{name}</div>
+      </div>
+      {items.map((it) => {
+        const active = isActive(path, it.href);
+        return (
+          <Link key={it.href} href={it.href} aria-current={active ? 'page' : undefined}
+            className={`flex min-h-[44px] items-center gap-3 rounded-[12px] px-3 text-[15px] ${active ? 'bg-surface font-semibold text-red-text' : 'text-text-soft hover:bg-surface'}`}>
+            <Icon name={it.icon} size={20} />
+            {it.label}
+          </Link>
+        );
+      })}
+    </aside>
+  );
+}

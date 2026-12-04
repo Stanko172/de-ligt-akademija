@@ -1,0 +1,40 @@
+import 'server-only';
+import Anthropic from '@anthropic-ai/sdk';
+
+export const MODELS = {
+  /** jeftin i brz – AI sudac */
+  judge: process.env.ANTHROPIC_JUDGE_MODEL || 'claude-haiku-5-5',
+  /** čitanje prezentacija i generiranje pitanja */
+  extract: process.env.ANTHROPIC_EXTRACT_MODEL || 'claude-sonnet-5-5',
+};
+
+let client: Anthropic | null = null;
+
+export function ai() {
+  if (!process.env.ANTHROPIC_API_KEY) throw new Error('Nedostaje ANTHROPIC_API_KEY');
+  client ??= new Anthropic();
+  return client;
+}
+
+export function hasAi() {
+  return !!process.env.ANTHROPIC_API_KEY;
+}
+
+/** Pozovi model i vrati JSON prema shemi. */
+export async function askJson<T>(opts: {
+  model: string;
+  system: string;
+  content: Anthropic.MessageParam['content'];
+  schema: Record<string, unknown>;
+  maxTokens?: number;
+}): Promise<T> {
+  const res = await ai().messages.create({
+    model: opts.model,
+    max_tokens: opts.maxTokens ?? 1024,
+    system: opts.system,
+    messages: [{ role: 'user', content: opts.content }],
+    output_config: { format: { type: 'json_schema', schema: opts.schema } },
+  });
+  const text = res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
+  return JSON.parse(text) as T;
+}

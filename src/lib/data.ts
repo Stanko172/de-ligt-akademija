@@ -1,0 +1,204 @@
+import 'server-only';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { knownCounts, pickDaily, type DailyPick, type QuestionLite } from './daily';
+import { startOfWeek, streak, topicStats, type TopicStat } from './progress';
+import type { ReviewState } from './srs';
+import { TOPICS } from './topics';
+
+export type Question = {
+  id: number;
+  prompt: string;
+  answer: string;
+  accepted: string[];
+  explanation: string | null;
+  format: string;
+  options: string[] | null;
+  correct_option: number | null;
+  list_items: { answer: string; accepted?: string[] }[] | null;
+  revealed_item: string | null;
+  needs_full_name: boolean;
+  image_url: string | null;
+  topics: string[];
+  trick: string | null;
+  difficulty: number;
+  source_url: string | null;
+  source_label: string | null;
+  verified: boolean;
+  status: 'draft' | 'active' | 'archived';
+  origin: string;
+  upload_id: number | null;
+  created_at: string;
+  published_at: string | null;
+};
+
+export const QUESTION_FIELDS =
+  'id,prompt,answer,accepted,explanation,format,options,correct_option,list_items,revealed_item,needs_full_name,image_url,topics,trick,difficulty,source_url,source_label,verified,status,origin,upload_id,created_at,published_at';
+
+export type ReviewRow = ReviewState & { user_id: string; question_id: number };
+
+export const DAILY_SIZE = 10;
+
+function todayStart(tz = 'Europe/Sarajevo') {
+  const now = new Date();
+  const local = now.toLocaleString('en-US', { timeZone: tz });
+  const diff = now.getTime() - new Date(local).getTime();
+  const d = new Date(local);
+  d.setHours(0, 0, 0, 0);
+  return new Date(d.getTime() + diff);
+}
+
+export async function attemptsToday(sb: SupabaseClient, userId: string) {
+  const { count } = await sb
+    .from('attempts')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', userId)
+    .gte('created_at', todayStart().toISOString());
+  return count ?? 0;
+}
+
+/** Supabase vraća najviše 1000 redaka po upitu, pa čitamo u stranicama. */
+async function fetchAll<T>(query: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>) {
+  const out: T[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await query(from, from + 999);
+    if (error) throw error;
+    out.push(...(data ?? []));
+    if (!data || data.length < 1000) return out;
+  }
+}
+
+async function allActiveLite(sb: SupabaseClient) {
+  return fetchAll<QuestionLite>((a, b) => sb.from('questions').select('id,topics,created_at,published_at').eq('status', 'active').order('id').range(a, b));
+}
+
+async function allReviews(sb: SupabaseClient) {
+  return fetchAll<ReviewRow>((a, b) => sb.from('reviews').select('*').order('user_id').order('question_id').range(a, b));
+}
+
+export async function myTopicStats(sb: SupabaseClient, userId: string, questions?: QuestionLite[], reviews?: ReviewRow[]) {
+  const qs = questions ?? (await allActiveLite(sb));
+  const rs = (reviews ?? (await allReviews(sb))).filter((r) => r.user_id === userId);
+  const qt = new Map(qs.map((q) => [q.id, q.topics]));
+  return topicStats(TOPICS, qt, rs);
+}
+
+/** Dnevni trening; `extra` = dodatna runda nakon što je dnevna gotova. */
+export async function buildTraining(
+  sb: SupabaseClient,
+  me: { id: string; focus_topics: string[] },
+  opts: { extra?: boolean; topic?: string } = {},
+): Promise<{ questions: (Question & { reason: DailyPick['reason'] })[]; doneToday: number }> {
+  const [qs, reviews, doneToday] = await Promise.all([allActiveLite(sb), allReviews(sb), attemptsToday(sb, me.id)]);
+  const myReviews = new Map(reviews.filter((r) => r.user_id === me.id).map((r) => [r.question_id, r]));
+  const stats = await myTopicStats(sb, me.id, qs, reviews);
+  const weakTopics = stats
+    .filter((s) => s.seen > 0)
+    .sort((a, b) => a.mastery - b.mastery)
+    .map((s) => s.topic);
+
+  const remaining = opts.extra || opts.topic ? DAILY_SIZE : Math.max(0, DAILY_SIZE - doneToday);
+  if (remaining === 0) return { questions: [], doneToday };
+
+  const pool = opts.topic ? qs.filter((q) => q.topics.includes(opts.topic!)) : qs;
+  const picks = pickDaily({
+    questions: pool,
+    myReviews,
+    teamKnown: knownCounts(reviews, me.id),
+    weakTopics: opts.topic ? [opts.topic] : weakTopics,
+    focusTopics: me.focus_topics,
+    size: remaining,
+    seed: opts.extra ? Date.now() : undefined,
+  });
+  if (!picks.length) return { questions: [], doneToday };
+
+  const { data } = await sb.from('questions').select(QUESTION_FIELDS).in('id', picks.map((p) => p.id));
+  const byId = new Map(((data ?? []) as Question[]).map((q) => [q.id, q]));
+  return {
+    questions: picks.flatMap((p) => (byId.has(p.id) ? [{ ...byId.get(p.id)!, reason: p.reason }] : [])),
+    doneToday,
+  };
+}
+
+export async function trainingDays(sb: SupabaseClient, userId: string) {
+  const since = new Date(Date.now() - 120 * 86400000).toISOString();
+  const { data } = await sb.from('attempts').select('created_at').eq('user_id', userId).gte('created_at', since);
+  return (data ?? []).map((a) => a.created_at as string);
+}
+
+export async function myStreak(sb: SupabaseClient, userId: string) {
+  return streak(await trainingDays(sb, userId));
+}
+
+export type WeekRecap = { answered: number; learnedThisWeek: number; days: number; learnedTotal: number };
+
+export async function weekRecap(sb: SupabaseClient, userId: string): Promise<WeekRecap> {
+  const since = startOfWeek().toISOString();
+  const [{ data: att }, { data: rev }] = await Promise.all([
+    sb.from('attempts').select('created_at').eq('user_id', userId).gte('created_at', since),
+    sb.from('reviews').select('learned_at').eq('user_id', userId).not('learned_at', 'is', null),
+  ]);
+  const days = new Set((att ?? []).map((a) => new Date(a.created_at).toLocaleDateString('en-CA', { timeZone: 'Europe/Sarajevo' })));
+  return {
+    answered: att?.length ?? 0,
+    learnedThisWeek: (rev ?? []).filter((r) => r.learned_at >= since).length,
+    learnedTotal: rev?.length ?? 0,
+    days: days.size,
+  };
+}
+
+export type NextQuiz = {
+  id: number;
+  starts_at: string;
+  venue: string;
+  note: string | null;
+  rsvps: { user_id: string; status: 'dolazim' | 'mozda' | 'ne'; reason: string | null }[];
+};
+
+export async function nextQuiz(sb: SupabaseClient): Promise<NextQuiz | null> {
+  const from = new Date(Date.now() - 6 * 3600000).toISOString();
+  const { data } = await sb
+    .from('quizzes')
+    .select('id,starts_at,venue,note,rsvps(user_id,status,reason)')
+    .gte('starts_at', from)
+    .order('starts_at')
+    .limit(1)
+    .maybeSingle();
+  return (data as NextQuiz | null) ?? null;
+}
+
+export type TeamMember = { id: string; display_name: string; stats: TopicStat[] };
+
+export async function teamOverview(sb: SupabaseClient) {
+  const [qs, reviews, { data: profiles }] = await Promise.all([
+    allActiveLite(sb),
+    allReviews(sb),
+    sb.from('profiles').select('id,display_name').order('display_name'),
+  ]);
+  const qt = new Map(qs.map((q) => [q.id, q.topics]));
+  const members: TeamMember[] = (profiles ?? []).map((p) => ({
+    id: p.id,
+    display_name: p.display_name,
+    stats: topicStats(TOPICS, qt, reviews.filter((r) => r.user_id === p.id)),
+  }));
+  // slijepe točke: teme gdje nitko nije barem Solidno
+  const blind = TOPICS.filter((t) => !members.some((m) => {
+    const s = m.stats.find((x) => x.topic === t);
+    return s && (s.level === 'Jak' || s.level === 'Solidno');
+  }));
+  const questionCount = new Map(TOPICS.map((t) => [t, qs.filter((q) => q.topics.includes(t)).length]));
+  return { members, blind, questionCount };
+}
+
+export function formatQuizDate(iso: string) {
+  const d = new Date(iso);
+  const day = d.toLocaleDateString('hr-HR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Sarajevo' });
+  const time = d.toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Sarajevo' });
+  return { day: day.charAt(0).toUpperCase() + day.slice(1), time };
+}
+
+export function daysUntil(iso: string) {
+  const fmt = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Europe/Sarajevo' });
+  const a = new Date(fmt(new Date()));
+  const b = new Date(fmt(new Date(iso)));
+  return Math.round((+b - +a) / 86400000);
+}

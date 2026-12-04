@@ -1,26 +1,78 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Derbi tema – samo tamna */
+@theme {
+  --color-bg: #141416;
+  --color-surface: #1f1f23;
+  --color-surface-2: #26262b;
+  --color-line: #2e2e34;
+  --color-line-strong: #45454f;
+  --color-text: #f2f2f4;
+  --color-text-soft: #cfcfd6;
+  --color-muted: #a6a6ae;
+  --color-red: #d02f3c;
+  --color-red-hover: #b82733;
+  --color-red-text: #ff7b84;
+  --color-ok: #5fd08a;
+  --color-warn: #f2b45c;
+  --font-sans: Inter, system-ui, sans-serif;
+  --font-display: "Space Grotesk", Inter, sans-serif;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-bg);
+  }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  body {
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a {
+    color: var(--color-red-text);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-red-text);
+    outline-offset: 2px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@utility btn {
+  @apply inline-flex min-h-[52px] items-center justify-center gap-2 rounded-[14px] px-6 text-[16px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-red text-white hover:bg-red-hover;
+}
+@utility btn-ghost {
+  @apply btn border border-line-strong bg-transparent font-semibold text-text hover:bg-surface;
+}
+@utility btn-sm {
+  @apply min-h-[40px] rounded-[10px] px-4 text-[14px];
+}
+@utility card {
+  @apply rounded-[20px] bg-surface p-5;
+}
+@utility field {
+  @apply w-full rounded-[12px] border border-line-strong bg-bg px-4 py-3 text-[16px] text-text placeholder:text-muted focus:border-red-text focus:outline-none;
+}
+@utility label {
+  @apply text-[14px] font-semibold text-text-soft;
+}
+@utility eyebrow {
+  @apply text-[13px] font-semibold uppercase tracking-[0.08em] text-red-text;
+}
+@utility h-display {
+  font-family: var(--font-display);
+  @apply font-bold;
+}
+@utility chip {
+  @apply inline-flex items-center rounded-full bg-surface px-3 py-1 text-[13px] font-semibold text-red-text;
+}
+@utility row-link {
+  @apply flex min-h-[64px] items-center gap-3 border-b border-line text-text;
 }
