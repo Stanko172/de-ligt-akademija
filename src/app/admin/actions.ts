@@ -315,7 +315,7 @@ export async function publishUpload(uploadId: number) {
 // ───────────────────────── AI provjera kvalitete ─────────────────────────
 
 /** Ocijeni do 20 aktivnih pitanja koja još nemaju AI ocjenu. Vraća koliko ih je ostalo. */
-export async function rateUnrated(): Promise<{ rated: number; left: number }> {
+export async function rateUnrated(): Promise<{ rated: number; left: number; error?: string }> {
   await requireAdmin();
   const admin = createAdminClient();
   const { data } = await admin
@@ -335,6 +335,7 @@ export async function rateUnrated(): Promise<{ rated: number; left: number }> {
   }
   const { count } = await admin.from('questions').select('id', { count: 'exact', head: true }).in('status', ['active', 'draft']).is('quality', null);
   revalidatePath('/admin/pitanja');
+  if (qs.length && !rated) return { rated, left: count ?? 0, error: 'AI nije odgovorio. Provjeri Anthropic API ključ i stanje kredita (Plans & Billing).' };
   return { rated, left: count ?? 0 };
 }
 
