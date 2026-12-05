@@ -1,32 +1,28 @@
-import Link from 'next/link';
 import { Pager, pageParam } from '@/components/Pager';
-import { QualityBadge } from '@/components/QualityBadge';
 import { requireAdmin } from '@/lib/auth';
 import { FLAG_LABELS, type FlagReason } from '@/lib/flags';
-import { QuestionActions } from '../_components/QuestionActions';
-import { MarkReviewed, ResolveButtons, SendToAi } from './ResolveButtons';
+import { ReviewCard, type ReviewItem } from './ReviewCard';
 
-// AI obrada prijava ide kroz server akcije ove stranice
+// AI radnje (preformulacija, ponovno slanje) idu kroz server akcije ove stranice
 export const maxDuration = 120;
 
-type Flag = { reason: FlagReason; note: string | null; created_at: string; resolved_at: string | null; ai_action: { action: string; note: string; at: string } | null; profiles: { display_name: string } | null };
-type Row = { id: number; prompt: string; answer: string; status: string; quality: { verdict: string; note: string } | null; previous_version: unknown; question_flags: Flag[] };
+type Flag = { reason: FlagReason; note: string | null; resolved_at: string | null; reviewed_at: string | null; ai_action: { action: string; note: string; at: string } | null; profiles: { display_name: string } | null };
+type Row = { id: number; prompt: string; answer: string; status: string; previous_version: { prompt: string; answer: string } | null; question_flags: Flag[] };
 
 const PER = 10;
-const ACTION = { rewrite: 'AI je preformulirao', archive: 'AI je maknuo iz treninga', keep: 'AI je ostavio kako je' } as const;
-const FIELDS = 'id,prompt,answer,status,quality,previous_version,question_flags!inner(reason,note,created_at,resolved_at,reviewed_at,ai_action,profiles(display_name))';
+const FIELDS = 'id,prompt,answer,status,previous_version,question_flags!inner(reason,note,resolved_at,reviewed_at,ai_action,profiles(display_name))';
 
-function Flags({ flags }: { flags: Flag[] }) {
-  return (
-    <ul className="flex flex-col gap-1">
-      {flags.map((f, idx) => (
-        <li key={idx} className="text-[14px] text-text-soft">
-          <strong className="text-text">{FLAG_LABELS[f.reason]}</strong>
-          {f.note ? ` – „${f.note}”` : ''} <span className="text-muted">· {f.profiles?.display_name ?? ''}</span>
-        </li>
-      ))}
-    </ul>
-  );
+function toItem(q: Row): ReviewItem {
+  const ai = q.question_flags.map((f) => f.ai_action).filter(Boolean).at(-1) ?? null;
+  return {
+    id: q.id,
+    prompt: q.prompt,
+    answer: q.answer,
+    status: q.status,
+    prev: q.previous_version ? { prompt: q.previous_version.prompt, answer: q.previous_version.answer } : null,
+    ai,
+    flags: q.question_flags.map((f) => ({ reason: FLAG_LABELS[f.reason] ?? f.reason, note: f.note, who: f.profiles?.display_name ?? '' })),
+  };
 }
 
 export default async function Prijave({ searchParams }: { searchParams: Promise<{ str?: string }> }) {
@@ -45,62 +41,28 @@ export default async function Prijave({ searchParams }: { searchParams: Promise<
   ]);
 
   return (
-    <div className="flex flex-col gap-8">
-      <div>
+    <div className="flex max-w-[860px] flex-col gap-8">
+      <div className="flex flex-col gap-1">
         <h1 className="h-display text-[28px]">Prijave</h1>
-        <p className="mt-1 text-[15px] text-muted">
-          AI sam rješava prijavljena pitanja. Ovdje vidiš što je napravio; ako je u redu, klikni Pregledano i nestaje s popisa.
-        </p>
+        <p className="text-[15px] text-muted">AI sam rješava prijavljena pitanja. Pogledaj što je napravio i klikni „U redu”.</p>
       </div>
 
       {!!open?.length && (
-      <section className="flex flex-col gap-3">
-        <h2 className="text-[17px] font-semibold">AI još radi ili nije uspio ({open.length})</h2>
-        <ul className="flex flex-col">
-          {(open ?? []).map((q) => (
-            <li key={q.id} className="flex flex-col gap-3 border-b border-line py-5">
-              <p className="line-clamp-4 whitespace-pre-line text-[15px]">{q.prompt}</p>
-              <p className="text-[15px] font-semibold">{q.answer}</p>
-              <p className="text-[13px] text-muted">Izvan treninga dok AI ne riješi · #{q.id}</p>
-              <Flags flags={q.question_flags} />
-              <div className="flex flex-wrap gap-2">
-                <SendToAi id={q.id} />
-                <ResolveButtons id={q.id} />
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
+        <section className="flex flex-col gap-3">
+          <h2 className="text-[13px] font-semibold uppercase tracking-wide text-warn">Čeka AI · {open.length}</h2>
+          {open.map((q) => <ReviewCard key={`o${q.id}`} item={{ ...toItem(q), ai: null }} />)}
+        </section>
       )}
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-[17px] font-semibold">AI je riješio</h2>
-        {!done?.length && <p className="text-[15px] text-text-soft">Sve je pregledano.</p>}
-        <ul className="flex flex-col">
-          {(done ?? []).map((q) => {
-            const handled = q.question_flags.filter((f) => f.ai_action);
-            const last = handled[handled.length - 1]?.ai_action;
-            return (
-              <li key={q.id} className="flex flex-col gap-3 border-b border-line py-5">
-                {last && (
-                  <p className="text-[14px]">
-                    <strong className={last.action === 'rewrite' ? 'text-ok' : last.action === 'archive' ? 'text-red-text' : 'text-text'}>{ACTION[last.action as keyof typeof ACTION] ?? last.action}</strong>
-                    <span className="text-text-soft"> – {last.note}</span>
-                  </p>
-                )}
-                <p className="whitespace-pre-line text-[15px]">{q.prompt}</p>
-                <p className="text-[15px] font-semibold">{q.answer}</p>
-                <Flags flags={handled} />
-                <QualityBadge quality={q.quality} withNote={q.quality?.verdict !== 'ok'} />
-                <p className="text-[13px] text-muted">{q.status === 'active' ? 'U treningu' : q.status === 'archived' ? 'Maknuto' : q.status} · #{q.id} · <Link href={`/admin/pitanja/${q.id}?back=/admin/prijave`}>detalji</Link></p>
-                <div className="flex flex-wrap items-start gap-2">
-                  <MarkReviewed id={q.id} />
-                </div>
-                <QuestionActions id={q.id} status={q.status} hasPrevious={!!q.previous_version} back="/admin/prijave" />
-              </li>
-            );
-          })}
-        </ul>
+        <h2 className="text-[13px] font-semibold uppercase tracking-wide text-muted">Za pregled · {count ?? 0}</h2>
+        {!done?.length && (
+          <div className="card flex flex-col items-center gap-1 py-10 text-center">
+            <span className="text-[28px]" aria-hidden>✓</span>
+            <p className="text-[15px] text-text-soft">Sve je pregledano.</p>
+          </div>
+        )}
+        {(done ?? []).map((q) => <ReviewCard key={q.id} item={toItem(q)} />)}
         <Pager page={page} total={count ?? 0} perPage={PER} href={(p) => `/admin/prijave?str=${p}`} />
       </section>
     </div>
