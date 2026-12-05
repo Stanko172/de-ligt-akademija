@@ -208,7 +208,7 @@ function Association({ prompt, solutions, reveal }: { prompt: string; solutions:
     <div className="flex flex-col gap-4">
       <h1 className="h-display text-[22px] leading-snug md:text-[26px]">Asocijacija</h1>
       {(() => {
-        const hint = prompt.split('\n').map((l) => l.trim()).filter((l) => l && !/^[A-D]\s*[:)]/.test(l) && !/^asocijacija:?$/i.test(l)).join(' ');
+        const hint = prompt.split('\n').map((l) => l.trim()).filter((l) => l && !/^[A-D]\s*[:)]/.test(l) && !/^asocijacija:?$/i.test(l)).join(' ').replace(/^asocijacija\s*[–:-]\s*/i, '');
         return hint ? <p className="-mt-2 text-[14.5px] leading-snug text-text-soft">{hint}</p> : null;
       })()}
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
