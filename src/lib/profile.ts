@@ -15,4 +15,6 @@ export const PROFILE = `Profil ekipe (iz njihovih ocjena):
 - Najbolje: poznata priča, a pitanje o manje poznatom sudioniku (sudac, asistent, jedini gol, obranjeni penal).
 - Suho "tko je zabio?" bez dodatne činjenice o igraču je preteško; dodaj jedan trag koji pomaže a ne otkriva. Opis poput "lagani udarac" nije trag.
 - Ne pitaj očitu stranu priče (npr. koja reprezentacija je štrajkala zbog Anelke); pitaj manje poznatog sudionika iste priče.
+- Glavna formula: poznati trenutak + manje poznat sudionik + jedna činjenica o njemu koja se pamti.
+- Uljez je često prelagan; radije ABC s mamcem.
 - Navijačka scena rijetko.`;

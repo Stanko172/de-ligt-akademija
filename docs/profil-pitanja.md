@@ -50,6 +50,13 @@ Sažetak tri kruga ocjenjivanja (probni set, Set 2, Set 3). Ovo je recept za dob
 - Uljez s Bobanom (nikad Premier liga) je prelagan, jer se zna da je igrao u Italiji.
 - Naturalizirani reprezentativci (Sammir) su prelagani.
 
+## Glavno pravilo (Set 8: 12 od 16 Taman)
+
+- **Formula koja radi: poznati trenutak + manje poznat sudionik + jedna činjenica o njemu koja se pamti.**
+  Primjeri: Benaglio na golu kod Lewandowskog, Šmicerova zadnja utakmica za Liverpool, Balotellijeva jedina asistencija.
+- Bez te činjenice o igraču pitanje je "suho" i preteško (Basler, McAllister, Xabi Alonso u Setu 8).
+- Uljez je dvaput zaredom bio prelagan; bolje ABC s mamcem.
+
 ## Asocijacija
 
 - Konačno rješenje mora biti **manje poznat igrač**. Prosinečki je prelagan.
