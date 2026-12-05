@@ -1,6 +1,5 @@
 import 'server-only';
 import { askJson, hasAi, MODELS } from './ai';
-import { createAdminClient } from './supabase/admin';
 
 export type FactInput = {
   prompt: string;
@@ -113,36 +112,4 @@ export async function factCheck(qs: FactInput[], signal?: AbortSignal): Promise<
     }),
   );
   return out;
-}
-
-/** Provjeri činjenice svih pitanja jednog pokretanja i odmah primijeni: ispravi ili makni iz treninga (stara verzija ostaje za "Vrati"). */
-export async function factCheckRun(runId: number) {
-  const admin = createAdminClient();
-  const { data } = await admin
-    .from('questions')
-    .select('id,prompt,answer,accepted,explanation,format,options,correct_option,list_items,lineup,status,quality')
-    .eq('generation_run_id', runId)
-    .in('status', ['active', 'draft']);
-  const rows = data ?? [];
-  const results = await factCheck(rows as FactInput[]);
-  let fixed = 0;
-  let removed = 0;
-  const notes: string[] = [];
-  for (let i = 0; i < rows.length; i++) {
-    const q = rows[i];
-    const r = results[i];
-    if (!r || r.verdict === 'tocno') continue;
-    const previous_version = { prompt: q.prompt, answer: q.answer, accepted: q.accepted, explanation: q.explanation, options: q.options, correct_option: q.correct_option, status: q.status, quality: q.quality };
-    const quality = { ...(q.quality ?? {}), note: `Provjera činjenica: ${r.problem}`, checked_at: new Date().toISOString() };
-    if (r.verdict === 'netocno') {
-      await admin.from('questions').update({ status: 'archived', previous_version, quality }).eq('id', q.id);
-      removed++;
-      notes.push(`✕ #${q.id} ${q.answer}: ${r.problem}`);
-    } else {
-      await admin.from('questions').update({ prompt: r.prompt, answer: r.answer || q.answer, explanation: r.explanation || q.explanation, previous_version, quality }).eq('id', q.id);
-      fixed++;
-      notes.push(`✎ #${q.id} ${q.answer}: ${r.problem}`);
-    }
-  }
-  return { checked: results.filter(Boolean).length, total: rows.length, fixed, removed, notes };
 }

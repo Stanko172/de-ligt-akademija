@@ -52,12 +52,3 @@ export async function stopRun(id: number) {
   await supabase.from('generation_runs').update({ cancel_requested: true }).eq('id', id).eq('status', 'running');
 }
 
-/** Jača provjera činjenica za sva pitanja jednog pokretanja: ispravi ili makni (stara verzija ostaje). */
-export async function factCheckRunAction(runId: number) {
-  await requireAdmin();
-  const { factCheckRun } = await import('@/lib/factcheck');
-  const r = await factCheckRun(runId);
-  const { revalidatePath } = await import('next/cache');
-  revalidatePath(`/admin/generator/${runId}`);
-  return r;
-}
