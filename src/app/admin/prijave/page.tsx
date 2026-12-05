@@ -48,19 +48,19 @@ export default async function Prijave({ searchParams }: { searchParams: Promise<
       <div>
         <h1 className="h-display text-[28px]">Prijave</h1>
         <p className="mt-1 text-[15px] text-muted">
-          Kad netko u treningu prijavi pitanje, AI ga sam popravi, makne ili ostavi. Tvoja prijava ide AI-ju odmah, a prijave ekipe kad ih se skupe dvije. Ovdje vidiš što je AI napravio i možeš vratiti staru verziju.
+          AI sam rješava prijavljena pitanja. Ovdje vidiš što je napravio i možeš vratiti staru verziju.
         </p>
       </div>
 
+      {!!open?.length && (
       <section className="flex flex-col gap-3">
-        <h2 className="text-[17px] font-semibold">Čeka ({open?.length ?? 0})</h2>
-        {!open?.length && <p className="text-[15px] text-text-soft">Ništa ne čeka.</p>}
+        <h2 className="text-[17px] font-semibold">AI još radi ili nije uspio ({open.length})</h2>
         <ul className="flex flex-col">
           {(open ?? []).map((q) => (
             <li key={q.id} className="flex flex-col gap-3 border-b border-line py-5">
               <p className="line-clamp-4 whitespace-pre-line text-[15px]">{q.prompt}</p>
               <p className="text-[15px] font-semibold">{q.answer}</p>
-              <p className="text-[13px] text-muted">{q.status === 'flagged' ? 'Maknuto iz treninga – AI još nije riješio (ili nije uspio)' : 'Još u treningu – čeka drugu prijavu'} · #{q.id}</p>
+              <p className="text-[13px] text-muted">Izvan treninga dok AI ne riješi · #{q.id}</p>
               <Flags flags={q.question_flags} />
               <div className="flex flex-wrap gap-2">
                 <SendToAi id={q.id} />
@@ -70,6 +70,7 @@ export default async function Prijave({ searchParams }: { searchParams: Promise<
           ))}
         </ul>
       </section>
+      )}
 
       <section className="flex flex-col gap-3">
         <h2 className="text-[17px] font-semibold">AI je riješio</h2>

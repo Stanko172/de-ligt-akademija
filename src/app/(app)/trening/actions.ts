@@ -5,7 +5,7 @@ import { getMe } from '@/lib/auth';
 import { normalize } from '@/lib/answers';
 import { listVerdict, localCheck, type Verdict } from '@/lib/check';
 import { QUESTION_FIELDS, type Question } from '@/lib/data';
-import { AUTO_HIDE_AT, FLAG_REASONS, type FlagReason } from '@/lib/flags';
+import { FLAG_REASONS, type FlagReason } from '@/lib/flags';
 import { judge } from '@/lib/judge';
 import { processOpenFlags } from '@/lib/rewrite';
 import { applyResult, type Result, type ReviewState } from '@/lib/srs';
@@ -74,7 +74,7 @@ async function addListAlias(q: Question, index: number, typed: string) {
   await createAdminClient().from('questions').update({ list_items: items }).eq('id', q.id);
 }
 
-/** Član prijavljuje loše pitanje. Adminova prijava odmah ide AI-ju; prijave ekipe idu AI-ju kad ih se skupi dovoljno. */
+/** Član prijavljuje loše pitanje; AI ga odmah u pozadini popravi, makne ili ostavi. */
 export async function flagQuestion(questionId: number, reason: FlagReason, note?: string): Promise<{ hidden: boolean; sentToAi: boolean }> {
   const me = await getMe();
   if (!me) throw new Error('Nisi prijavljen');
@@ -86,15 +86,8 @@ export async function flagQuestion(questionId: number, reason: FlagReason, note?
   );
   if (error) throw new Error(error.message);
 
+  // svaka prijava odmah ide AI-ju; dok ne odluči, pitanje je izvan treninga
   const admin = createAdminClient();
-  const { count } = await admin
-    .from('question_flags')
-    .select('id', { count: 'exact', head: true })
-    .eq('question_id', questionId)
-    .is('resolved_at', null);
-  const go = me.profile.role === 'admin' || (count ?? 0) >= AUTO_HIDE_AT;
-  if (!go) return { hidden: false, sentToAi: false };
-  // makni iz treninga dok AI ne odluči, pa AI u pozadini popravi, arhivira ili vrati pitanje
   await admin.from('questions').update({ status: 'flagged' }).eq('id', questionId).eq('status', 'active');
   after(() => processOpenFlags(questionId));
   return { hidden: true, sentToAi: true };

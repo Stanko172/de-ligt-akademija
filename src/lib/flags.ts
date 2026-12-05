@@ -8,6 +8,3 @@ export const FLAG_LABELS: Record<FlagReason, string> = {
   nejasno: 'Nejasno pitanje',
   drugo: 'Nešto drugo',
 };
-
-/** Koliko različitih članova mora prijaviti pitanje da ono samo izađe iz treninga. Admin ga miče odmah. */
-export const AUTO_HIDE_AT = 2;

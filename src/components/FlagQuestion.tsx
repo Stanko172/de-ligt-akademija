@@ -27,7 +27,7 @@ export function FlagQuestion({ questionId }: { questionId: number }) {
   if (state === 'sent') {
     return (
       <p role="status" className="animate-enter text-[13px] text-muted">
-        {toAi ? 'Poslano AI-ju. Popravit će, maknuti ili ostaviti pitanje; što je napravio vidiš u Upravljanje → Prijave.' : 'Hvala, javljeno.'}
+        {toAi ? 'Poslano AI-ju, on će to riješiti.' : 'Hvala, javljeno.'}
       </p>
     );
   }
