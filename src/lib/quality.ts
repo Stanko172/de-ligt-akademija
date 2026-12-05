@@ -17,7 +17,7 @@ Za svako pitanje vrati jednu ocjenu:
 - "suho": "tko je zabio/tko je bio" bez ijedne dodatne činjenice o odgovoru koja pomaže.
 - "sumnjivo": ZNAŠ da je odgovor ili neka činjenica netočna (napiši koja i koja je točna), ili je pitanje dvosmisleno (više točnih odgovora). Ne označavaj "sumnjivo" samo zato što nešto ne možeš sam provjeriti – tada ocjenjuj ostalo kao da je točno.
 "note": jedna kratka rečenica na hrvatskom: zašto, i ako nije "ok", kako popraviti. Budi strog, ali ne cjepidlači: ako je dovoljno dobro, "ok".
-Karijera (tablica klubova s nastupima i golovima) i Postava (igralište s brojevima dresova) su sami po sebi trag – za njih NIKAD "suho"; ocjenjuj samo je li igrač/utakmica prepoznatljiva (prelagano = zvijezda, pretesko = nitko ga ne zna).
+Karijera (tablica klubova s nastupima i golovima), Postava (igralište s brojevima dresova) i Slika (grb ili stadion uz kratko "Čiji je ovo grb?") su sami po sebi trag – za njih NIKAD "suho"; ocjenjuj samo je li igrač/utakmica prepoznatljiva (prelagano = zvijezda, pretesko = nitko ga ne zna).
 
 ${PROFILE}`;
 

@@ -312,7 +312,7 @@ export function QuestionBody({ q, reveal, hits }: Props) {
       {q.image_url && (
         <figure className="flex flex-col gap-1.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={q.image_url} alt="Slika uz pitanje" className="max-h-[340px] w-full rounded-[18px] bg-surface object-cover" />
+          <img src={q.image_url} alt="Slika uz pitanje" className="max-h-[340px] w-full rounded-[18px] bg-white/95 object-contain p-4" />
           {(q.image_url.includes('wikimedia.org') || q.image_url.includes('/storage/v1/object/public/slike/')) && <figcaption className="text-[11px] text-muted">Slika: Wikimedia Commons (slobodna licenca)</figcaption>}
         </figure>
       )}

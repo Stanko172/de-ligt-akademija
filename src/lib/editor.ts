@@ -60,7 +60,7 @@ async function editOneInner(q: Row): Promise<string> {
   }
 
   // karijera i postava su tablica/igralište s točnim podacima – ne prerađuju se tekstom; ako nisu taman, maknu se
-  if (q.format === 'Karijera' || q.format === 'Postava') {
+  if (q.format === 'Karijera' || q.format === 'Postava' || q.format === 'Slika') {
     await remove(`${verdict}: ${q.quality?.note ?? ''}`);
     return `✕ #${q.id} ${q.answer}: ${verdict} (${q.format.toLowerCase()} se ne prerađuje)`;
   }
