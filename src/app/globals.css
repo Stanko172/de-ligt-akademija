@@ -30,10 +30,6 @@
     color: var(--color-text);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
-    /* iPhone: kad je aplikacija na početnom zaslonu, sadržaj ne smije ići ispod sata i notcha */
-    padding-top: env(safe-area-inset-top);
-    padding-left: env(safe-area-inset-left);
-    padding-right: env(safe-area-inset-right);
   }
 
   a {
