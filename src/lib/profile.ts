@@ -6,4 +6,8 @@ export const PROFILE = `Profil ekipe (iz njihovih ocjena):
 - Bez golih brojeva (broj dresa, bodovi) – pitaj za osobu ili događaj.
 - Asocijacija: konačno rješenje je igrač; rješenje stupca nikad nije napisano u tom stupcu; rješenje stupca ne mora biti klub (nadimak, rekord, događaj); najteži pojmovi prvi.
 - Damoklov mač: 6–11 stavki, otkrivena je najopskurnija.
+- Jedan jak trag je dovoljan; ne gomilaj tragove od kojih svaki sam otkriva odgovor.
+- Dobro: anegdote i rekordi s pričom, ABC s pametnim mamcem, "zadnji prije…". Uljez s legendama kluba je prelagan, uljez bez sidra pretežak.
+- Asocijacija završava manje poznatim igračem (ne Prosinečki, Džeko, Rakitić).
+- Damoklov mač smije otkriti dvije najopskurnije stavke.
 - Navijačka scena rijetko.`;

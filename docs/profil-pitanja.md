@@ -21,7 +21,19 @@ Sažetak tri kruga ocjenjivanja (probni set, Set 2, Set 3). Ovo je recept za dob
 - **Goli brojevi** (broj dresa, bodovi): pitaj za osobu ili događaj, broj ide u objašnjenje.
 - **Navijačka scena**: rijetko i općenito.
 
+## Stil (Set 4)
+
+- **Jedan jak trag je dovoljan.** Ne gomilaj tragove koji svaki sam otkriva odgovor
+  ("najbolji strijelac prošle sezone" + "ime po djedu" je previše).
+- **Anegdote i rekordi s pričom** prolaze (Salenko, Ahn i Perugia).
+- **ABC s pametnim mamcem** prolazi (Petrić i Švicarska). "Uljez" s legendama kluba je prelagan,
+  a "uljez" bez sidra (vratari strijelci) pretežak.
+- **"Zadnji prije…"** prolazi (Šimić prije Mandžukića).
+- **Damoklov mač** smije otkriti dvije najopskurnije stavke (Bilić: Al-Fateh i Al-Ittihad).
+
 ## Asocijacija
+
+- Konačno rješenje mora biti **manje poznat igrač**. Prosinečki je prelagan.
 
 - Konačno rješenje je **igrač**.
 - Rješenje stupca **ne smije biti napisano među pojmovima** tog stupca.
