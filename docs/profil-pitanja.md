@@ -39,6 +39,17 @@ Sažetak tri kruga ocjenjivanja (probni set, Set 2, Set 3). Ovo je recept za dob
 - **Najbolje prolazi poznata priča s pitanjem o manje poznatom sudioniku**
   (sudac kod Šimunićeva trećeg žutog, Şükürov jedini gol na SP-u, El-Hadaryjev obranjeni penal).
 
+## Kut pitanja (Set 7)
+
+- **Suho pitanje "tko je zabio?" je preteško** ako nema još jednu činjenicu o tom igraču
+  (Papa Bouba Diop, Dempsey). Dodaj jedan trag koji pomaže, ali ne otkriva odgovor.
+- **"Lagani udarac" i slični opisi nisu trag.** Trag mora biti činjenica.
+- **Ne pitaj očitu stranu priče.** Pitanje "koja reprezentacija je štrajkala zbog Anelke" je prelagano,
+  jer svi znaju da je Anelka Francuz. Bolje pitati za manje poznatog sudionika iste priče.
+- **Rekord bez "kuke" je pretežak** (Lewandowski protiv kojeg kluba). Pitanje treba vezati uz sudionika ili detalj koji se pamti.
+- Uljez s Bobanom (nikad Premier liga) je prelagan, jer se zna da je igrao u Italiji.
+- Naturalizirani reprezentativci (Sammir) su prelagani.
+
 ## Asocijacija
 
 - Konačno rješenje mora biti **manje poznat igrač**. Prosinečki je prelagan.

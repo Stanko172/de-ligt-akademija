@@ -13,4 +13,6 @@ export const PROFILE = `Profil ekipe (iz njihovih ocjena):
 - Razdoblje: otprilike 1994.–2015.; starije od toga je predaleko.
 - Igrač barem srednje poznat; potpuno nepoznati (Ali Dia, Arveladze) su preteški. Karijere hrvatskih reprezentativaca su prelagane.
 - Najbolje: poznata priča, a pitanje o manje poznatom sudioniku (sudac, asistent, jedini gol, obranjeni penal).
+- Suho "tko je zabio?" bez dodatne činjenice o igraču je preteško; dodaj jedan trag koji pomaže a ne otkriva. Opis poput "lagani udarac" nije trag.
+- Ne pitaj očitu stranu priče (npr. koja reprezentacija je štrajkala zbog Anelke); pitaj manje poznatog sudionika iste priče.
 - Navijačka scena rijetko.`;
