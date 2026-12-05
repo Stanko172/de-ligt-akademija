@@ -31,6 +31,14 @@ Sažetak tri kruga ocjenjivanja (probni set, Set 2, Set 3). Ovo je recept za dob
 - **"Zadnji prije…"** prolazi (Šimić prije Mandžukića).
 - **Damoklov mač** smije otkriti dvije najopskurnije stavke (Bilić: Al-Fateh i Al-Ittihad).
 
+## Razdoblje i poznatost (Set 6)
+
+- **Slatka točka: otprilike 1994.–2015.**, igrači i događaji koje je ekipa gledala. 1956. (Trautmann) je predaleko.
+- **Igrač mora biti barem srednje poznat.** Ali Dia i Arveladze su previše nepoznati čak i uz jake tragove.
+- **Karijere hrvatskih reprezentativaca** (Jelavić) su prelagane, jer ih ekipa zna napamet.
+- **Najbolje prolazi poznata priča s pitanjem o manje poznatom sudioniku**
+  (sudac kod Šimunićeva trećeg žutog, Şükürov jedini gol na SP-u, El-Hadaryjev obranjeni penal).
+
 ## Asocijacija
 
 - Konačno rješenje mora biti **manje poznat igrač**. Prosinečki je prelagan.
