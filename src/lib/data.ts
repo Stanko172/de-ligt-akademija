@@ -71,8 +71,9 @@ async function fetchAll<T>(query: (from: number, to: number) => PromiseLike<{ da
   }
 }
 
+// pitanja s oznakom "provjeri točnost" ne idu u trening dok ih generator ne provjeri
 async function allActiveLite(sb: SupabaseClient) {
-  return fetchAll<QuestionLite>((a, b) => sb.from('questions').select('id,topics,created_at,published_at').eq('status', 'active').order('id').range(a, b));
+  return fetchAll<QuestionLite>((a, b) => sb.from('questions').select('id,topics,created_at,published_at').eq('status', 'active').or('quality.is.null,quality->>verdict.neq.sumnjivo').order('id').range(a, b));
 }
 
 async function allReviews(sb: SupabaseClient) {

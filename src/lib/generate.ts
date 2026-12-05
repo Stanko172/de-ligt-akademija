@@ -3,7 +3,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { ai, MODELS } from './ai';
 import { normalize } from './answers';
 import { fullRecipe, learnFromFeedback } from './learning';
-import { factCheck } from './factcheck';
+import { factCheck, verifySuspect } from './factcheck';
 import { rateQuestions } from './quality';
 import { createAdminClient } from './supabase/admin';
 import { FORMATS, TOPICS } from './topics';
@@ -439,6 +439,17 @@ export async function runStage(runId: number): Promise<boolean> {
             n++;
           }
           if (n) log.add(`   Usput ocijenjeno ${n} starijih pitanja bez AI ocjene.`);
+        }
+        // pitanja označena "provjeri točnost" prolaze jaču provjeru činjenica (bez ručnog posla)
+        try {
+          const v = await verifySuspect(36, log.signal());
+          if (v.checked) {
+            log.add(`   Provjereno ${v.checked} sumnjivih pitanja: ${v.ok} točno, ${v.fixed} ispravljeno, ${v.removed} maknuto.`);
+            for (const n of v.notes) log.add(`      ${n}`);
+          }
+        } catch (e) {
+          if (e instanceof Cancelled || log.abort.signal.aborted) throw e;
+          log.add(`   Provjera sumnjivih preskočena (${e instanceof Error ? e.message : 'greška'}).`);
         }
         return next('topic', { index: 0 });
       }
