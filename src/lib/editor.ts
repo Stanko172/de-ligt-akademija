@@ -2,6 +2,7 @@ import 'server-only';
 import type { Question } from './data';
 import { askJson, MODELS } from './ai';
 import { factCheck, type FactInput } from './factcheck';
+import { careerPrompt, wikiCareer } from './wiki';
 import { aiEditQuestion } from './rewrite';
 import { createAdminClient } from './supabase/admin';
 
@@ -128,27 +129,15 @@ export async function upgradeOne(q: Row): Promise<string> {
     await admin.from('questions').update({ lineup, previous_version: snap(q) }).eq('id', q.id);
     return `✎ #${q.id} ${q.lineup?.title ?? q.answer}: dodani brojevi dresova`;
   }
-  // Transfer put → Karijera s nastupima i golovima
-  const out = await askJson<{ sure: boolean; prompt: string; note: string }>({
-    model: MODELS.extract,
-    thinking: 'on',
-    maxTokens: 16000,
-    system: `Ti si nogometni statističar. Za zadanog igrača napiši karijeru kao infobox na Wikipediji, TOČNO u ovom obliku:
-Karijera:
-2003–2004 Brotnjo 14 (2)
-2004 → Željezničar (pos.) 14 (3)
-Reprezentacija:
-2004–2006 Hrvatska U-21 12 (3)
-2006–2014 Hrvatska 40 (3)
-Samo seniorski klubovi, nastupi i golovi u prvenstvu kao na Wikipediji. Dio "Reprezentacija:" samo ako je igrao za reprezentaciju (uključujući mlade selekcije). Bez imena igrača i bez pitanja na kraju. Ako brojke ne znaš pouzdano, "sure": false.`,
-    schema: UPGRADE_SCHEMA,
-    content: `Igrač: ${q.answer}\nPoznati put klubova: ${q.prompt}`,
-  });
-  if (!out.sure || !out.prompt.trim()) return archive('Karijeru s brojkama nije moguće pouzdano složiti.');
-  const next = { ...(q as unknown as FactInput), format: 'Karijera', prompt: out.prompt.trim() };
-  const [f] = await factCheck([next]);
-  if (!f || f.verdict === 'netocno') return archive(`Karijera nije prošla provjeru: ${f?.problem ?? 'provjera nije uspjela'}`);
-  const prompt = f.verdict === 'ispravljeno' && f.prompt ? f.prompt : next.prompt;
-  await admin.from('questions').update({ format: 'Karijera', prompt, previous_version: snap(q) }).eq('id', q.id);
-  return `✎ #${q.id} ${q.answer}: transfer-put pretvoren u karijeru`;
+  // Transfer put → Karijera: tablica s Wikipedije (klubovi, nastupi, golovi, reprezentacija)
+  let c: Awaited<ReturnType<typeof wikiCareer>> = null;
+  try {
+    c = await wikiCareer(q.answer);
+  } catch {}
+  if (!c) return archive('Na Wikipediji nema karijere za ovog igrača.');
+  await admin
+    .from('questions')
+    .update({ format: 'Karijera', prompt: careerPrompt(c), source_url: `https://en.wikipedia.org/wiki/${encodeURIComponent(c.title.replace(/ /g, '_'))}`, source_label: 'Wikipedia', previous_version: snap(q) })
+    .eq('id', q.id);
+  return `✎ #${q.id} ${q.answer}: transfer-put pretvoren u karijeru (Wikipedia)`;
 }

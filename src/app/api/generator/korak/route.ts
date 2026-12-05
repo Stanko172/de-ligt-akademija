@@ -14,7 +14,10 @@ export async function POST(req: Request) {
   const origin = new URL(req.url).origin;
   after(async () => {
     try {
-      const more = await runStage(runId);
+      // kratki koraci idu jedan za drugim u istom pozivu (manje predaja = manje šanse da se krug izgubi)
+      const t0 = Date.now();
+      let more = await runStage(runId);
+      while (more && Date.now() - t0 < 40_000) more = await runStage(runId);
       if (more) await kickStage(origin, runId);
     } catch (e) {
       // ako se sljedeći korak ne pokrene, admin stranica ga nastavi (resumeIfStalled)

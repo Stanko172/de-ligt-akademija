@@ -5,6 +5,7 @@ import { normalize } from './answers';
 import { fullRecipe, learnFromFeedback } from './learning';
 import { editOne, pendingForEditor, pendingUpgrades, upgradeOne } from './editor';
 import { factCheck } from './factcheck';
+import { careerPrompt, wikiCareer } from './wiki';
 import { rateQuestions } from './quality';
 import { createAdminClient } from './supabase/admin';
 import { FORMATS, GEN_FORMATS, TOPICS } from './topics';
@@ -104,6 +105,7 @@ type Generated = {
   lineup?: { title?: string; formation: string; players: { name: string; number?: number; hidden?: boolean }[] } | null;
   image_wiki?: string;
   image_url?: string;
+  career_wiki?: string;
 };
 
 type PlanItem = { topic: string; n: number; news?: number };
@@ -152,6 +154,7 @@ function clean(raw: Partial<Generated>, topic: string): Generated | null {
     kind: raw.kind === 'vijest' ? 'vijest' : 'znanje',
     lineup: format === 'Postava' ? { title: raw.lineup?.title ? String(raw.lineup.title) : undefined, formation, players } : null,
     image_wiki: format === 'Slika' ? String(raw.image_wiki) : undefined,
+    career_wiki: format === 'Karijera' ? String(raw.career_wiki || raw.answer) : undefined,
     ...(format === 'Postava'
       ? {
           list_items: players.filter((p) => p.hidden).map((p) => ({ answer: p.name, accepted: [p.name.split(' ').at(-1)!].filter((x) => x !== p.name) })),
@@ -163,29 +166,29 @@ function clean(raw: Partial<Generated>, topic: string): Generated | null {
 
 /** Slobodna slika (Wikimedia Commons) za članak na Wikipediji – samo slobodne licence. Vraća URL ili razlog zašto nema. */
 async function wikiImage(title: string): Promise<{ url: string } | { why: string }> {
-  let why = 'nema slobodne slike';
+  const whys: string[] = [];
   for (const lang of ['en', 'hr']) {
     try {
       const url = `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1&prop=pageimages&piprop=thumbnail|name&pithumbsize=1200&pilicense=free&titles=${encodeURIComponent(title)}`;
       const res = await fetch(url, { headers: { 'user-agent': 'DeLigtAkademija/1.0 (https://de-ligt-akademija.vercel.app; kviz trening)', 'api-user-agent': 'DeLigtAkademija/1.0' }, signal: AbortSignal.timeout(8000) });
       if (!res.ok) {
-        why = `${lang}: HTTP ${res.status}`;
+        whys.push(`${lang}: HTTP ${res.status}`);
         continue;
       }
       const j = (await res.json()) as { query?: { pages?: { missing?: boolean; thumbnail?: { source?: string } }[] } };
       const page = j.query?.pages?.[0];
       if (!page || page.missing) {
-        why = `${lang}: nema članka`;
+        whys.push(`${lang}: nema članka`);
         continue;
       }
       const src = page.thumbnail?.source; // sličica u 1200 px je uvijek jpg/png, i kad je izvornik svg ili tif
       if (src && /\.(jpe?g|png|webp)$/i.test(src)) return { url: src };
-      why = src ? `${lang}: format slike` : `${lang}: članak nema slobodnu glavnu sliku`;
+      whys.push(src ? `${lang}: format slike` : `${lang}: članak nema slobodnu glavnu sliku`);
     } catch (e) {
-      why = `${lang}: ${e instanceof Error ? e.message : 'greška'}`;
+      whys.push(`${lang}: ${e instanceof Error ? e.message : 'greška'}`);
     }
   }
-  return { why };
+  return { why: whys.join(' · ') || 'nema slobodne slike' };
 }
 
 /** Sličnost dva teksta (trigrami, 0–1) – za duplikate unutar istog kruga. */
@@ -211,14 +214,14 @@ FORMATI (kako točno napisati svaki):
 - Otvoreno: pitanje s pomoćnom činjenicom, jedan odgovor.
 - ABC: "options": ["A) …","B) …","C) …","D) …"], "correct_option": indeks; jedan opcija je mamac.
 - Tragovi: 3–4 traga u prompt, od težeg prema lakšem, svaki u svom redu.
-- Karijera (kao infobox na Wikipediji): prompt počinje redom "Karijera:", pa svaki klub u svom redu TOČNO ovako: "GODINE KLUB NASTUPI (GOLOVI)", npr. "2003–2004 Brotnjo 14 (2)"; posudba: "2006 → Lokeren (pos.) 10 (1)". Samo seniorski klubovi (bez omladinskih), najmanje 4. Ako je igrao za reprezentaciju (i mlade selekcije), dodaj red "Reprezentacija:" pa svaku selekciju u svom redu istim oblikom, npr. "2004–2006 Hrvatska U-21 12 (3)", "2006–2014 Hrvatska 40 (3)". Ako nije igrao za reprezentaciju, izostavi taj dio. Brojke kao na Wikipediji (samo prvenstvo).
+- Karijera (tablica kao infobox na Wikipediji): izaberi igrača sa zanimljivim putem (puno klubova, egzotične postaje, balkanski putnik). "career_wiki": točan naslov njegovog članka na engleskoj Wikipediji; "prompt": "Karijera:" (tablicu s klubovima, nastupima, golovima i reprezentacijom aplikacija sama preuzme s Wikipedije, pa brojke ne pišeš ti).
 - Postava: poznata utakmica (finale, polufinale, kultna utakmica). "lineup": {"title": "Hrvatska – Francuska, polufinale SP 1998.", "formation": "3-5-2", "players": 11 igrača {"name", "number" (broj na dresu u toj utakmici, obavezno za svih 11), "hidden"}: vratar prvi, pa obrana, vezni red, napad (svaki red slijeva nadesno), 3–4 manje poznata ali pamtljiva igrača s "hidden": true}. Prompt npr. "Hrvatska u polufinalu SP-a 1998. protiv Francuske. Tko nedostaje u postavi?". answer i list_items popuni skrivenim igračima.
 - Slika: "image_wiki": točan naslov članka na engleskoj Wikipediji čija je glavna slika predmet pitanja – SAMO stadioni, trofeji, lopte, grbovi starih klubova, gradovi domaćini; NIKAD osobe. Prompt pita što je na slici uz pomoćnu činjenicu, npr. "Na ovom stadionu Hrvatska je 1998. … Koji je ovo stadion?" (ime ne smije biti u promptu).
 - Damoklov mač / Nabrajanje: "list_items": sve točne stavke; kod Damoklovog mača "revealed_item" je jedna otkrivena.
 - Asocijacija: 4 pojma u promptu, odgovor je ono što ih veže.
 
 Na kraju vrati SAMO JSON niz između <pitanja> i </pitanja>. Svaki element:
-{"prompt": "...", "answer": "...", "accepted": ["varijante: prezime, bez kvačica…"], "explanation": "kratki kontekst", "format": "${GEN_FORMATS.join('|')}", "options": [] , "correct_option": -1, "list_items": [], "revealed_item": "", "lineup": null, "image_wiki": "", "topics": ["tema"], "trick": "kratko: kut pitanja", "difficulty": 1-5, "source_url": "https://...", "kind": "vijest|znanje"}`;
+{"prompt": "...", "answer": "...", "accepted": ["varijante: prezime, bez kvačica…"], "explanation": "kratki kontekst", "format": "${GEN_FORMATS.join('|')}", "options": [] , "correct_option": -1, "list_items": [], "revealed_item": "", "lineup": null, "image_wiki": "", "career_wiki": "", "topics": ["tema"], "trick": "kratko: kut pitanja", "difficulty": 1-5, "source_url": "https://...", "kind": "vijest|znanje"}`;
 }
 
 /**
@@ -527,6 +530,27 @@ export async function runStage(runId: number): Promise<boolean> {
           const missing = pics.filter((q) => !q.image_url);
           for (const q of missing) fresh.splice(fresh.indexOf(q), 1);
           log.add(`Slike: ${pics.length - missing.length} pronađeno${missing.length ? `, ${missing.length} bez slobodne slike (izbačeno)` : ''}.`);
+        }
+
+        // karijere: tablicu (klubovi, nastupi, golovi, reprezentacija) uzmi s Wikipedije – točne brojke bez AI tokena
+        const careers = fresh.filter((q) => q.format === 'Karijera');
+        if (careers.length) {
+          await Promise.all(
+            careers.map(async (q) => {
+              try {
+                const c = await wikiCareer(q.career_wiki || q.answer);
+                if (c) {
+                  q.prompt = careerPrompt(c);
+                  q.source_url = `https://en.wikipedia.org/wiki/${encodeURIComponent(c.title.replace(/ /g, '_'))}`;
+                } else q.prompt = '';
+              } catch {
+                q.prompt = '';
+              }
+            }),
+          );
+          const bad = careers.filter((q) => !q.prompt);
+          for (const q of bad) fresh.splice(fresh.indexOf(q), 1);
+          log.add(`Karijere s Wikipedije: ${careers.length - bad.length}${bad.length ? `, ${bad.length} bez infoboxa (izbačeno: ${bad.map((q) => q.answer).join(', ')})` : ''}.`);
         }
 
         log.add(`Provjera činjenica (${fresh.length} pitanja)…`);
