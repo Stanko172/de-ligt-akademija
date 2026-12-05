@@ -106,6 +106,7 @@ type Generated = {
   image_wiki?: string;
   image_url?: string;
   career_wiki?: string;
+  columns?: { terms: string[]; solution: string; accepted?: string[] }[];
 };
 
 type PlanItem = { topic: string; n: number; news?: number };
@@ -140,6 +141,8 @@ function clean(raw: Partial<Generated>, topic: string): Generated | null {
   if (format === 'Transfer put') return null;
   if (format === 'Postava' && !lineOk) return null;
   if (format === 'Slika' && !raw.image_wiki) return null;
+  const columns = Array.isArray(raw.columns) ? raw.columns.filter((c) => c?.solution && Array.isArray(c.terms) && c.terms.filter(Boolean).length === 4) : [];
+  if (format === 'Asocijacija' && columns.length !== 4) return null;
   const topics = (raw.topics ?? []).filter((t) => (TOPICS as readonly string[]).includes(t));
   return {
     prompt: String(raw.prompt),
@@ -159,6 +162,12 @@ function clean(raw: Partial<Generated>, topic: string): Generated | null {
     lineup: format === 'Postava' ? { title: raw.lineup?.title ? String(raw.lineup.title) : undefined, formation, players } : null,
     image_wiki: format === 'Slika' ? String(raw.image_wiki) : undefined,
     career_wiki: format === 'Karijera' ? String(raw.career_wiki || raw.answer) : undefined,
+    ...(format === 'Asocijacija'
+      ? {
+          prompt: columns.map((c, k) => `${'ABCD'[k]}: ${c.terms.map((t) => String(t).trim()).join(' · ')}`).join('\n'),
+          list_items: columns.map((c) => ({ answer: String(c.solution), accepted: Array.isArray(c.accepted) ? c.accepted.map(String) : [] })),
+        }
+      : {}),
     ...(format === 'Postava'
       ? {
           list_items: players.filter((p) => p.hidden).map((p) => ({ answer: p.name, accepted: [p.name.split(' ').at(-1)!].filter((x) => x !== p.name) })),
@@ -222,10 +231,10 @@ FORMATI (kako točno napisati svaki):
 - Postava: poznata utakmica (finale, polufinale, kultna utakmica). "lineup": {"title": "Hrvatska – Francuska, polufinale SP 1998.", "formation": "3-5-2", "players": 11 igrača {"name", "number" (broj na dresu u toj utakmici, obavezno za svih 11), "hidden"}: vratar prvi, pa obrana, vezni red, napad (svaki red slijeva nadesno), 3–4 manje poznata ali pamtljiva igrača s "hidden": true}. Prompt npr. "Hrvatska u polufinalu SP-a 1998. protiv Francuske. Tko nedostaje u postavi?". answer i list_items popuni skrivenim igračima.
 - Slika: "image_wiki": točan naslov članka na engleskoj Wikipediji čija je glavna slika predmet pitanja – SAMO stadioni, trofeji, lopte, grbovi starih klubova, gradovi domaćini; NIKAD osobe. Prompt pita što je na slici uz pomoćnu činjenicu, npr. "Na ovom stadionu Hrvatska je 1998. … Koji je ovo stadion?" (ime ne smije biti u promptu).
 - Damoklov mač / Nabrajanje: "list_items": sve točne stavke; kod Damoklovog mača "revealed_item" je jedna otkrivena.
-- Asocijacija: 4 pojma u promptu, odgovor je ono što ih veže.
+- Asocijacija (kao na pub kvizu): "columns": točno 4 stupca, svaki {"terms": [4 pojma, najteži prvi], "solution": "rješenje stupca", "accepted": []}; 4 rješenja stupaca zajedno vode do konačnog rješenja, koje je "answer" (manje poznat igrač). Rješenje stupca nikad nije napisano među njegovim pojmovima. "prompt": "Asocijacija".
 
 Na kraju vrati SAMO JSON niz između <pitanja> i </pitanja>. Svaki element:
-{"prompt": "...", "answer": "...", "accepted": ["varijante: prezime, bez kvačica…"], "explanation": "kratki kontekst", "format": "${GEN_FORMATS.join('|')}", "options": [] , "correct_option": -1, "list_items": [], "revealed_item": "", "lineup": null, "image_wiki": "", "career_wiki": "", "topics": ["tema"], "trick": "kratko: kut pitanja", "difficulty": 1-5, "source_url": "https://...", "kind": "vijest|znanje"}`;
+{"prompt": "...", "answer": "...", "accepted": ["varijante: prezime, bez kvačica…"], "explanation": "kratki kontekst", "format": "${GEN_FORMATS.join('|')}", "options": [] , "correct_option": -1, "list_items": [], "revealed_item": "", "lineup": null, "image_wiki": "", "career_wiki": "", "columns": [], "topics": ["tema"], "trick": "kratko: kut pitanja", "difficulty": 1-5, "source_url": "https://...", "kind": "vijest|znanje"}`;
 }
 
 /**

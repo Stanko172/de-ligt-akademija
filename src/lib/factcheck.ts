@@ -72,7 +72,7 @@ const SCHEMA = {
 function describe(q: FactInput, i: number) {
   const parts = [`#${i} [${q.format}]${q.kind === 'vijest' ? ' (povod je svježa vijest)' : ''}`, `Pitanje: ${q.prompt}`, `Odgovor: ${q.answer}`];
   if (q.options?.length) parts.push(`Opcije: ${q.options.join(' | ')} (točna: ${q.correct_option ?? '?'})`);
-  if (q.list_items?.length) parts.push(`Sve stavke: ${q.list_items.map((x) => x.answer).join(', ')}`);
+  if (q.list_items?.length) parts.push(q.format === 'Asocijacija' ? `Rješenja stupaca A–D: ${q.list_items.map((x) => x.answer).join(' | ')} (provjeri da pojmovi stupca vode do rješenja i da rješenja vode do konačnog odgovora)` : `Sve stavke: ${q.list_items.map((x) => x.answer).join(', ')}`);
   if (q.lineup) parts.push(`Postava ${q.lineup.title ?? ''} (${q.lineup.formation}): ${q.lineup.players.map((p) => `${p.number ?? '?'} ${p.name}`).join(', ')} (brojevi su brojevi dresova u toj utakmici – provjeri i njih)`);
   if (q.explanation) parts.push(`Objašnjenje: ${q.explanation}`);
   return parts.join('\n');

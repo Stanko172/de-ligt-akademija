@@ -1,8 +1,11 @@
+'use client';
+
+import { useState } from 'react';
 import type { Question } from '@/lib/data';
 
 export type Lineup = { title?: string; formation: string; players: { name: string; number?: number; hidden?: boolean }[] };
 
-type Props = { q: Pick<Question, 'prompt' | 'format' | 'image_url'> & { lineup?: Lineup | null }; reveal?: boolean; hits?: string[] };
+type Props = { q: Pick<Question, 'prompt' | 'format' | 'image_url'> & Partial<Pick<Question, 'list_items' | 'revealed_item'>> & { lineup?: Lineup | null }; reveal?: boolean; hits?: string[] };
 
 const TITLE = 'h-display whitespace-pre-line text-[24px] leading-snug text-pretty md:text-[28px]';
 
@@ -167,11 +170,138 @@ function Pitch({ lineup, prompt, reveal, hits = [] }: { lineup: Lineup; prompt: 
   );
 }
 
+// ───────── Asocijacija (kao na pub kvizu): 4 stupca (A–D) po 4 pojma, najteži prvi; svaki stupac ima rješenje,
+// a 4 rješenja vode do konačnog. Zapis: "A: pojam · pojam · pojam · pojam" (stari zapis sa zarezima i dalje radi).
+export function assocColumns(prompt: string) {
+  return prompt
+    .split('\n')
+    .map((l) => l.trim())
+    .flatMap((l) => {
+      const m = l.match(/^([A-D])\s*[:)]\s*(.+)$/);
+      if (!m) return [];
+      const sep = m[2].includes('·') ? /\s*·\s*/ : /,\s*(?![^()]*\))/;
+      return [{ label: m[1], terms: m[2].split(sep).map((t) => t.trim()).filter(Boolean) }];
+    });
+}
+
+function Association({ prompt, solutions, reveal }: { prompt: string; solutions: string[]; reveal?: boolean }) {
+  const cols = assocColumns(prompt);
+  if (cols.length < 2) {
+    // stari oblik: nekoliko pojmova za jedno rješenje
+    const terms = prompt.split('\n').flatMap((l) => {
+      const m = l.trim().match(/^\d+[).]\s*(.+)$/);
+      return m ? [m[1]] : [];
+    });
+    if (terms.length < 2) return <h1 className={TITLE}>{prompt}</h1>;
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 className="h-display text-[22px] leading-snug md:text-[26px]">Što ih povezuje?</h1>
+        <div className="grid grid-cols-2 gap-2">
+          {terms.map((t, i) => (
+            <div key={i} className="flex min-h-[64px] items-center justify-center rounded-[14px] border border-line bg-surface px-3 py-2.5 text-center text-[15px] font-semibold leading-snug">{t}</div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      <h1 className="h-display text-[22px] leading-snug md:text-[26px]">Asocijacija</h1>
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+        {cols.map((c, k) => (
+          <div key={c.label} className="flex flex-col gap-1.5">
+            {c.terms.map((t, i) => (
+              <span key={i} className="flex min-h-[44px] items-center justify-center rounded-[10px] border border-line bg-surface px-2 py-1.5 text-center text-[13px] font-semibold leading-tight">
+                <span className="mr-1.5 text-[10px] font-bold text-muted">{c.label}{i + 1}</span>
+                {t}
+              </span>
+            ))}
+            <span
+              className={`flex min-h-[40px] items-center justify-center rounded-[10px] px-2 text-center text-[13px] font-bold ${reveal && solutions[k] ? 'bg-red/20 text-text' : 'border border-dashed border-red/40 text-red-text'}`}
+            >
+              {reveal && solutions[k] ? solutions[k] : `${c.label} = ?`}
+            </span>
+          </div>
+        ))}
+      </div>
+      {!reveal && <div className="rounded-[12px] border-2 border-dashed border-red/40 py-2.5 text-center text-[14px] font-bold text-red-text">Konačno rješenje = ?</div>}
+    </div>
+  );
+}
+
+// ───────── Tragovi: jedan po jedan, od najtežeg prema najlakšem
+function parseClues(prompt: string) {
+  const lines = prompt.split('\n').map((l) => l.trim()).filter(Boolean);
+  const clues = lines.flatMap((l) => {
+    const m = l.match(/^\d+[).]\s*(.+)$/);
+    return m ? [m[1]] : [];
+  });
+  if (clues.length < 2) return null;
+  const head = lines.filter((l) => !/^\d+[).]/.test(l)).join(' ');
+  return { title: head.replace(/^tragovi\s*[–:-]?\s*/i, '').trim() || 'Tko je to?', clues };
+}
+
+function Clues({ prompt, reveal }: { prompt: string; reveal?: boolean }) {
+  const c = parseClues(prompt);
+  const [shown, setShown] = useState(1);
+  if (!c) return <h1 className={TITLE}>{prompt}</h1>;
+  const n = reveal ? c.clues.length : shown;
+  return (
+    <div className="flex flex-col gap-4">
+      <h1 className="h-display text-[22px] leading-snug md:text-[26px]">{c.title}</h1>
+      <ol className="flex flex-col gap-2">
+        {c.clues.map((t, i) => (
+          <li
+            key={i}
+            className={`flex gap-3 rounded-[14px] border px-3.5 py-3 transition-all ${i < n ? 'border-line bg-surface animate-enter' : 'border-dashed border-line-strong'}`}
+          >
+            <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-bold ${i < n ? 'bg-red/25 text-red-text' : 'bg-surface-2 text-muted'}`}>{i + 1}</span>
+            <span className={`text-[15.5px] leading-snug ${i < n ? '' : 'select-none text-muted'}`}>{i < n ? t : `Trag ${i + 1} – ${i === c.clues.length - 1 ? 'najlakši' : 'lakši'}`}</span>
+          </li>
+        ))}
+      </ol>
+      {!reveal && shown < c.clues.length && (
+        <button type="button" onClick={() => setShown((s) => s + 1)} className="btn-ghost btn-sm self-start">
+          Otkrij trag {shown + 1}
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ───────── Nabrajanje / Damoklov mač: koliko stavki, i otkrivene stavke
+function ListPrompt({ prompt, total, revealed }: { prompt: string; total: number; revealed: string[] }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <h1 className={TITLE}>{prompt}</h1>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="rounded-full bg-red/20 px-3 py-1 text-[13px] font-bold text-red-text">{total} stavki</span>
+        {revealed.map((r) => (
+          <span key={r} className="rounded-full border border-line bg-surface px-3 py-1 text-[13px] font-semibold">
+            <span className="mr-1 text-ok">✓</span>
+            {r}
+          </span>
+        ))}
+        {revealed.length > 0 && <span className="text-[12px] text-muted">otkriveno</span>}
+      </div>
+    </div>
+  );
+}
+
+/** Otkrivene stavke Damoklovog mača ("Hertha, 1860 München"). */
+export function revealedItems(r?: string | null) {
+  return (r ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+}
+
 /** Tekst pitanja prikazan prema formatu: tablica karijere, lanac transfera, igralište za postavu, slika. */
 export function QuestionBody({ q, reveal, hits }: Props) {
   if (q.format === 'Karijera') return <Career prompt={q.prompt} />;
   if (q.format === 'Transfer put') return <Transfers prompt={q.prompt} />;
   if (q.format === 'Postava' && q.lineup?.players?.length) return <Pitch lineup={q.lineup} prompt={q.prompt} reveal={reveal} hits={hits} />;
+  if (q.format === 'Asocijacija') return <Association prompt={q.prompt} solutions={(q.list_items ?? []).map((x) => x.answer)} reveal={reveal} />;
+  if (q.format === 'Tragovi') return <Clues prompt={q.prompt} reveal={reveal} />;
+  if ((q.format === 'Nabrajanje' || q.format === 'Damoklov mač') && q.list_items?.length)
+    return <ListPrompt prompt={q.prompt} total={q.list_items.length} revealed={revealedItems(q.revealed_item)} />;
   return (
     <div className="flex flex-col gap-4">
       <h1 className={TITLE}>{q.prompt}</h1>

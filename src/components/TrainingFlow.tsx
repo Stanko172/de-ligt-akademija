@@ -8,11 +8,12 @@ import { localCheck, verdictToResult, type Verdict } from '@/lib/check';
 import type { Question } from '@/lib/data';
 import { isListFormat } from '@/lib/topics';
 import { FlagQuestion } from './FlagQuestion';
-import { QuestionBody } from './QuestionBody';
+import { checkText } from '@/lib/answers';
+import { assocColumns, QuestionBody, revealedItems } from './QuestionBody';
 
 type Q = Question & { reason?: string };
 
-type Outcome = { verdict: Verdict; typed: string; reason?: string; byAi?: boolean; listHits?: number[]; skipped?: boolean };
+type Outcome = { verdict: Verdict; typed: string; reason?: string; byAi?: boolean; listHits?: number[]; skipped?: boolean; colHits?: boolean[] };
 
 const VERDICT_UI: Record<Verdict, { label: string; color: string; seg: string; icon: string }> = {
   correct: { label: 'Točno', color: 'text-ok', seg: 'bg-ok', icon: '✓' },
@@ -33,6 +34,7 @@ export function TrainingFlow({ questions, moreHref }: { questions: Q[]; moreHref
   const [i, setI] = useState(0);
   const [phase, setPhase] = useState<'ask' | 'judging' | 'answer' | 'done'>(questions.length ? 'ask' : 'done');
   const [typed, setTyped] = useState('');
+  const [slots, setSlots] = useState<string[]>([]);
   const [outcomes, setOutcomes] = useState<(Outcome | undefined)[]>([]);
   const [learned, setLearned] = useState(0);
   const [saveError, setSaveError] = useState(false);
@@ -44,6 +46,19 @@ export function TrainingFlow({ questions, moreHref }: { questions: Q[]; moreHref
   const total = questions.length;
   const list = !!q && isListFormat(q.format) && !!q.list_items?.length;
   const current = outcomes[i];
+  // asocijacija: 4 stupca s rješenjima (list_items) + konačno rješenje (answer)
+  const assoc = !!q && q.format === 'Asocijacija' && (q.list_items?.length ?? 0) >= 2 && assocColumns(q.prompt).length === q.list_items!.length;
+  // kućice za odgovor: postava = jedna po skrivenom igraču (s brojem dresa), nabrajanje = jedna po stavki koju treba pogoditi
+  const slotLabels: string[] = !q
+    ? []
+    : q.format === 'Postava' && q.lineup?.players?.some((p) => p.hidden)
+      ? q.lineup.players.filter((p) => p.hidden).map((p) => (p.number ? `#${p.number}` : '?'))
+      : list
+        ? Array.from({ length: Math.max(1, q.list_items!.length - revealedItems(q.revealed_item).length) }, (_, k) => `${k + 1}.`)
+        : assoc
+          ? [...q.list_items!.map((_, k) => `${'ABCD'[k]} =`), 'Konačno']
+          : [];
+  const useSlots = slotLabels.length > 0 && slotLabels.length <= 14;
 
   useEffect(() => {
     // Na mobitelu ne otvaramo tipkovnicu sami – prvo se pročita pitanje. Na računalu fokus štedi klik.
@@ -78,6 +93,33 @@ export function TrainingFlow({ questions, moreHref }: { questions: Q[]; moreHref
     setPhase('answer');
   }
 
+  async function submitSlots() {
+    if (!slots.some((v) => v?.trim())) return submit('');
+    if (!assoc) return submit(slots.filter((v) => v?.trim()).join('\n'));
+    const cols = q.list_items!.map((it, k) => checkText(slots[k] ?? '', it.answer, it.accepted ?? []).verdict === 'correct');
+    const final = (slots[q.list_items!.length] ?? '').trim();
+    const typedAll = [...q.list_items!.map((_, k) => `${'ABCD'[k]}: ${slots[k] ?? ''}`), `Konačno: ${final}`].join(' | ');
+    const colsOk = cols.filter(Boolean).length;
+    const combine = (finalVerdict: Verdict, extra: Partial<Outcome> = {}) =>
+      finish({
+        verdict: finalVerdict === 'correct' ? 'correct' : colsOk >= 2 || finalVerdict === 'partial' ? 'partial' : 'wrong',
+        typed: typedAll,
+        reason: `${colsOk}/${cols.length} stupca${finalVerdict === 'correct' ? ' + konačno' : ''}`,
+        colHits: cols,
+        ...extra,
+      });
+    if (!final) return combine('wrong');
+    const local = localCheck(q, final);
+    if (!local.needsJudge) return combine(local.verdict);
+    setPhase('judging');
+    try {
+      const r = await judgeAnswer(q.id, final);
+      combine(r.verdict, { byAi: r.byAi, reason: r.byAi ? r.reason : undefined });
+    } catch {
+      combine(local.verdict);
+    }
+  }
+
   async function submit(value = typed) {
     const text = value.trim();
     if (!text) return finish({ verdict: 'wrong', typed: '', skipped: true });
@@ -94,6 +136,7 @@ export function TrainingFlow({ questions, moreHref }: { questions: Q[]; moreHref
 
   function next() {
     setTyped('');
+    setSlots([]);
     if (i + 1 >= total) return end();
     setI(i + 1);
     setPhase('ask');
@@ -148,7 +191,7 @@ export function TrainingFlow({ questions, moreHref }: { questions: Q[]; moreHref
           </div>
 
           <QuestionBody q={q} reveal={phase === 'answer'} hits={current?.listHits?.map((n) => q.list_items?.[n]?.answer ?? '')} />
-          {q.revealed_item && <p className="text-[15px] text-text-soft">{q.revealed_item.includes(',') ? 'Otkrivamo' : 'Otkrivamo jednog'}: <strong className="text-text">{q.revealed_item}</strong></p>}
+          {q.revealed_item && !list && <p className="text-[15px] text-text-soft">Otkrivamo: <strong className="text-text">{q.revealed_item}</strong></p>}
 
           <div className="flex-1" />
 
@@ -156,20 +199,46 @@ export function TrainingFlow({ questions, moreHref }: { questions: Q[]; moreHref
             q.format === 'ABC' && q.options ? (
               <div className="stagger grid gap-2.5">
                 {q.options.map((o, idx) => (
-                  <button key={idx} type="button" disabled={phase === 'judging'} onClick={() => submit('ABCDEFGH'[idx])} className="btn-ghost justify-start text-left">{o}</button>
+                  <button key={idx} type="button" disabled={phase === 'judging'} onClick={() => submit('ABCDEFGH'[idx])} className="btn-ghost min-h-14 justify-start gap-3 text-left">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-2 text-[14px] font-bold text-red-text">{'ABCDEFGH'[idx]}</span>
+                    <span className="text-[16px] font-semibold">{o.replace(/^[A-H]\)\s*/, '')}</span>
+                  </button>
                 ))}
                 <button type="button" onClick={() => submit('')} className="btn min-h-12 text-[15px] font-semibold text-muted">Ne znam</button>
               </div>
             ) : (
-              <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="flex flex-col gap-3">
-                {list ? (
+              <form onSubmit={(e) => { e.preventDefault(); if (useSlots) submitSlots(); else submit(); }} className="flex flex-col gap-3">
+                {useSlots ? (
+                  <div className={`grid gap-2 ${assoc ? 'grid-cols-2' : slotLabels.length > 1 ? 'grid-cols-1 sm:grid-cols-2' : ''}`}>
+                    {slotLabels.map((label, k) => {
+                      const isFinal = assoc && k === slotLabels.length - 1;
+                      return (
+                        <label key={k} className={`flex min-h-[50px] items-center gap-2 rounded-[14px] border border-line-strong bg-surface pl-2.5 pr-1 focus-within:border-red-text ${isFinal ? 'col-span-2 border-red/50' : ''}`}>
+                          <span className={`flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full px-1.5 text-[13px] font-bold tabular-nums ${isFinal ? 'bg-red/25 text-red-text' : 'bg-surface-2 text-text-soft'}`}>{label}</span>
+                          <input
+                            ref={k === 0 ? inputRef : undefined}
+                            value={slots[k] ?? ''}
+                            onChange={(e) => setSlots((cur) => { const n = [...cur]; n[k] = e.target.value; return n; })}
+                            placeholder={isFinal ? 'Konačno rješenje' : q.format === 'Postava' ? 'Igrač' : assoc ? 'Rješenje stupca' : 'Stavka'}
+                            className="min-w-0 flex-1 bg-transparent py-2 text-[16px] outline-none placeholder:text-muted"
+                            aria-label={isFinal ? 'Konačno rješenje' : `${label} odgovor`}
+                            autoComplete="off"
+                            autoCapitalize="words"
+                            enterKeyHint={k === slotLabels.length - 1 ? 'send' : 'next'}
+                            disabled={phase === 'judging'}
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
+                ) : list ? (
                   <textarea ref={inputRef} value={typed} onChange={(e) => setTyped(e.target.value)} rows={4} placeholder="Upiši stavke, svaku u svoj red ili odvojene zarezom" className="field bg-surface" aria-label="Tvoj odgovor" disabled={phase === 'judging'} />
                 ) : (
                   <input ref={inputRef} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Tvoj odgovor" className="field min-h-[54px] bg-surface" aria-label="Tvoj odgovor" autoComplete="off" autoCapitalize="words" enterKeyHint="send" disabled={phase === 'judging'} />
                 )}
                 <div className="grid grid-cols-[1fr_2fr] gap-2.5">
                   <button type="button" disabled={phase === 'judging'} onClick={() => submit('')} className="btn-ghost px-2">Ne znam</button>
-                  <button type="submit" disabled={phase === 'judging' || !typed.trim()} className="btn-primary">{phase === 'judging' ? (<><span aria-hidden className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />Provjeravam…</>) : 'Provjeri'}</button>
+                  <button type="submit" disabled={phase === 'judging' || (useSlots ? !slots.some((v) => v?.trim()) : !typed.trim())} className="btn-primary">{phase === 'judging' ? (<><span aria-hidden className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />Provjeravam…</>) : 'Provjeri'}</button>
                 </div>
               </form>
             )
@@ -185,7 +254,18 @@ export function TrainingFlow({ questions, moreHref }: { questions: Q[]; moreHref
                     <span className="rounded-full bg-surface-2 px-2.5 py-0.5 text-[13px] font-semibold text-text-soft">{current.reason}</span>
                   )}
                 </span>
-                {list ? (
+                {assoc ? (
+                  <div className="flex flex-col gap-2">
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {q.list_items!.map((it, k) => (
+                        <span key={k} className={`rounded-[10px] px-2.5 py-1.5 text-[14px] font-semibold ${current.colHits?.[k] ? 'bg-ok/15 text-ok' : 'bg-surface-2 text-text'}`}>
+                          {'ABCD'[k]} = {it.answer}
+                        </span>
+                      ))}
+                    </div>
+                    <span className="h-display text-[24px] text-text">{q.answer}</span>
+                  </div>
+                ) : list ? (
                   <ul className="flex flex-col gap-1">
                     {q.list_items!.map((it, idx) => {
                       const hit = current.listHits?.includes(idx);

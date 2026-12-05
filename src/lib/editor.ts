@@ -90,7 +90,7 @@ async function editOneInner(q: Row): Promise<string> {
 
 /** Pitanja u starim formatima: Transfer put (prelazi u Karijeru) i Postava bez brojeva dresova. */
 export async function pendingUpgrades(skip: number[], limit: number) {
-  const { data } = await createAdminClient().from('questions').select(COLS).in('status', ['active', 'draft']).in('format', ['Transfer put', 'Postava', 'Karijera']).limit(200);
+  const { data } = await createAdminClient().from('questions').select(COLS).in('status', ['active', 'draft']).in('format', ['Transfer put', 'Postava', 'Karijera', 'Asocijacija']).limit(200);
   return ((data ?? []) as unknown as Row[])
     .filter((q) => !skip.includes(q.id))
     .filter(
@@ -98,7 +98,9 @@ export async function pendingUpgrades(skip: number[], limit: number) {
         q.format === 'Transfer put' ||
         // karijera s Wikipedije bez reprezentacije (prva verzija je nije čitala) – osvježi, ne troši AI tokene
         (q.format === 'Karijera' && q.source_label === 'Wikipedia' && !/Reprezentacij/i.test(q.prompt)) ||
-        (q.format === 'Postava' && (q.lineup?.players ?? []).some((p) => !Number.isInteger(p.number))),
+        (q.format === 'Postava' && (q.lineup?.players ?? []).some((p) => !Number.isInteger(p.number))) ||
+        // asocijacija bez rješenja stupaca (stari zapis) – AI složi 4 stupca s rješenjima
+        (q.format === 'Asocijacija' && (q.list_items?.length ?? 0) !== 4),
     )
     .slice(0, limit);
 }
@@ -123,6 +125,38 @@ export async function upgradeOne(q: Row): Promise<string> {
     await admin.from('questions').update({ status: 'archived', previous_version: snap(q), quality: { verdict: 'sumnjivo', note, checked_at: now } }).eq('id', q.id);
     return `✕ #${q.id} ${q.answer}: ${note}`;
   };
+  if (q.format === 'Asocijacija') {
+    const out = await askJson<{ sure: boolean; columns: { terms: string[]; solution: string }[]; note: string }>({
+      model: MODELS.extract,
+      thinking: 'on',
+      maxTokens: 16000,
+      system: `Ti slažeš asocijacije za nogometni pub kviz: 4 stupca (A–D), svaki 4 pojma (najteži prvi) i rješenje stupca; 4 rješenja zajedno vode do konačnog rješenja.
+Rješenje stupca nikad nije napisano među njegovim pojmovima. Ako stupci već postoje, zadrži njihove pojmove i samo napiši točna rješenja; ako ne postoje (ili ih je manje od 4), složi ih od poznatih činjenica o konačnom rješenju.
+Samo činjenice u koje si siguran; ako nisi, "sure": false.`,
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['sure', 'columns', 'note'],
+        properties: {
+          sure: { type: 'boolean' },
+          note: { type: 'string' },
+          columns: {
+            type: 'array',
+            items: { type: 'object', additionalProperties: false, required: ['terms', 'solution'], properties: { terms: { type: 'array', items: { type: 'string' } }, solution: { type: 'string' } } },
+          },
+        },
+      },
+      content: `Konačno rješenje: ${q.answer}\nSadašnje pitanje:\n${q.prompt}${q.explanation ? `\nObjašnjenje: ${q.explanation}` : ''}`,
+    });
+    const cols = out.columns.filter((c) => c.solution && c.terms.length === 4);
+    if (!out.sure || cols.length !== 4) return archive('Asocijaciju nije moguće pouzdano složiti u 4 stupca.');
+    const prompt = cols.map((c, k) => `${'ABCD'[k]}: ${c.terms.join(' · ')}`).join('\n');
+    const list_items = cols.map((c) => ({ answer: c.solution, accepted: [] as string[] }));
+    const [f] = await factCheck([{ ...(q as unknown as FactInput), prompt, list_items }]);
+    if (!f || f.verdict === 'netocno') return archive(`Asocijacija nije prošla provjeru: ${f?.problem ?? 'provjera nije uspjela'}`);
+    await admin.from('questions').update({ prompt, list_items, previous_version: snap(q) }).eq('id', q.id);
+    return `✎ #${q.id} ${q.answer}: asocijacija složena u 4 stupca s rješenjima`;
+  }
   if (q.format === 'Postava') {
     const players = q.lineup?.players ?? [];
     const out = await askJson<{ sure: boolean; numbers: number[]; note: string }>({
