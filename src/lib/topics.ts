@@ -27,6 +27,19 @@ export const FORMATS = [
 
 export type Format = (typeof FORMATS)[number];
 
+/** Kako se format zove ekipi u aplikaciji (Transfer put se više ne prikazuje). */
+export const FORMAT_LABELS: Record<string, string> = {
+  Otvoreno: 'Otvorena pitanja',
+  ABC: 'ABC (4 ponuđena)',
+  Karijera: 'Karijere',
+  Postava: 'Postave (prvih 11)',
+  Slika: 'Slike',
+  Tragovi: 'Tragovi',
+  Asocijacija: 'Asocijacije',
+  Nabrajanje: 'Nabrajanje',
+  'Damoklov mač': 'Damoklov mač',
+};
+
 /** Formati koje generator piše ("Transfer put" je zamijenila Karijera s nastupima i golovima). */
 export const GEN_FORMATS = FORMATS.filter((f) => f !== 'Transfer put');
 

@@ -12,6 +12,7 @@ import { answeredRecently, knows, type ReviewState } from './srs';
 export type QuestionLite = {
   id: number;
   topics: string[];
+  format?: string;
   published_at: string | null;
   created_at: string;
 };

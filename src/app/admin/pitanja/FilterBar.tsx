@@ -5,7 +5,7 @@ import { useRef } from 'react';
 type Opt = Record<string, string>;
 
 /** Traka filtera: izbornici odmah filtriraju, pretraga na Enter. */
-export function FilterBar({ q, tema, status, ai, topics, statuses, aiOptions }: { q?: string; tema?: string; status?: string; ai?: string; topics: readonly string[]; statuses: Opt; aiOptions: Opt }) {
+export function FilterBar({ q, tema, format, status, ai, topics, formats, statuses, aiOptions }: { q?: string; tema?: string; format?: string; status?: string; ai?: string; topics: readonly string[]; formats: Opt; statuses: Opt; aiOptions: Opt }) {
   const ref = useRef<HTMLFormElement>(null);
   const submit = () => ref.current?.requestSubmit();
   const sel = 'min-h-11 rounded-[10px] border border-line-strong bg-bg px-3 text-[14px] text-text focus:border-red-text focus:outline-none';
@@ -18,6 +18,10 @@ export function FilterBar({ q, tema, status, ai, topics, statuses, aiOptions }: 
       <select name="tema" defaultValue={tema ?? ''} onChange={submit} className={sel} aria-label="Tema">
         <option value="">Sve teme</option>
         {topics.map((t) => <option key={t}>{t}</option>)}
+      </select>
+      <select name="format" defaultValue={format ?? ''} onChange={submit} className={sel} aria-label="Vrsta pitanja">
+        <option value="">Sve vrste</option>
+        {Object.entries(formats).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
       </select>
       <select name="status" defaultValue={status ?? 'active'} onChange={submit} className={sel} aria-label="Status">
         {Object.entries(statuses).map(([k, v]) => <option key={k} value={k}>{v}</option>)}

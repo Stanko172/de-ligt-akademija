@@ -1,19 +1,20 @@
 import Link from 'next/link';
 import { LevelPill, Meter, PageHeader, SectionTitle } from '@/components/ui';
 import { requireMember } from '@/lib/auth';
-import { attemptsToday, DAILY_SIZE, myTopicStats } from '@/lib/data';
+import { activeFormatCounts, attemptsToday, DAILY_SIZE, myTopicStats } from '@/lib/data';
+import { FORMAT_LABELS } from '@/lib/topics';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Trening() {
   const { supabase, profile } = await requireMember();
-  const [done, stats] = await Promise.all([attemptsToday(supabase, profile.id), myTopicStats(supabase, profile.id)]);
+  const [done, stats, formats] = await Promise.all([attemptsToday(supabase, profile.id), myTopicStats(supabase, profile.id), activeFormatCounts(supabase)]);
   const left = Math.max(0, DAILY_SIZE - done);
   const finished = left === 0;
 
   return (
     <div className="stagger flex flex-col gap-8">
-      <PageHeader title="Trening" description="Dnevni trening bira pitanja za tebe. Ciljani trening uzima samo jednu temu." />
+      <PageHeader title="Trening" description="Dnevni trening bira pitanja za tebe. Ciljani trening uzima samo jednu temu ili jednu vrstu pitanja." />
 
       <section className={`card relative flex flex-col gap-4 overflow-hidden p-6 ${finished ? 'border border-ok/25' : ''}`}>
         {!finished && <span aria-hidden className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-red/15 blur-3xl" />}
@@ -44,6 +45,22 @@ export default async function Trening() {
               </Link>
             </li>
           ))}
+        </ul>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <SectionTitle>Ciljano po vrsti pitanja · 10 pitanja</SectionTitle>
+        <ul className="flex flex-wrap gap-2">
+          {Object.entries(FORMAT_LABELS)
+            .filter(([f]) => (formats.get(f) ?? 0) > 0)
+            .map(([f, label]) => (
+              <li key={f}>
+                <Link href={`/vjezba?format=${encodeURIComponent(f)}`} className="card card-link flex items-center gap-2 px-4 py-2.5 text-[14px] font-semibold text-text">
+                  {label}
+                  <span className="text-[12px] font-normal tabular-nums text-muted">{formats.get(f)}</span>
+                </Link>
+              </li>
+            ))}
         </ul>
       </section>
 

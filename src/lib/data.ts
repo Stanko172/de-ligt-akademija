@@ -73,7 +73,14 @@ async function fetchAll<T>(query: (from: number, to: number) => PromiseLike<{ da
 
 // pitanja s oznakom "provjeri točnost" ne idu u trening dok ih generator ne provjeri
 async function allActiveLite(sb: SupabaseClient) {
-  return fetchAll<QuestionLite>((a, b) => sb.from('questions').select('id,topics,created_at,published_at').eq('status', 'active').or('quality.is.null,quality->>verdict.neq.sumnjivo').order('id').range(a, b));
+  return fetchAll<QuestionLite>((a, b) => sb.from('questions').select('id,topics,format,created_at,published_at').eq('status', 'active').or('quality.is.null,quality->>verdict.neq.sumnjivo').order('id').range(a, b));
+}
+
+/** Koliko pitanja u treningu ima svaki format (za ciljani trening po formatu). */
+export async function activeFormatCounts(sb: SupabaseClient) {
+  const counts = new Map<string, number>();
+  for (const q of await allActiveLite(sb)) if (q.format) counts.set(q.format, (counts.get(q.format) ?? 0) + 1);
+  return counts;
 }
 
 async function allReviews(sb: SupabaseClient) {
@@ -95,7 +102,7 @@ export async function myTopicStats(sb: SupabaseClient, userId: string, questions
 export async function buildTraining(
   sb: SupabaseClient,
   me: { id: string; focus_topics: string[] },
-  opts: { extra?: boolean; topic?: string } = {},
+  opts: { extra?: boolean; topic?: string; format?: string } = {},
 ): Promise<{ questions: (Question & { reason: DailyPick['reason'] })[]; doneToday: number }> {
   const [qs, reviews, doneToday] = await Promise.all([allActiveLite(sb), allReviews(sb), attemptsToday(sb, me.id)]);
   const myReviews = new Map(reviews.filter((r) => r.user_id === me.id).map((r) => [r.question_id, r]));
@@ -105,10 +112,10 @@ export async function buildTraining(
     .sort((a, b) => a.mastery - b.mastery)
     .map((s) => s.topic);
 
-  const remaining = opts.extra || opts.topic ? DAILY_SIZE : Math.max(0, DAILY_SIZE - doneToday);
+  const remaining = opts.extra || opts.topic || opts.format ? DAILY_SIZE : Math.max(0, DAILY_SIZE - doneToday);
   if (remaining === 0) return { questions: [], doneToday };
 
-  const pool = opts.topic ? qs.filter((q) => q.topics.includes(opts.topic!)) : qs;
+  const pool = qs.filter((q) => (!opts.topic || q.topics.includes(opts.topic)) && (!opts.format || q.format === opts.format));
   const picks = pickDaily({
     questions: pool,
     myReviews,

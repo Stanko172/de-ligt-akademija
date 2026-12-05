@@ -109,6 +109,10 @@ type Generated = {
 };
 
 type PlanItem = { topic: string; n: number; news?: number };
+/** Ručno pokretanje s uputom admina i/ili samo određenim vrstama pitanja. */
+export type Custom = { prompt?: string; formats?: string[] };
+/** Tema kad admin ne bira temu, a daje uputu ili vrste pitanja: AI sam bira temu za svako pitanje. */
+const ANY = 'Sve teme';
 
 /** Uravnoteži tjedni krug: svaka tema dobije svoj dio, a teme s manje pitanja u bazi malo više. */
 export async function weeklyPlan(total = WEEKLY_TOTAL): Promise<PlanItem[]> {
@@ -147,7 +151,7 @@ function clean(raw: Partial<Generated>, topic: string): Generated | null {
     correct_option: typeof raw.correct_option === 'number' ? raw.correct_option : -1,
     list_items: Array.isArray(raw.list_items) ? raw.list_items.filter((x) => x?.answer).map((x) => ({ answer: String(x.answer), accepted: Array.isArray(x.accepted) ? x.accepted.map(String) : [] })) : [],
     revealed_item: raw.revealed_item ? String(raw.revealed_item) : '',
-    topics: topics.includes(topic) ? topics : [topic, ...topics],
+    topics: topic === ANY ? (topics.length ? topics : ['Povijest']) : topics.includes(topic) ? topics : [topic, ...topics],
     trick: raw.trick ? String(raw.trick) : '',
     difficulty: typeof raw.difficulty === 'number' ? raw.difficulty : 3,
     source_url: raw.source_url ? String(raw.source_url) : '',
@@ -237,6 +241,7 @@ async function writeChunk(
   recipe: string,
   examples: string,
   log: RunLog,
+  custom: Custom = {},
 ): Promise<Generated[]> {
   const today = new Date().toISOString().slice(0, 10);
   const task =
@@ -249,13 +254,17 @@ Iz pronađenog napravi pitanje po receptu, uz source_url članka. "kind": "vijes
 
 Gdje tražiti:
 ${SOURCES}`
-      : `Napiši ${n} pitanja iz svog znanja o nogometu (najčešće 1994.–2015.): poznati trenuci, kultni igrači, transferi, rekordi, priče. Točnost je najvažnija: prije nego zapišeš pitanje, u razmišljanju provjeri svaku činjenicu (klubovi, godine, brojke, tko je zabio). Ako za bilo koju nisi potpuno siguran, makni je ili odaberi drugu priču – bolje manje činjenica nego jedna kriva. Kod Karijere navedi klubove redom i nastupe/golove kao na Wikipediji; ako brojke ne znaš pouzdano, izaberi drugog igrača. "kind": "znanje".
+      : `Napiši ${n} pitanja iz svog znanja o nogometu (najčešće 1994.–2015.): poznati trenuci, kultni igrači, transferi, rekordi, priče. Točnost je najvažnija: prije nego zapišeš pitanje, u razmišljanju provjeri svaku činjenicu (klubovi, godine, brojke, tko je zabio). Ako za bilo koju nisi potpuno siguran, makni je ili odaberi drugu priču – bolje manje činjenica nego jedna kriva. Kod Karijere samo izaberi igrača i napiši "career_wiki" – tablicu aplikacija preuzme s Wikipedije. "kind": "znanje".
 ${focus}`;
   const messages: Anthropic.MessageParam[] = [
     {
       role: 'user',
-      content: `Danas je ${today}. Tema: „${topic}” (${TOPIC_SCOPE[topic] ?? topic}). "topics": ["${topic}"].
-
+      content: `Danas je ${today}. ${
+        topic === ANY
+          ? `Tema: bilo koja od ovih – ${TOPICS.join(', ')}. U "topics" stavi onu (ili one) kojoj pitanje pripada.`
+          : `Tema: „${topic}” (${TOPIC_SCOPE[topic] ?? topic}). "topics": ["${topic}"].`
+      }
+${custom.prompt ? `\nUPUTA ADMINA – najvažnije, vodi izbor priča, igrača i pretraga (recept i dalje vrijedi za stil i težinu):\n${custom.prompt}\n` : ''}${custom.formats?.length ? `\nPiši SAMO ove vrste pitanja: ${custom.formats.join(', ')}.\n` : ''}
 ${task}
 
 Primjeri pitanja koja ekipi odgovaraju (stil i težina):
@@ -305,7 +314,10 @@ ${avoid}`,
   }
   try {
     const all = JSON.parse(raw) as Partial<Generated>[];
-    const list = all.map((q) => clean({ ...q, kind: mode }, topic)).filter((q): q is Generated => !!q);
+    const list = all
+      .map((q) => clean({ ...q, kind: mode }, topic))
+      .filter((q): q is Generated => !!q)
+      .filter((q) => !custom.formats?.length || custom.formats.includes(q.format));
     const bad = all.filter((q) => !clean({ ...q, kind: mode }, topic)).map((q) => q.format ?? '?');
     if (bad.length) log.add(`   ${mode}: ${bad.length} neispravno složeno (${bad.join(', ')}) – izbačeno.`);
     return list;
@@ -334,13 +346,9 @@ const usage = {
 
 /** Popis postojećih pitanja iz teme ("odgovor — početak pitanja"), da AI ne piše iste priče. */
 async function topicContext(topic: string, extra: Generated[]): Promise<string> {
-  const { data } = await createAdminClient()
-    .from('questions')
-    .select('prompt,answer')
-    .in('status', ['active', 'draft', 'flagged'])
-    .contains('topics', [topic])
-    .order('id', { ascending: false })
-    .limit(120);
+  let query = createAdminClient().from('questions').select('prompt,answer').in('status', ['active', 'draft', 'flagged']);
+  if (topic !== ANY) query = query.contains('topics', [topic]);
+  const { data } = await query.order('id', { ascending: false }).limit(topic === ANY ? 200 : 120);
   const rows = [...(data ?? []), ...extra.map((q) => ({ prompt: q.prompt, answer: q.answer }))];
   return rows.map((q) => `- ${String(q.answer).slice(0, 40)} — ${String(q.prompt).replace(/\s+/g, ' ').slice(0, 60)}`).join('\n') || '(još ništa)';
 }
@@ -362,7 +370,7 @@ async function styleExamples(topic?: string): Promise<string> {
 }
 
 /** Zapiši novo pokretanje. Vraća null ako jedno već radi. */
-export async function startRun(trigger: 'cron' | 'manual', onlyTopic?: string): Promise<number | null> {
+export async function startRun(trigger: 'cron' | 'manual', onlyTopic?: string, custom: Custom & { count?: number } = {}): Promise<number | null> {
   const admin = createAdminClient();
   // pokretanje koje se 20 min nije javilo i nitko ga nije nastavio smatra se mrtvim
   const { data: dead } = await admin
@@ -376,13 +384,24 @@ export async function startRun(trigger: 'cron' | 'manual', onlyTopic?: string): 
   }
   const { count } = await admin.from('generation_runs').select('id', { count: 'exact', head: true }).eq('status', 'running');
   if (count) return null;
-  const plan: PlanItem[] = onlyTopic && (TOPICS as readonly string[]).includes(onlyTopic) ? [{ topic: onlyTopic, n: SINGLE_TOPIC }] : await weeklyPlan();
-  const { data } = await admin.from('generation_runs').insert({ trigger, stage: 'learn', log: '', state: { plan, index: 0, generated: [] } }).select('id').single();
+  const topicOk = !!onlyTopic && (TOPICS as readonly string[]).includes(onlyTopic);
+  const isCustom = !!custom.prompt?.trim() || !!custom.formats?.length;
+  const howMany = Math.min(50, Math.max(4, custom.count ?? (topicOk ? SINGLE_TOPIC : 16)));
+  // uputa admina / samo neke vrste pitanja: jedan zadatak (AI sam bira teme), osim ako je izabrana tema
+  const plan: PlanItem[] = topicOk ? [{ topic: onlyTopic!, n: howMany }] : isCustom ? splitPlan(howMany) : await weeklyPlan();
+  const state = { plan, index: 0, generated: [], custom: isCustom ? { prompt: custom.prompt?.trim() || undefined, formats: custom.formats?.length ? custom.formats : undefined } : undefined };
+  const { data } = await admin.from('generation_runs').insert({ trigger, stage: 'learn', log: '', state }).select('id').single();
   return data?.id ?? null;
 }
 
 type Stage = 'learn' | 'topic' | 'finish' | 'cleanup';
-type State = { plan?: PlanItem[]; index?: number; generated?: Generated[]; cleaned?: number[] };
+type State = { plan?: PlanItem[]; index?: number; generated?: Generated[]; cleaned?: number[]; custom?: Custom };
+
+/** Uputa bez teme: komadi po najviše 16 pitanja pod "Sve teme" (svaki komad svoj korak). */
+function splitPlan(count: number): PlanItem[] {
+  const parts = Math.ceil(count / 16);
+  return Array.from({ length: parts }, (_, k) => ({ topic: ANY, n: Math.floor(count / parts) + (k < count % parts ? 1 : 0) }));
+}
 
 /**
  * Jedan korak generatora (svaki u svom pozivu funkcije jer Vercel jedan poziv prekida nakon 5 min):
@@ -453,9 +472,15 @@ export async function runStage(runId: number): Promise<boolean> {
         const news = item.news ?? Math.min(3, Math.max(1, Math.round(item.n / 4)));
         log.add(`[${i + 1}/${plan.length}] ${item.topic} – pišem ${item.n} pitanja (${news} istraživanjem na webu, ${item.n - news} iz znanja)…`);
         await log.flush();
-        const [recipe, examples, avoid] = await Promise.all([fullRecipe(), styleExamples(item.topic), topicContext(item.topic, (state.generated ?? []).filter((q) => q.topics.includes(item.topic)))]);
+        const custom = state.custom ?? {};
+        if (i === 0 && (custom.prompt || custom.formats)) log.add(`   ${custom.prompt ? `Uputa: „${custom.prompt.slice(0, 200)}”` : ''}${custom.prompt && custom.formats ? ' · ' : ''}${custom.formats ? `Samo: ${custom.formats.join(', ')}` : ''}`);
+        const [recipe, examples, avoid] = await Promise.all([
+          fullRecipe(),
+          styleExamples(item.topic === ANY ? undefined : item.topic),
+          topicContext(item.topic, (state.generated ?? []).filter((q) => item.topic === ANY || q.topics.includes(item.topic))),
+        ]);
         // komadi idu paralelno: jedan s vijestima (pretraga) + komadi iz znanja s različitim fokusom, da se ne preklapaju
-        const FOCUS = [
+        const FOCUS = custom.formats?.length ? ['Razdoblje 1994.–2005.', 'Razdoblje 2005.–2016.', 'Manje poznate, ali pamtljive priče, bilo koje razdoblje do danas.'] : [
           'Fokus: formati Karijera, Postava (prvih 11, s brojevima dresova) i Slika, plus koje Otvoreno. Razdoblje 1994.–2005.',
           'Fokus: Otvoreno, ABC s mamcem, Tragovi, Damoklov mač. Razdoblje 2005.–2016.',
           'Fokus: Otvoreno, Asocijacija, Nabrajanje, Karijera. Manje poznate, ali pamtljive priče, bilo koje razdoblje do danas.',
@@ -463,10 +488,10 @@ export async function runStage(runId: number): Promise<boolean> {
         const know = item.n - news;
         const parts = Math.max(1, Math.ceil(know / CHUNK));
         const jobs: Promise<Generated[]>[] = [];
-        if (news > 0) jobs.push(writeChunk(item.topic, news, 'vijest', '', avoid, recipe, examples, log));
+        if (news > 0) jobs.push(writeChunk(item.topic, news, 'vijest', '', avoid, recipe, examples, log, custom));
         for (let k = 0; k < parts && know > 0; k++) {
           const size = Math.floor(know / parts) + (k < know % parts ? 1 : 0);
-          jobs.push(writeChunk(item.topic, size, 'znanje', FOCUS[k % FOCUS.length], avoid, recipe, examples, log));
+          jobs.push(writeChunk(item.topic, size, 'znanje', FOCUS[k % FOCUS.length], avoid, recipe, examples, log, custom));
         }
         usage.reset();
         const results = await Promise.allSettled(jobs);

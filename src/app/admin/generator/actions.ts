@@ -17,9 +17,9 @@ export type RunView = {
 };
 
 /** Pokreni generator u pozadini: odgovor stiže odmah, a posao teče i kad zatvoriš stranicu. */
-export async function generateNow(topic?: string): Promise<{ id: number | null }> {
+export async function generateNow(topic?: string, opts: { prompt?: string; formats?: string[]; count?: number } = {}): Promise<{ id: number | null }> {
   await requireAdmin();
-  const id = await startRun('manual', topic || undefined);
+  const id = await startRun('manual', topic || undefined, { prompt: opts.prompt?.slice(0, 2000), formats: opts.formats, count: opts.count });
   if (id) {
     await kickStage(await origin(), id);
   }
