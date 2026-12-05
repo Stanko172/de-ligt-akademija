@@ -74,7 +74,7 @@ export function SideNav({ isAdmin, name }: { isAdmin: boolean; name: string }) {
       <div className="flex flex-col gap-0.5 border-t border-line pt-3">
         {isAdmin && link({ href: '/admin', label: 'Upravljanje', icon: 'admin' })}
         <Link href="/profil" aria-current={isActive(path, '/profil') ? 'page' : undefined}
-          className={`flex min-h-[52px] items-center gap-3 rounded-[10px] px-2.5 transition-colors ${isActive(path, '/profil') ? 'bg-surface' : 'hover:bg-surface/60'}`}>
+          className={`flex min-h-[52px] items-center gap-3 rounded-[10px] px-2.5 text-text transition-colors ${isActive(path, '/profil') ? 'bg-surface' : 'hover:bg-surface/60'}`}>
           <span aria-hidden className="h-display flex h-8 w-8 items-center justify-center rounded-full bg-surface-2 text-[14px] text-red-text">{name.charAt(0).toUpperCase()}</span>
           <span className="flex flex-col leading-tight">
             <span className="text-[14px] font-semibold">{name}</span>
