@@ -60,9 +60,11 @@ export default async function Pocetna() {
       )}
 
       {week.answered > 0 && (
-        <p className="text-[15px] leading-relaxed text-text-soft">
-          Ovaj tjedan: {week.answered} odgovorenih{week.learnedThisWeek > 0 ? `, ${week.learnedThisWeek} novih naučenih` : ''}. Ukupno naučeno: {week.learnedTotal}.
-        </p>
+        <section aria-label="Ovaj tjedan" className="grid grid-cols-3 gap-2 text-center">
+          <div className="rounded-2xl border border-line px-2 py-3"><div className="h-display text-[24px]">{week.answered}</div><div className="text-[12px] text-muted">odgovora ovaj tjedan</div></div>
+          <div className="rounded-2xl border border-line px-2 py-3"><div className="h-display text-[24px] text-ok">{week.correct}</div><div className="text-[12px] text-muted">točnih</div></div>
+          <div className="rounded-2xl border border-line px-2 py-3"><div className="h-display text-[24px] text-red-text">{week.learnedTotal + week.onTheWay}</div><div className="text-[12px] text-muted">{week.learnedTotal > 0 ? `${week.learnedTotal} naučeno` : 'na putu do naučenog'}</div></div>
+        </section>
       )}
 
       {quiz && (

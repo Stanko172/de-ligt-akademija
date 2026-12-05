@@ -133,19 +133,30 @@ export async function myStreak(sb: SupabaseClient, userId: string) {
   return streak(await trainingDays(sb, userId));
 }
 
-export type WeekRecap = { answered: number; learnedThisWeek: number; days: number; learnedTotal: number };
+export type WeekRecap = {
+  answered: number;
+  correct: number;
+  learnedThisWeek: number;
+  days: number;
+  learnedTotal: number;
+  /** točno barem jednom, ali još nije naučeno (treba se potvrditi za 7 i 21 dan) */
+  onTheWay: number;
+};
 
 export async function weekRecap(sb: SupabaseClient, userId: string): Promise<WeekRecap> {
   const since = startOfWeek().toISOString();
   const [{ data: att }, { data: rev }] = await Promise.all([
-    sb.from('attempts').select('created_at').eq('user_id', userId).gte('created_at', since),
-    sb.from('reviews').select('learned_at').eq('user_id', userId).not('learned_at', 'is', null),
+    sb.from('attempts').select('created_at,result').eq('user_id', userId).gte('created_at', since),
+    sb.from('reviews').select('learned_at,correct_streak').eq('user_id', userId).or('learned_at.not.is.null,correct_streak.gt.0'),
   ]);
+  const learned = (rev ?? []).filter((r) => r.learned_at);
   const days = new Set((att ?? []).map((a) => new Date(a.created_at).toLocaleDateString('en-CA', { timeZone: 'Europe/Sarajevo' })));
   return {
     answered: att?.length ?? 0,
-    learnedThisWeek: (rev ?? []).filter((r) => r.learned_at >= since).length,
-    learnedTotal: rev?.length ?? 0,
+    correct: (att ?? []).filter((a) => a.result === 'znao').length,
+    learnedThisWeek: learned.filter((r) => r.learned_at >= since).length,
+    learnedTotal: learned.length,
+    onTheWay: (rev ?? []).filter((r) => !r.learned_at && r.correct_streak > 0).length,
     days: days.size,
   };
 }

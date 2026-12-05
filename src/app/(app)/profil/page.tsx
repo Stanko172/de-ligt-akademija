@@ -32,9 +32,12 @@ export default async function Profil() {
         <div className="grid grid-cols-3 gap-3 text-center">
           <div><div className="h-display text-[28px]">{week.answered}</div><div className="text-[13px] text-muted">odgovora</div></div>
           <div><div className="h-display text-[28px]">{week.days}</div><div className="text-[13px] text-muted">dana treninga</div></div>
-          <div><div className="h-display text-[28px] text-red-text">+{week.learnedThisWeek}</div><div className="text-[13px] text-muted">naučeno</div></div>
+          <div><div className="h-display text-[28px] text-ok">{week.correct}</div><div className="text-[13px] text-muted">točnih</div></div>
         </div>
-        <p className="text-[14px] text-text-soft">Ukupno naučenih pitanja: <strong className="text-text">{week.learnedTotal}</strong>{days > 1 ? ` · ${days} dana zaredom` : ''}</p>
+        <p className="text-[14px] leading-relaxed text-text-soft">
+          Naučeno: <strong className="text-text">{week.learnedTotal}</strong>{week.learnedThisWeek > 0 ? ` (+${week.learnedThisWeek} ovaj tjedan)` : ''} · na putu: <strong className="text-text">{week.onTheWay}</strong>{days > 1 ? ` · ${days} dana zaredom` : ''}
+        </p>
+        <p className="text-[13px] leading-relaxed text-muted">Pitanje je naučeno kad ga pogodiš tri puta zaredom: danas, za tjedan dana i za tri tjedna. Tako znaš da ti je ostalo u glavi.</p>
       </section>
 
       <section className="flex flex-col">
