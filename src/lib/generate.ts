@@ -165,19 +165,19 @@ async function wikiImage(title: string): Promise<{ url: string } | { why: string
   let why = 'nema slobodne slike';
   for (const lang of ['en', 'hr']) {
     try {
-      const url = `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1&prop=pageimages&piprop=original|name&pilicense=free&titles=${encodeURIComponent(title)}`;
+      const url = `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1&prop=pageimages&piprop=thumbnail|name&pithumbsize=1200&pilicense=free&titles=${encodeURIComponent(title)}`;
       const res = await fetch(url, { headers: { 'user-agent': 'DeLigtAkademija/1.0 (https://de-ligt-akademija.vercel.app; kviz trening)', 'api-user-agent': 'DeLigtAkademija/1.0' }, signal: AbortSignal.timeout(8000) });
       if (!res.ok) {
         why = `${lang}: HTTP ${res.status}`;
         continue;
       }
-      const j = (await res.json()) as { query?: { pages?: { missing?: boolean; original?: { source?: string } }[] } };
+      const j = (await res.json()) as { query?: { pages?: { missing?: boolean; thumbnail?: { source?: string } }[] } };
       const page = j.query?.pages?.[0];
       if (!page || page.missing) {
         why = `${lang}: nema članka`;
         continue;
       }
-      const src = page.original?.source;
+      const src = page.thumbnail?.source; // sličica u 1200 px je uvijek jpg/png, i kad je izvornik svg ili tif
       if (src && /\.(jpe?g|png|webp)$/i.test(src)) return { url: src };
       why = src ? `${lang}: format slike` : `${lang}: članak nema slobodnu glavnu sliku`;
     } catch (e) {
