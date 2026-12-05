@@ -20,7 +20,7 @@ export default async function Pocetna() {
   const coming = quiz?.rsvps.filter((r) => r.status === 'dolazim').length ?? 0;
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="stagger flex flex-col gap-7">
       <header className="flex items-center justify-between">
         <div className="flex flex-col gap-1">
           <span className="text-[14px] capitalize text-muted">{today}</span>
@@ -68,7 +68,7 @@ export default async function Pocetna() {
       )}
 
       {quiz && (
-        <Link href="/kviz" className="flex items-center justify-between gap-3 rounded-[20px] border border-line px-5 py-4 text-text">
+        <Link href="/kviz" className="card-link flex items-center justify-between gap-3 rounded-[20px] border border-line px-5 py-4 text-text">
           <span className="flex flex-col gap-1">
             <span className="text-[13px] text-muted">
               Sljedeći kviz · {(() => { const d = daysUntil(quiz.starts_at); return d <= 0 ? 'danas' : d === 1 ? 'sutra' : `za ${d} dana`; })()}

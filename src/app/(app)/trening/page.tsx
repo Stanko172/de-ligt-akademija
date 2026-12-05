@@ -12,7 +12,7 @@ export default async function Trening() {
   const left = Math.max(0, DAILY_SIZE - done);
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="stagger flex flex-col gap-8">
       <h1 className="h-display text-[28px]">Trening</h1>
 
       <section className="card flex flex-col gap-4 p-6">

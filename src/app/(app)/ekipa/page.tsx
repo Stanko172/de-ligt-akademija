@@ -8,7 +8,7 @@ export default async function Ekipa() {
   const { members, blind, questionCount } = await teamOverview(supabase);
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="stagger flex flex-col gap-8">
       <div className="flex flex-col gap-1">
         <h1 className="h-display text-[28px]">Ekipa</h1>
         <p className="text-[15px] text-muted">Tko pokriva što. Nije rang lista.</p>

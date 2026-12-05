@@ -28,7 +28,7 @@ export default async function Kviz() {
   const coming = quiz.rsvps.filter((r) => r.status === 'dolazim').length;
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="stagger flex flex-col gap-7">
       <div className="flex flex-col gap-1.5">
         <span className="eyebrow">Sljedeći kviz</span>
         <h1 className="h-display text-[28px] leading-tight">{day}</h1>

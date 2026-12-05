@@ -39,8 +39,10 @@ export function BottomNav() {
         const active = isActive(path, it.href);
         return (
           <Link key={it.href} href={it.href} aria-current={active ? 'page' : undefined}
-            className={`flex min-h-[52px] flex-col items-center justify-center gap-1 text-[12px] ${active ? 'font-semibold text-red-text' : 'text-muted'}`}>
-            <Icon name={it.icon} />
+            className={`group flex min-h-[52px] flex-col items-center justify-center gap-1 text-[12px] transition-colors duration-200 ${active ? 'font-semibold text-red-text' : 'text-muted'}`}>
+            <span className={`flex h-8 w-14 items-center justify-center rounded-full transition-[background-color,transform] duration-300 ease-[var(--ease-spring)] group-active:scale-90 ${active ? 'bg-red/15' : 'bg-transparent'}`}>
+              <Icon name={it.icon} />
+            </span>
             {it.label}
           </Link>
         );
@@ -62,7 +64,7 @@ export function SideNav({ isAdmin, name }: { isAdmin: boolean; name: string }) {
         const active = isActive(path, it.href);
         return (
           <Link key={it.href} href={it.href} aria-current={active ? 'page' : undefined}
-            className={`flex min-h-[44px] items-center gap-3 rounded-[12px] px-3 text-[15px] ${active ? 'bg-surface font-semibold text-red-text' : 'text-text-soft hover:bg-surface'}`}>
+            className={`flex min-h-[44px] items-center gap-3 rounded-[12px] px-3 text-[15px] transition-colors duration-150 active:bg-surface-2 ${active ? 'bg-surface font-semibold text-red-text' : 'text-text-soft hover:bg-surface hover:text-text'}`}>
             <Icon name={it.icon} size={20} />
             {it.label}
           </Link>

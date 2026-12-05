@@ -18,7 +18,7 @@ export default async function Profil() {
   const sorted = [...stats].sort((a, b) => b.seen - a.seen);
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="stagger flex flex-col gap-8">
       <header className="flex items-center gap-4">
         <span className="h-display flex h-14 w-14 items-center justify-center rounded-full bg-surface text-[22px] text-red-text">{profile.display_name.charAt(0)}</span>
         <div>
@@ -50,6 +50,11 @@ export default async function Profil() {
                 <span className="text-[15px] font-semibold">{s.topic}</span>
                 <span className={`text-[14px] ${LEVEL_COLOR[s.level]}`}>{s.level}{s.seen >= 5 ? ` · ${Math.round(s.mastery * 100)} %` : ''}</span>
               </div>
+              {s.seen > 0 && (
+                <span className="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden>
+                  <span className={`block h-full origin-left animate-fill rounded-full ${s.level === 'Jak' ? 'bg-ok' : s.level === 'Za učenje' ? 'bg-warn' : 'bg-text-soft'}`} style={{ width: `${Math.max(4, Math.round(s.mastery * 100))}%` }} />
+                </span>
+              )}
               {s.seen > 0 && s.next && (
                 <span className="text-[13px] text-muted">
                   {s.level === 'Tek počinješ' ? `Viđeno ${s.seen} pitanja` : `Još ${s.next.correctNeeded} točnih do razine ${s.next.level}`}

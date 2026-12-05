@@ -128,15 +128,16 @@ export function TrainingFlow({ questions, moreHref }: { questions: Q[]; moreHref
             const o = outcomes[idx];
             const isCurrent = idx === i && phase !== 'done';
             return (
-              <span key={idx}
-                className={`h-2.5 flex-1 rounded-full transition-colors ${o ? VERDICT_UI[o.verdict].seg : isCurrent ? 'bg-text' : 'bg-line-strong'}`} />
+              <span key={idx} className={`relative h-2.5 flex-1 overflow-hidden rounded-full transition-colors duration-300 ${isCurrent && !o ? 'bg-text/80' : 'bg-line-strong'}`}>
+                {o && <span className={`absolute inset-0 origin-left animate-fill rounded-full ${VERDICT_UI[o.verdict].seg}`} />}
+              </span>
             );
           })}
         </div>
       </header>
 
       {phase !== 'done' && q && (
-        <div className="flex flex-1 flex-col gap-5">
+        <div key={q.id} className="flex flex-1 animate-enter flex-col gap-5">
           <div className="flex flex-wrap gap-2">
             {q.topics.slice(0, 2).map((t) => (
               <span key={t} className="chip">{t}</span>
@@ -155,7 +156,7 @@ export function TrainingFlow({ questions, moreHref }: { questions: Q[]; moreHref
 
           {(phase === 'ask' || phase === 'judging') && (
             q.format === 'ABC' && q.options ? (
-              <div className="grid gap-2.5">
+              <div className="stagger grid gap-2.5">
                 {q.options.map((o, idx) => (
                   <button key={idx} type="button" disabled={phase === 'judging'} onClick={() => submit('ABCDEFGH'[idx])} className="btn-ghost justify-start text-left">{o}</button>
                 ))}
@@ -170,7 +171,7 @@ export function TrainingFlow({ questions, moreHref }: { questions: Q[]; moreHref
                 )}
                 <div className="grid grid-cols-[1fr_2fr] gap-2.5">
                   <button type="button" disabled={phase === 'judging'} onClick={() => submit('')} className="btn-ghost px-2">Ne znam</button>
-                  <button type="submit" disabled={phase === 'judging' || !typed.trim()} className="btn-primary">{phase === 'judging' ? 'Provjeravam…' : 'Provjeri'}</button>
+                  <button type="submit" disabled={phase === 'judging' || !typed.trim()} className="btn-primary">{phase === 'judging' ? (<><span aria-hidden className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />Provjeravam…</>) : 'Provjeri'}</button>
                 </div>
               </form>
             )
@@ -178,7 +179,7 @@ export function TrainingFlow({ questions, moreHref }: { questions: Q[]; moreHref
 
           {phase === 'answer' && current && (
             <div className="flex flex-col gap-4">
-              <div className="card flex flex-col gap-2">
+              <div className={`card flex flex-col gap-2 border ${current.verdict === 'correct' ? 'border-ok/40 animate-pop' : current.verdict === 'partial' ? 'border-warn/40 animate-pop' : 'border-red/40 animate-shake'}`}>
                 <span className={`flex items-center gap-2 text-[17px] font-bold ${VERDICT_UI[current.verdict].color}`}>
                   <span aria-hidden>{VERDICT_UI[current.verdict].icon}</span>
                   {current.skipped ? 'Preskočeno' : VERDICT_UI[current.verdict].label}
@@ -207,7 +208,7 @@ export function TrainingFlow({ questions, moreHref }: { questions: Q[]; moreHref
                   </a>
                 )}
               </div>
-              <button ref={nextRef} type="button" onClick={next} className="btn-primary w-full">
+              <button ref={nextRef} type="button" onClick={next} className="btn-primary w-full animate-enter [animation-delay:120ms]">
                 {i + 1 >= total ? 'Završi trening' : 'Dalje'}
               </button>
             </div>
@@ -225,7 +226,7 @@ export function TrainingFlow({ questions, moreHref }: { questions: Q[]; moreHref
           ) : (
             <>
               <span className="eyebrow">Trening gotov</span>
-              <span className="h-display text-[64px] leading-none">{correct} / {answered.length}</span>
+              <span className="h-display animate-pop text-[64px] leading-none"><CountUp to={correct} /> / {answered.length}</span>
               <p className="text-[16px] leading-relaxed text-text-soft">
                 {learned > 0 ? `+${learned} ${learned === 1 ? 'pitanje ti je' : 'pitanja su ti'} sada naučena. ` : ''}
                 {missed > 0 ? `${missed} promašen${missed === 1 ? 'o se vraća' : 'a se vraćaju'} sutra, bez stresa.` : 'Ništa promašeno, odlično.'}
@@ -243,7 +244,7 @@ export function TrainingFlow({ questions, moreHref }: { questions: Q[]; moreHref
       {phase === 'done' && answered.length > 0 && (
         <section aria-label="Pregled pitanja" className="flex flex-col gap-3 pt-4">
           <h2 className="text-[17px] font-semibold">Pregled pitanja</h2>
-          <ol className="flex flex-col gap-2.5">
+          <ol className="stagger flex flex-col gap-2.5">
             {questions.map((question, idx) => {
               const o = outcomes[idx];
               if (!o) return null;
@@ -268,4 +269,26 @@ export function TrainingFlow({ questions, moreHref }: { questions: Q[]; moreHref
       )}
     </div>
   );
+}
+
+/** Broj koji se odbroji od 0 do rezultata. */
+function CountUp({ to }: { to: number }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setN(to);
+      return;
+    }
+    const start = performance.now();
+    const dur = 600 + to * 40;
+    let raf = 0;
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - start) / dur);
+      setN(Math.round(to * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [to]);
+  return <>{n}</>;
 }
