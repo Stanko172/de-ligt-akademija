@@ -11,7 +11,7 @@ import { FlagQuestion } from './FlagQuestion';
 
 type Q = Question & { reason?: string };
 
-type Outcome = { verdict: Verdict; typed: string; reason?: string; listHits?: number[]; skipped?: boolean };
+type Outcome = { verdict: Verdict; typed: string; reason?: string; byAi?: boolean; listHits?: number[]; skipped?: boolean };
 
 const VERDICT_UI: Record<Verdict, { label: string; color: string; seg: string; icon: string }> = {
   correct: { label: 'Točno', color: 'text-ok', seg: 'bg-ok', icon: '✓' },
@@ -85,7 +85,7 @@ export function TrainingFlow({ questions, moreHref }: { questions: Q[]; moreHref
     setPhase('judging');
     try {
       const r = await judgeAnswer(q.id, text);
-      finish({ verdict: r.verdict, typed: text, reason: r.reason, listHits: r.listHits });
+      finish({ verdict: r.verdict, typed: text, reason: r.reason, byAi: r.byAi, listHits: r.listHits });
     } catch {
       finish({ verdict: local.verdict, typed: text, reason: local.reason, listHits: local.listHits });
     }
@@ -184,7 +184,9 @@ export function TrainingFlow({ questions, moreHref }: { questions: Q[]; moreHref
                 <span className={`flex items-center gap-2 text-[17px] font-bold ${VERDICT_UI[current.verdict].color}`}>
                   <span aria-hidden>{VERDICT_UI[current.verdict].icon}</span>
                   {current.skipped ? 'Preskočeno' : VERDICT_UI[current.verdict].label}
-                  {current.reason && <span className="text-[14px] font-medium text-muted">· {current.reason}</span>}
+                  {current.reason && !current.byAi && (
+                    <span className="rounded-full bg-surface-2 px-2.5 py-0.5 text-[13px] font-semibold text-text-soft">{current.reason}</span>
+                  )}
                 </span>
                 {list ? (
                   <ul className="flex flex-col gap-1">
@@ -198,8 +200,17 @@ export function TrainingFlow({ questions, moreHref }: { questions: Q[]; moreHref
                 ) : (
                   <span className="h-display text-[24px] text-text">{q.answer}</span>
                 )}
-                {current.typed && !list && q.format !== 'ABC' && current.verdict !== 'correct' && (
-                  <span className="text-[14px] text-muted">Ti si upisao: {current.typed}</span>
+                {current.typed && !list && q.format !== 'ABC' && (current.verdict !== 'correct' || current.byAi) && (
+                  <span className="text-[14px] text-muted">Ti si upisao: <span className="text-text-soft">{current.typed}</span></span>
+                )}
+                {current.byAi && current.reason && (
+                  <div className="flex gap-2.5 rounded-[12px] bg-surface-2/70 px-3 py-2.5">
+                    <span aria-hidden className="mt-px text-[13px] text-muted">✦</span>
+                    <p className="text-[14px] leading-relaxed text-text-soft">
+                      <span className="sr-only">Obrazloženje AI suca: </span>
+                      {current.reason.charAt(0).toUpperCase() + current.reason.slice(1)}
+                    </p>
+                  </div>
                 )}
                 {q.explanation && <p className="text-[15px] leading-relaxed text-text-soft">{q.explanation}</p>}
                 {q.source_url && (

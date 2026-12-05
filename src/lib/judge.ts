@@ -10,7 +10,8 @@ Pravila kao na pravom kvizu:
 - Ako pitanje traži više dijelova (npr. dva igrača, klub i godinu), a pogođen je samo dio → "partial".
 - Krivi brojevi, godine ili druga osoba/klub → "wrong".
 - Ako upisano sadrži točan odgovor uz nešto netočno što mijenja smisao → "wrong".
-Odgovori kratkim razlogom na hrvatskom (najviše jedna rečenica).`;
+Razlog: jedna kratka, prirodna rečenica na hrvatskom (do ~12 riječi), obraćaš se igraču, bez navodnika i bez ponavljanja cijelog odgovora.
+Primjeri: "Prezime je dovoljno.", "Mala greška u pisanju, ali jasno je na koga misliš.", "To je drugi igrač iz iste momčadi.", "Klub je točan, ali godina nije." `;
 
 const SCHEMA = {
   type: 'object',
