@@ -3,6 +3,7 @@ import { requireAdmin } from '@/lib/auth';
 import { formatQuizDate } from '@/lib/data';
 import { DeleteQuiz } from './DeleteQuiz';
 import { QuizForm } from './QuizForm';
+import { PageHeader, Pill, SectionTitle } from '../_components/ui';
 
 const STATUS = { dolazim: 'Dolazi', mozda: 'Možda', ne: 'Ne može' } as const;
 
@@ -19,18 +20,19 @@ export default async function ZakaziKviz({ searchParams }: { searchParams: Promi
 
   return (
     <div className="flex flex-col gap-8">
-      <div>
-        <h1 className="h-display text-[28px]">Zakaži kviz</h1>
-        <p className="mt-1 text-[15px] text-muted">Ekipa ga odmah vidi na kartici Kviz i potvrđuje dolazak.</p>
-      </div>
+      <PageHeader title="Zakaži kviz" description="Ekipa ga odmah vidi na kartici Kviz i potvrđuje dolazak." />
       <QuizForm defaultVenue={last?.venue} />
+      {!!quizzes?.length && <SectionTitle count={count ?? 0}>Zakazani kvizovi</SectionTitle>}
 
       {(quizzes ?? []).map((q) => {
         const { day, time } = formatQuizDate(q.starts_at);
         return (
-          <section key={q.id} className="flex flex-col gap-3">
+          <section key={q.id} className="card flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="h-display text-[20px]">{day} · {time} · {q.venue}</h2>
+              <div className="flex flex-col">
+                <h2 className="h-display text-[20px]">{day} · {time}</h2>
+                <span className="text-[14px] text-muted">{q.venue}{q.note ? ` · ${q.note}` : ''}</span>
+              </div>
               <DeleteQuiz id={q.id} />
             </div>
             <table className="w-full text-left text-[15px]">
@@ -41,7 +43,7 @@ export default async function ZakaziKviz({ searchParams }: { searchParams: Promi
                   return (
                     <tr key={m.id} className="border-b border-line">
                       <td className="py-3 font-semibold">{m.display_name}</td>
-                      <td className={`py-3 ${r?.status === 'dolazim' ? 'text-ok' : r?.status === 'mozda' ? 'text-warn' : 'text-muted'}`}>{r ? STATUS[r.status] : 'Nije se javio'}</td>
+                      <td className="py-3"><Pill tone={r?.status === 'dolazim' ? 'ok' : r?.status === 'mozda' ? 'warn' : 'neutral'}>{r ? STATUS[r.status] : 'Nije se javio'}</Pill></td>
                       <td className="py-3 text-muted">{r?.reason ?? ''}</td>
                     </tr>
                   );

@@ -3,6 +3,7 @@ import { hasAi } from '@/lib/ai';
 import { Pager, pageParam } from '@/components/Pager';
 import { requireAdmin } from '@/lib/auth';
 import { UploadFlow } from './UploadFlow';
+import { PageHeader } from '../_components/ui';
 
 const STATUS = { uploaded: 'Poslano', extracting: 'U obradi', review: 'Pročitano', done: 'Pročitano', failed: 'Nije uspjelo' } as const;
 
@@ -15,12 +16,7 @@ export default async function Prezentacija({ searchParams }: { searchParams: Pro
 
   return (
     <div className="flex flex-col gap-8">
-      <div>
-        <h1 className="h-display text-[28px]">Materijal za AI</h1>
-        <p className="mt-2 text-[15px] leading-relaxed text-muted">
-          Učitaj prezentaciju s odigranog kviza. AI iz nje izvuče pitanja, ali ona ne idu u trening: služe AI generatoru kao primjer kakva pitanja kvizovi postavljaju, koje teme i kojim stilom.
-        </p>
-      </div>
+      <PageHeader title="Materijal za AI" description="Učitaj prezentaciju s odigranog kviza. AI iz nje izvuče pitanja kao primjer stila i tema – ne idu u trening." />
       <UploadFlow hasAi={hasAi()} />
 
       {!!uploads?.length && (

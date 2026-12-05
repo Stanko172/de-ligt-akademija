@@ -2,6 +2,7 @@ import { Pager, pageParam } from '@/components/Pager';
 import { requireAdmin } from '@/lib/auth';
 import { FLAG_LABELS, type FlagReason } from '@/lib/flags';
 import { ReviewCard, type ReviewItem } from './ReviewCard';
+import { PageHeader } from '../_components/ui';
 
 // AI radnje (preformulacija, ponovno slanje) idu kroz server akcije ove stranice
 export const maxDuration = 120;
@@ -41,11 +42,8 @@ export default async function Prijave({ searchParams }: { searchParams: Promise<
   ]);
 
   return (
-    <div className="flex max-w-[860px] flex-col gap-8">
-      <div className="flex flex-col gap-1">
-        <h1 className="h-display text-[28px]">Prijave</h1>
-        <p className="text-[15px] text-muted">AI sam rješava prijavljena pitanja. Pogledaj što je napravio i klikni „U redu”.</p>
-      </div>
+    <div className="flex flex-col gap-8">
+      <PageHeader title="Prijave" description="AI sam rješava prijavljena pitanja. Pogledaj što je napravio i klikni „U redu”." />
 
       {!!open?.length && (
         <section className="flex flex-col gap-3">

@@ -14,8 +14,8 @@ export function QualityBadge({ quality, withNote }: { quality: Q; withNote?: boo
   const ui = UI[quality.verdict] ?? UI.ok;
   return (
     <span className="inline-flex flex-col gap-1">
-      <span className={`inline-flex w-fit items-center rounded-full border px-2 py-0.5 text-[12px] font-semibold ${ui.cls}`}>{ui.label}</span>
-      {withNote && quality.note && <span className="text-[13px] text-text-soft">{quality.note}</span>}
+      <span className={`inline-flex w-fit items-center rounded-full border px-2.5 py-0.5 text-[12px] font-semibold ${ui.cls}`}>{ui.label}</span>
+      {withNote && quality.note && <span title={quality.note} className="line-clamp-2 text-[13px] leading-relaxed text-muted">{quality.note}</span>}
     </span>
   );
 }

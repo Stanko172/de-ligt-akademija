@@ -95,11 +95,11 @@ export function ReviewCard({ item }: { item: ReviewItem }) {
                   }
                 })
               }
-              className="btn-primary btn-sm"
+              className="btn-primary btn-xs"
             >
               {pending ? 'AI radi…' : 'Pošalji'}
             </button>
-            <button type="button" onClick={() => setAskOpen(false)} className="btn-ghost btn-sm">Odustani</button>
+            <button type="button" onClick={() => setAskOpen(false)} className="btn-ghost btn-xs">Odustani</button>
           </div>
         </div>
       )}
@@ -109,21 +109,21 @@ export function ReviewCard({ item }: { item: ReviewItem }) {
         <div className="flex flex-wrap gap-1">
           {waiting ? (
             <>
-              <button type="button" disabled={pending} onClick={() => start(async () => { const r = await sendFlagsToAi(item.id); if (!r.ok) setMsg('AI nije uspio, probaj opet ili odluči sam.'); })} className="btn-ghost btn-sm">✦ Pošalji AI-ju</button>
-              <button type="button" disabled={pending} onClick={() => start(async () => { await resolveFlags(item.id, 'archive'); setGone(true); })} className="btn-ghost btn-sm">Arhiviraj</button>
+              <button type="button" disabled={pending} onClick={() => start(async () => { const r = await sendFlagsToAi(item.id); if (!r.ok) setMsg('AI nije uspio, probaj opet ili odluči sam.'); })} className="btn-ghost btn-xs">✦ Pošalji AI-ju</button>
+              <button type="button" disabled={pending} onClick={() => start(async () => { await resolveFlags(item.id, 'archive'); setGone(true); })} className="btn-ghost btn-xs">Arhiviraj</button>
             </>
           ) : (
             <>
-              {item.prev && <button type="button" disabled={pending} onClick={() => start(() => restoreQuestionVersion(item.id))} className="btn-ghost btn-sm">↺ Vrati staro</button>}
-              {!askOpen && <button type="button" disabled={pending} onClick={() => setAskOpen(true)} className="btn-ghost btn-sm">✦ Reci AI-ju</button>}
+              {item.prev && <button type="button" disabled={pending} onClick={() => start(() => restoreQuestionVersion(item.id))} className="btn-ghost btn-xs">↺ Vrati staro</button>}
+              {!askOpen && <button type="button" disabled={pending} onClick={() => setAskOpen(true)} className="btn-ghost btn-xs">✦ Reci AI-ju</button>}
             </>
           )}
-          <Link href={`/admin/pitanja/${item.id}?back=/admin/prijave`} className="btn-ghost btn-sm">Uredi</Link>
+          <Link href={`/admin/pitanja/${item.id}?back=/admin/prijave`} className="btn-ghost btn-xs">Uredi</Link>
         </div>
         {waiting ? (
-          <button type="button" disabled={pending} onClick={() => start(async () => { await resolveFlags(item.id, 'restore'); setGone(true); })} className="btn-primary btn-sm">Vrati u trening</button>
+          <button type="button" disabled={pending} onClick={() => start(async () => { await resolveFlags(item.id, 'restore'); setGone(true); })} className="btn-primary btn-xs">Vrati u trening</button>
         ) : (
-          <button type="button" disabled={pending} onClick={() => start(async () => { await markFlagsReviewed(item.id); setGone(true); })} className="btn-primary btn-sm">✓ U redu</button>
+          <button type="button" disabled={pending} onClick={() => start(async () => { await markFlagsReviewed(item.id); setGone(true); })} className="btn-primary btn-xs">✓ U redu</button>
         )}
       </footer>
     </article>

@@ -3,6 +3,7 @@ import { Pager, pageParam } from '@/components/Pager';
 import { requireAdmin } from '@/lib/auth';
 import { FLAG_LABELS, type FlagReason } from '@/lib/flags';
 import { AddRule, LearnNow, RejectRule } from './RuleControls';
+import { EmptyState, PageHeader, Pill, SectionTitle } from '../_components/ui';
 
 // Učenje ide kroz AI, pa akcija smije trajati
 export const maxDuration = 120;
@@ -24,56 +25,76 @@ export default async function Pamcenje({ searchParams }: { searchParams: Promise
     supabase.from('reference_questions').select('id', { count: 'exact', head: true }),
   ]);
 
+  const tone = { flag: 'warn', admin_ai: 'info', admin_edit: 'info', admin_remove: 'bad' } as const;
+
   return (
-    <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-2">
-        <h1 className="h-display text-[28px]">AI pamćenje</h1>
-        <p className="text-[15px] leading-relaxed text-muted">
-          Sve što AI zna o vašem ukusu: osnovni recept iz ocjenjivanja u chatu, {refs ?? 0} pitanja s odigranih kvizova kao primjer stila, i pravila naučena iz svake prijave, tvoje upute AI-ju, ručne izmjene i maknutog pitanja.
-          Generator prije svakog pokretanja nauči nova pravila; ona vrijede i za AI provjeru i AI uređivanje.
-        </p>
+    <div className="flex flex-col gap-10">
+      <PageHeader
+        title="AI pamćenje"
+        description="Pravila koja je AI naučio iz prijava, tvojih uputa, izmjena i maknutih pitanja. Vrijede uz osnovni recept za generator, AI provjeru i AI uređivanje."
+        actions={<LearnNow pending={pending ?? 0} />}
+      />
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="card flex flex-col gap-0.5"><span className="text-[13px] text-muted">Osnovni recept</span><span className="text-[15px] font-semibold">Iz ocjenjivanja u chatu</span></div>
+        <div className="card flex flex-col gap-0.5"><span className="text-[13px] text-muted">Primjeri stila</span><span className="text-[15px] font-semibold">{refs ?? 0} pitanja s kvizova</span></div>
+        <div className="card flex flex-col gap-0.5"><span className="text-[13px] text-muted">Naučeno</span><span className="text-[15px] font-semibold">{rules?.length ?? 0} pravila</span></div>
       </div>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-[17px] font-semibold">Naučena pravila ({rules?.length ?? 0})</h2>
-        <LearnNow pending={pending ?? 0} />
-        {!rules?.length && <p className="text-[15px] text-text-soft">Još nema naučenih pravila. Nastaju iz prijava i izmjena.</p>}
-        <ol className="flex flex-col">
-          {(rules ?? []).map((r) => (
-            <li key={r.id} className="flex items-start justify-between gap-3 border-b border-line py-3">
-              <span className="text-[15px] leading-relaxed">{r.rule}</span>
-              <RejectRule id={r.id} />
-            </li>
-          ))}
-        </ol>
-        <AddRule />
+        <SectionTitle count={rules?.length ?? 0}>Naučena pravila</SectionTitle>
+        <div className="card p-0">
+          {!rules?.length ? (
+            <p className="px-5 py-6 text-[15px] text-text-soft">Još nema naučenih pravila. Nastaju iz prijava i izmjena.</p>
+          ) : (
+            <ol className="flex flex-col">
+              {rules.map((r, i) => (
+                <li key={r.id} className="group flex items-start gap-3 border-b border-line px-5 py-3.5 last:border-b-0">
+                  <span className="mt-0.5 w-5 shrink-0 text-right text-[13px] font-semibold text-muted">{i + 1}</span>
+                  <span className="flex-1 text-[15px] leading-relaxed">{r.rule}</span>
+                  <RejectRule id={r.id} />
+                </li>
+              ))}
+            </ol>
+          )}
+          <AddRule />
+        </div>
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-[17px] font-semibold">Povratne informacije</h2>
-        {!feedback?.length && <p className="text-[15px] text-text-soft">Još ništa zabilježeno.</p>}
-        <ul className="flex flex-col">
-          {(feedback ?? []).map((f) => {
-            const before = f.before as { prompt?: string; answer?: string } | null;
-            return (
-              <li key={f.id} className="flex flex-col gap-1 border-b border-line py-3">
-                <span className="text-[13px] text-muted">
-                  {new Date(f.created_at).toLocaleString('hr-HR', { timeZone: 'Europe/Sarajevo', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })} · {SOURCE[f.source as keyof typeof SOURCE]}
-                  {(f.profiles as unknown as { display_name: string } | null)?.display_name ? ` · ${(f.profiles as unknown as { display_name: string }).display_name}` : ''}
-                  {f.processed_at ? ' · naučeno' : ' · čeka učenje'}
-                </span>
-                <span className="text-[15px]">
-                  {f.reason ? <strong>{FLAG_LABELS[f.reason as FlagReason] ?? f.reason}</strong> : null}
-                  {f.reason && f.note ? ' – ' : ''}
-                  {f.note ? `„${f.note}”` : ''}
-                </span>
-                {before?.prompt && <span className="line-clamp-2 text-[14px] text-text-soft">{before.prompt} → <strong>{before.answer}</strong></span>}
-                {f.ai_action && <span className="text-[13px] text-muted">AI: {f.ai_action}</span>}
-                {f.question_id && <Link href={`/admin/pitanja/${f.question_id}`} className="w-fit text-[13px]">pitanje #{f.question_id}</Link>}
-              </li>
-            );
-          })}
-        </ul>
+        <SectionTitle count={count ?? 0}>Iz čega uči</SectionTitle>
+        {!feedback?.length ? (
+          <EmptyState title="Još ništa zabilježeno" text="Svaka prijava, uputa AI-ju, izmjena ili maknuto pitanje pojavit će se ovdje." />
+        ) : (
+          <ul className="card flex flex-col p-0">
+            {feedback.map((f) => {
+              const before = f.before as { prompt?: string; answer?: string } | null;
+              const who = (f.profiles as unknown as { display_name: string } | null)?.display_name;
+              return (
+                <li key={f.id} className="flex flex-col gap-1.5 border-b border-line px-5 py-4 last:border-b-0">
+                  <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
+                    <Pill tone={tone[f.source as keyof typeof tone] ?? 'neutral'}>{SOURCE[f.source as keyof typeof SOURCE]}</Pill>
+                    <span>{new Date(f.created_at).toLocaleString('hr-HR', { timeZone: 'Europe/Sarajevo', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}{who ? ` · ${who}` : ''}</span>
+                    <span className="ml-auto">{f.processed_at ? '✓ naučeno' : 'čeka učenje'}</span>
+                  </div>
+                  {(f.reason || f.note) && (
+                    <p className="text-[15px]">
+                      {f.reason ? <strong>{FLAG_LABELS[f.reason as FlagReason] ?? f.reason}</strong> : null}
+                      {f.reason && f.note ? ' – ' : ''}
+                      {f.note ? `„${f.note}”` : ''}
+                    </p>
+                  )}
+                  {before?.prompt && (
+                    <p className="line-clamp-2 text-[14px] text-muted">
+                      {f.question_id ? <Link href={`/admin/pitanja/${f.question_id}`} className="font-normal text-muted hover:text-text">{before.prompt}</Link> : before.prompt} → <strong className="text-text-soft">{before.answer}</strong>
+                    </p>
+                  )}
+                  {f.ai_action && <p className="text-[13px] text-muted">AI: {f.ai_action}</p>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
         <Pager page={page} total={count ?? 0} perPage={PER} href={(p) => `/admin/pamcenje?str=${p}`} />
       </section>
     </div>

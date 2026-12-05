@@ -3,6 +3,8 @@ import { requireAdmin } from '@/lib/auth';
 import { Pager } from '@/components/Pager';
 import { QualityBadge } from '@/components/QualityBadge';
 import { TOPICS } from '@/lib/topics';
+import { EmptyState, PageHeader, SectionTitle } from '../_components/ui';
+import { FilterBar } from './FilterBar';
 
 const AI = { '': 'Sve AI ocjene', problem: 'AI vidi problem', ok: 'AI: taman', none: 'Neocijenjeno' } as const;
 
@@ -25,31 +27,34 @@ export default async function Pitanja({ searchParams }: { searchParams: Promise<
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="h-display text-[28px]">Baza pitanja</h1>
-        <Link href="/admin/pitanja/novo" className="btn-primary btn-sm">Novo pitanje</Link>
-      </div>
-      <form className="flex flex-wrap gap-3">
-        <input name="q" defaultValue={sp.q} placeholder="Traži pitanje ili odgovor" className="field max-w-xs" />
-        <select name="tema" defaultValue={sp.tema ?? ''} className="field max-w-[220px]"><option value="">Sve teme</option>{TOPICS.map((t) => <option key={t}>{t}</option>)}</select>
-        <select name="status" defaultValue={sp.status ?? 'active'} className="field max-w-[160px]">{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-        <select name="ai" defaultValue={sp.ai ?? ''} className="field max-w-[200px]">{Object.entries(AI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-        <button className="btn-ghost btn-sm min-h-[50px]">Filtriraj</button>
-      </form>
-      <p className="text-[14px] text-muted">{count ?? 0} pitanja</p>
-      <ul className="flex flex-col">
-        {(data ?? []).map((q) => (
-          <li key={q.id}>
-            <Link href={`/admin/pitanja/${q.id}`} className="flex flex-col gap-1 border-b border-line py-3 text-text hover:bg-surface">
-              <span className="line-clamp-2 text-[15px]">{q.prompt}</span>
-              <span className="text-[13px] text-muted">
-                <span className="text-red-text">{q.answer.slice(0, 80)}</span> · {q.format} · {q.topics.join(', ')} · težina {q.difficulty}{q.verified ? ' · provjereno' : ''}
-              </span>
-              <QualityBadge quality={q.quality as { verdict: string; note: string } | null} withNote={!!q.quality && (q.quality as { verdict: string }).verdict !== 'ok'} />
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <PageHeader
+        title="Baza pitanja"
+        description="Sva pitanja koja ekipa vidi u treningu, nacrti koje AI nije pustio i arhiva."
+        actions={<Link href="/admin/pitanja/novo" className="btn-primary btn-sm">+ Novo pitanje</Link>}
+      />
+      <FilterBar q={sp.q} tema={sp.tema} status={sp.status} ai={sp.ai} topics={TOPICS} statuses={STATUS} aiOptions={AI} />
+      <SectionTitle count={count ?? 0}>{STATUS[(sp.status && sp.status in STATUS ? sp.status : 'active') as keyof typeof STATUS]}</SectionTitle>
+      {!data?.length ? (
+        <EmptyState title="Nema pitanja" text="Ništa ne odgovara ovim filterima." />
+      ) : (
+        <ul className="card flex flex-col p-0">
+          {data.map((q) => {
+            const quality = q.quality as { verdict: string; note: string } | null;
+            return (
+              <li key={q.id} className="border-b border-line last:border-b-0">
+                <Link href={`/admin/pitanja/${q.id}`} className="flex flex-col gap-2 px-5 py-4 text-text transition-colors hover:bg-surface-2/60">
+                  <span className="line-clamp-2 text-[15px] leading-snug">{q.prompt}</span>
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
+                    <span className="font-semibold text-red-text">{q.answer.slice(0, 70)}</span>
+                    <span className="text-muted">· {q.format} · {q.topics.join(', ')} · težina {q.difficulty}</span>
+                  </span>
+                  {quality && <QualityBadge quality={quality} withNote={quality.verdict !== 'ok'} />}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
       <Pager page={page} total={count ?? 0} perPage={50} href={(p) => params({ str: p })} />
     </div>
   );

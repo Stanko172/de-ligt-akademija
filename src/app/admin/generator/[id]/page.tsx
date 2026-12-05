@@ -1,19 +1,19 @@
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { QualityBadge } from '@/components/QualityBadge';
 import { requireAdmin } from '@/lib/auth';
 import { QuestionActions } from '../../_components/QuestionActions';
 import { LogDialog } from '../LogDialog';
+import { EmptyState, PageHeader, Pill } from '../../_components/ui';
 
 // AI preformulacija ide kroz server akciju ove stranice
 export const maxDuration = 120;
 
-const STATUS: Record<string, { label: string; cls: string }> = {
-  active: { label: 'U treningu', cls: 'text-ok' },
-  draft: { label: 'Nacrt', cls: 'text-warn' },
-  flagged: { label: 'Prijavljeno', cls: 'text-warn' },
-  archived: { label: 'Maknuto', cls: 'text-muted' },
-};
+const STATUS = {
+  active: ['U treningu', 'ok'],
+  draft: ['Nacrt', 'warn'],
+  flagged: ['Prijavljeno', 'warn'],
+  archived: ['Maknuto', 'neutral'],
+} as const;
 
 type Row = {
   id: number;
@@ -41,31 +41,33 @@ export default async function RunQuestions({ params }: { params: Promise<{ id: s
 
   return (
     <div className="flex flex-col gap-6">
-      <Link href="/admin/generator" className="text-[14px] text-muted">← AI generator</Link>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="h-display text-[26px]">Pitanja iz pokretanja</h1>
-          <p className="mt-1 text-[15px] text-muted">{when} · {rows.length} pitanja</p>
-        </div>
-        <LogDialog title={`Dnevnik · ${when}`} log={run.log} />
-      </div>
-      {!rows.length && <p className="text-[15px] text-text-soft">Ovo pokretanje nije dodalo pitanja (ili su izbrisana).</p>}
-      <ul className="flex flex-col gap-4">
+      <PageHeader
+        back={{ href: '/admin/generator', label: 'AI generator' }}
+        title="Pitanja iz pokretanja"
+        description={`${when} · ${rows.length} pitanja`}
+        actions={<LogDialog title={`Dnevnik · ${when}`} log={run.log} />}
+      />
+      {!rows.length && <EmptyState title="Nema pitanja" text="Ovo pokretanje nije dodalo pitanja ili su izbrisana." />}
+      <ul className="flex flex-col gap-3">
         {rows.map((q) => {
-          const st = STATUS[q.status] ?? STATUS.archived;
+          const st = STATUS[q.status as keyof typeof STATUS] ?? STATUS.archived;
           return (
             <li key={q.id} className="card flex flex-col gap-3">
-              <div className="flex flex-wrap items-center gap-2 text-[13px]">
-                <span className={`font-semibold ${st.cls}`}>{st.label}</span>
-                <span className="text-muted">· {q.format} · #{q.id}</span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Pill tone={st[1]}>{st[0]}</Pill>
+                  <span className="text-[12px] text-muted">{q.format} · #{q.id}</span>
+                </div>
+                {q.source_url && <a href={q.source_url} target="_blank" rel="noopener noreferrer" className="text-[13px]">Izvor ↗</a>}
               </div>
               <p className="whitespace-pre-line text-[16px] leading-snug">{q.prompt}</p>
               {q.options?.length ? <p className="text-[14px] text-text-soft">{q.options.join(' · ')}</p> : null}
               <p className="text-[16px] font-semibold text-red-text">{q.answer}</p>
-              {q.explanation && <p className="text-[14px] text-text-soft">{q.explanation}</p>}
-              {q.source_url && <a href={q.source_url} target="_blank" rel="noopener noreferrer" className="w-fit text-[13px]">Izvor ↗</a>}
+              {q.explanation && <p className="text-[14px] leading-relaxed text-muted">{q.explanation}</p>}
               <QualityBadge quality={q.quality} withNote={q.quality?.verdict !== 'ok'} />
-              <QuestionActions id={q.id} status={q.status} hasPrevious={!!q.previous_version} back={`/admin/generator/${id}`} />
+              <div className="border-t border-line pt-3">
+                <QuestionActions id={q.id} status={q.status} hasPrevious={!!q.previous_version} back={`/admin/generator/${id}`} />
+              </div>
             </li>
           );
         })}

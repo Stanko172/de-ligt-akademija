@@ -4,11 +4,12 @@ import { requireAdmin } from '@/lib/auth';
 import type { RunView } from './actions';
 import { GeneratorPanel } from './GeneratorPanel';
 import { LogDialog } from './LogDialog';
+import { EmptyState, PageHeader, Pill, SectionTitle } from '../_components/ui';
 
 // Ručno pokretanje ide kroz server akciju ove stranice, pa joj treba isto vrijeme kao cronu
 export const maxDuration = 300;
 
-const STATUS = { running: 'U tijeku', done: 'Gotovo', failed: 'Nije uspjelo', cancelled: 'Zaustavljeno' } as const;
+const STATUS = { running: ['U tijeku', 'warn'], done: ['Gotovo', 'ok'], failed: ['Nije uspjelo', 'bad'], cancelled: ['Zaustavljeno', 'neutral'] } as const;
 const PER = 10;
 
 const when = (d: string) => new Date(d).toLocaleString('hr-HR', { timeZone: 'Europe/Sarajevo', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -26,52 +27,51 @@ export default async function Generator({ searchParams }: { searchParams: Promis
 
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-2">
-        <h1 className="h-display text-[28px]">AI generator</h1>
-        <p className="text-[15px] leading-relaxed text-muted">
-          Svako jutro u 6:00 AI pretraži domaće i strane portale te Wikipediju i napiše nova pitanja po receptu. Pitanja ocijenjena kao taman idu ravno u trening, ostala čekaju u nacrtima.
-          Kao primjer stila koristi {refs ?? 0} pitanja s odigranih kvizova i pitanja koja su ekipi bila taman.
-        </p>
-      </div>
+      <PageHeader
+        title="AI generator"
+        description={<>AI pretraži domaće i strane portale te Wikipediju i napiše pitanja po receptu i <Link href="/admin/pamcenje">naučenim pravilima</Link>. Taman pitanja idu ravno u trening, ostala u nacrte. Uzor stila: {refs ?? 0} pitanja s odigranih kvizova.</>}
+      />
 
       <GeneratorPanel initial={running ?? null} />
 
       {(drafts ?? 0) > 0 && (
-        <Link href="/admin/pitanja?status=draft" className="card flex items-center justify-between text-text hover:bg-surface-2">
+        <Link href="/admin/pitanja?status=draft" className="card card-link flex items-center justify-between text-text">
           <span className="text-[15px]"><strong>{drafts}</strong> generiranih pitanja čeka u nacrtima</span>
-          <span className="text-[14px] text-muted">Svi nacrti →</span>
+          <span className="text-[14px] text-muted">Pregledaj →</span>
         </Link>
       )}
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-[17px] font-semibold">Pokretanja</h2>
+        <SectionTitle count={count ?? 0}>Pokretanja</SectionTitle>
         {!rows.length ? (
-          <p className="text-[15px] text-text-soft">Još nema završenih pokretanja.</p>
+          <EmptyState title="Još nema pokretanja" text="Klikni Generiraj sad ili pričekaj jutarnje automatsko pokretanje." />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[620px] text-left text-[14px]">
+          <div className="card overflow-x-auto p-0">
+            <table className="w-full min-w-[640px] text-left text-[14px]">
               <thead className="text-[12px] uppercase tracking-wide text-muted">
                 <tr className="border-b border-line">
-                  <th className="py-2 pr-3 font-semibold">Vrijeme</th>
-                  <th className="py-2 pr-3 font-semibold">Pokrenuto</th>
-                  <th className="py-2 pr-3 font-semibold">Status</th>
-                  <th className="py-2 pr-3 font-semibold">Rezultat</th>
-                  <th className="py-2 font-semibold"><span className="sr-only">Radnje</span></th>
+                  <th className="px-5 py-3 font-semibold">Vrijeme</th>
+                  <th className="py-3 pr-3 font-semibold">Status</th>
+                  <th className="py-3 pr-3 font-semibold">Rezultat</th>
+                  <th className="px-5 py-3"><span className="sr-only">Radnje</span></th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r) => {
                   const total = r.added_active + r.added_draft;
+                  const st = STATUS[r.status];
                   return (
-                    <tr key={r.id} className="border-b border-line align-middle">
-                      <td className="py-3 pr-3 whitespace-nowrap">{when(r.started_at)}</td>
-                      <td className="py-3 pr-3 text-text-soft">{r.trigger === 'cron' ? 'automatski' : 'ručno'}</td>
-                      <td className={`py-3 pr-3 ${r.status === 'done' ? 'text-ok' : r.status === 'failed' ? 'text-red-text' : 'text-muted'}`}>{STATUS[r.status]}</td>
-                      <td className="py-3 pr-3 text-text-soft">{total ? `${r.added_active} u trening · ${r.added_draft} u nacrte` : '–'}</td>
-                      <td className="py-3">
+                    <tr key={r.id} className="border-b border-line align-middle last:border-b-0">
+                      <td className="whitespace-nowrap px-5 py-3">
+                        <span className="block">{when(r.started_at)}</span>
+                        <span className="text-[12px] text-muted">{r.trigger === 'cron' ? 'automatski' : 'ručno'}</span>
+                      </td>
+                      <td className="py-3 pr-3"><Pill tone={st[1]}>{st[0]}</Pill></td>
+                      <td className="py-3 pr-3 text-text-soft">{total ? <><strong className="text-text">{r.added_active}</strong> u trening · {r.added_draft} u nacrte</> : <span className="text-muted">–</span>}</td>
+                      <td className="px-5 py-3">
                         <div className="flex justify-end gap-2">
                           <LogDialog title={`Dnevnik · ${when(r.started_at)}`} log={r.log} />
-                          {total > 0 && <Link href={`/admin/generator/${r.id}`} className="btn-primary btn-sm">Pitanja ({total})</Link>}
+                          {total > 0 && <Link href={`/admin/generator/${r.id}`} className="btn-ghost btn-xs">Pitanja ({total}) →</Link>}
                         </div>
                       </td>
                     </tr>

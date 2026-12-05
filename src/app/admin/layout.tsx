@@ -5,11 +5,16 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  await requireAdmin();
+  const { supabase } = await requireAdmin();
+  // brojke uz izbornik: što čeka tvoj pogled
+  const [{ count: flags }, { count: drafts }] = await Promise.all([
+    supabase.from('question_flags').select('id', { count: 'exact', head: true }).not('ai_action', 'is', null).is('reviewed_at', null),
+    supabase.from('questions').select('id', { count: 'exact', head: true }).eq('status', 'draft'),
+  ]);
   return (
     <div className="min-h-dvh lg:flex">
-      <AdminNav />
-      <main className="mx-auto w-full max-w-[1040px] flex-1 px-5 pb-16 pt-6 lg:px-10 lg:pt-10">{children}</main>
+      <AdminNav counts={{ flags: flags ?? 0, drafts: drafts ?? 0 }} />
+      <main className="mx-auto w-full max-w-[980px] flex-1 px-5 pb-20 pt-6 lg:px-12 lg:pt-10">{children}</main>
     </div>
   );
 }

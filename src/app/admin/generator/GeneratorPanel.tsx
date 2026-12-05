@@ -51,45 +51,50 @@ export function GeneratorPanel({ initial }: { initial: RunView | null }) {
     setRun({ ...run, cancel_requested: true });
   }
 
-  const STATUS = { running: 'Radi…', done: 'Gotovo', failed: 'Nije uspjelo', cancelled: 'Zaustavljeno' } as const;
+  // aktivni korak iz zadnjeg reda dnevnika ("1/3 …", "2/3 …", "3/3 …")
+  const step = running ? (run?.log?.match(/(\d)\/3 [^\n]*/g)?.at(-1) ?? 'Pripremam…') : null;
 
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={start} disabled={starting || running} className="btn-primary">
-          {running ? (<><span aria-hidden className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />Generator radi</>) : starting ? 'Pokrećem…' : 'Generiraj sad'}
-        </button>
-        {running && (
-          <button type="button" onClick={stop} disabled={run?.cancel_requested} className="btn-ghost">
-            {run?.cancel_requested ? 'Zaustavljam…' : 'Zaustavi'}
+      <div className="card flex flex-wrap items-center justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-[15px] font-semibold">{running ? 'Generator radi' : 'Ručno pokretanje'}</span>
+          <span className="text-[13px] text-muted">
+            {running ? step?.replace(/^\d\/3 /, '') : 'Automatski se pokreće svako jutro u 6:00. Traje 5–8 minuta.'}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {running && (
+            <button type="button" onClick={stop} disabled={run?.cancel_requested} className="btn-ghost btn-sm">
+              {run?.cancel_requested ? 'Zaustavljam…' : 'Zaustavi'}
+            </button>
+          )}
+          <button type="button" onClick={start} disabled={starting || running} className="btn-primary btn-sm">
+            {running ? (<><span aria-hidden className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />Radi…</>) : starting ? 'Pokrećem…' : '✦ Generiraj sad'}
           </button>
-        )}
-        {notice && <span className="text-[14px] text-warn">{notice}</span>}
+        </div>
       </div>
+      {notice && <p className="text-[14px] text-warn">{notice}</p>}
 
       {finished && (
-        <p role="status" className="card flex flex-wrap items-center justify-between gap-2 text-[15px]">
+        <p role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-line px-4 py-3 text-[15px]">
           <span>
-            {finished.status === 'done' ? `Gotovo: ${finished.added_active} u trening, ${finished.added_draft} u nacrte.` : finished.status === 'cancelled' ? 'Zaustavljeno.' : 'Nije uspjelo – pogledaj dnevnik u tablici.'}
+            {finished.status === 'done' ? `✓ Gotovo: ${finished.added_active} u trening, ${finished.added_draft} u nacrte.` : finished.status === 'cancelled' ? 'Zaustavljeno.' : 'Nije uspjelo – pogledaj dnevnik u tablici.'}
           </span>
           {finished.added_active + finished.added_draft > 0 && <Link href={`/admin/generator/${finished.id}`} className="text-[14px] font-semibold">Pogledaj pitanja →</Link>}
         </p>
       )}
 
       {run && running && (
-        <div className="card flex flex-col gap-2 p-0">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3">
-            <span className="text-[14px] font-semibold">
-              {STATUS[run.status]}
-            </span>
-            <span className="text-[12px] text-muted">
-              {new Date(run.started_at).toLocaleTimeString('hr-HR', { timeZone: 'Europe/Sarajevo', hour: '2-digit', minute: '2-digit' })} · {run.trigger === 'cron' ? 'automatski' : 'ručno'}
-            </span>
+        <div className="overflow-hidden rounded-[16px] border border-line bg-black/30">
+          <div className="flex items-center justify-between border-b border-line px-4 py-2 text-[12px] text-muted">
+            <span className="flex items-center gap-2"><span className="h-2 w-2 animate-pulse rounded-full bg-ok" />Dnevnik uživo</span>
+            <span>{new Date(run.started_at).toLocaleTimeString('hr-HR', { timeZone: 'Europe/Sarajevo', hour: '2-digit', minute: '2-digit' })} · {run.trigger === 'cron' ? 'automatski' : 'ručno'}</span>
           </div>
-          <pre ref={logRef} aria-live="polite" className="max-h-[420px] overflow-y-auto whitespace-pre-wrap break-words border-t border-line px-4 py-3 font-mono text-[12.5px] leading-relaxed text-text-soft">
+          <pre ref={logRef} aria-live="polite" className="max-h-[380px] overflow-y-auto whitespace-pre-wrap break-words px-4 py-3 font-mono text-[12.5px] leading-relaxed text-text-soft">
             {run.log || 'Čekam prve korake…'}
           </pre>
-          <p className="px-4 pb-3 text-[12px] text-muted">Možeš zatvoriti ili osvježiti stranicu – generator radi na serveru i dnevnik će biti ovdje.</p>
+          <p className="border-t border-line px-4 py-2 text-[12px] text-muted">Možeš zatvoriti ili osvježiti stranicu – generator radi na serveru.</p>
         </div>
       )}
     </section>

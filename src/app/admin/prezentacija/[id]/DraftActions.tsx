@@ -6,7 +6,7 @@ import { deleteReference } from '../../actions';
 export function DeleteReference({ id }: { id: number }) {
   const [pending, start] = useTransition();
   return (
-    <button type="button" disabled={pending} onClick={() => start(() => deleteReference(id))} className="btn-ghost btn-sm shrink-0">
+    <button type="button" disabled={pending} onClick={() => start(() => deleteReference(id))} className="btn-ghost btn-xs shrink-0">
       {pending ? 'Mičem…' : 'Makni'}
     </button>
   );

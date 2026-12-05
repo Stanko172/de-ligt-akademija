@@ -25,7 +25,7 @@ export function ResetPassword({ id, name }: { id: string; name: string }) {
   const [pending, start] = useTransition();
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <button type="button" disabled={pending} className="btn-ghost btn-sm"
+      <button type="button" disabled={pending} className="btn-ghost btn-xs"
         onClick={() => { if (confirm(`Resetirati lozinku za ${name}?`)) start(async () => setPw((await resetPassword(id)).password)); }}>
         {pending ? 'Resetiram…' : 'Resetiraj lozinku'}
       </button>
