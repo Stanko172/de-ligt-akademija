@@ -33,7 +33,7 @@ export function QuestionEditor({ q, back, compact = false }: { q?: Partial<Quest
         </label>
         {!compact && (
           <label className="flex flex-col gap-2"><span className="label">Status</span>
-            <select name="status" defaultValue={q?.status ?? 'active'} className="field"><option value="active">Aktivno</option><option value="draft">Nacrt</option><option value="archived">Arhivirano</option></select>
+            <select name="status" defaultValue={q?.status ?? 'active'} className="field"><option value="active">Aktivno</option><option value="draft">Nacrt</option><option value="flagged">Prijavljeno</option><option value="archived">Arhivirano</option></select>
           </label>
         )}
       </div>

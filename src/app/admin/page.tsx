@@ -4,13 +4,14 @@ import { formatQuizDate, nextQuiz } from '@/lib/data';
 
 export default async function Pregled() {
   const { supabase } = await requireAdmin();
-  const [active, drafts, members, quiz, uploads, judgements] = await Promise.all([
+  const [active, drafts, members, quiz, uploads, judgements, flags] = await Promise.all([
     supabase.from('questions').select('id', { count: 'exact', head: true }).eq('status', 'active'),
     supabase.from('questions').select('id', { count: 'exact', head: true }).eq('status', 'draft'),
     supabase.from('profiles').select('id', { count: 'exact', head: true }),
     nextQuiz(supabase),
     supabase.from('uploads').select('id,venue,quiz_date,status').in('status', ['review', 'extracting']).order('created_at', { ascending: false }).limit(3),
     supabase.from('ai_judgements').select('id', { count: 'exact', head: true }).is('admin_override', null).gte('created_at', new Date(Date.now() - 7 * 86400000).toISOString()),
+    supabase.from('question_flags').select('question_id', { count: 'exact', head: true }).is('resolved_at', null),
   ]);
 
   const stat = (n: number | null, label: string, href: string) => (
@@ -23,11 +24,12 @@ export default async function Pregled() {
   return (
     <div className="flex flex-col gap-8">
       <h1 className="h-display text-[28px]">Pregled</h1>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
         {stat(active.count, 'aktivnih pitanja', '/admin/pitanja')}
         {stat(drafts.count, 'čeka provjeru', '/admin/pitanja?status=draft')}
         {stat(members.count, 'članova', '/admin/clanovi')}
         {stat(judgements.count, 'AI odluka ovaj tjedan', '/admin/odluke')}
+        {stat(flags.count, 'otvorenih prijava', '/admin/prijave')}
       </div>
 
       <section className="card flex flex-col gap-3">

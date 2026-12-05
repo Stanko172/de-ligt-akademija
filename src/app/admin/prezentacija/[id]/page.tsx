@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireAdmin } from '@/lib/auth';
 import { QUESTION_FIELDS, type Question } from '@/lib/data';
+import { QualityBadge } from '@/components/QualityBadge';
 import { QuestionEditor } from '../../QuestionEditor';
 import { DiscardDraft, PublishAll } from './DraftActions';
 
@@ -10,8 +11,8 @@ export default async function Provjera({ params }: { params: Promise<{ id: strin
   const { supabase } = await requireAdmin();
   const { data: up } = await supabase.from('uploads').select('*').eq('id', Number(id)).maybeSingle();
   if (!up) notFound();
-  const { data } = await supabase.from('questions').select(QUESTION_FIELDS).eq('upload_id', up.id).order('id');
-  const questions = (data ?? []) as Question[];
+  const { data } = await supabase.from('questions').select(QUESTION_FIELDS + ',quality').eq('upload_id', up.id).order('id');
+  const questions = (data ?? []) as unknown as Question[];
   const drafts = questions.filter((q) => q.status === 'draft');
 
   return (
@@ -37,6 +38,7 @@ export default async function Provjera({ params }: { params: Promise<{ id: strin
               <span className="text-[13px] font-semibold text-muted">#{i + 1} · {q.format}</span>
               <DiscardDraft id={q.id} />
             </div>
+            <QualityBadge quality={q.quality} withNote />
             <QuestionEditor q={q} compact />
           </li>
         ))}

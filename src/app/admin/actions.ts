@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { normalize } from '@/lib/answers';
 import { normalizeUsername, requireAdmin, usernameToEmail } from '@/lib/auth';
 import { countPdfPages, extractFromPdf, extractFromSlides, parsePptx, type ExtractedQuestion, type Slide } from '@/lib/extract';
+import { rateQuestions } from '@/lib/quality';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { FORMATS, TOPICS } from '@/lib/topics';
 
@@ -150,13 +151,23 @@ export async function saveQuestion(_: ActionState, form: FormData): Promise<Acti
   };
 
   if (id) {
-    const { data: prev } = await me.supabase.from('questions').select('status,published_at').eq('id', id).single();
+    const { data: prev } = await me.supabase.from('questions').select('status,published_at,prompt,answer,quality').eq('id', id).single();
     const published_at = status === 'active' && !prev?.published_at ? new Date().toISOString() : prev?.published_at;
-    const { error } = await me.supabase.from('questions').update({ ...row, published_at }).eq('id', id);
+    // Ponovna AI provjera samo kad se promijenio sadržaj pitanja
+    const changed = !prev?.quality || prev.prompt !== prompt || prev.answer !== answer;
+    const quality = changed ? (await rateQuestions([row]))[0] ?? prev?.quality ?? null : prev?.quality;
+    const { error } = await me.supabase.from('questions').update({ ...row, published_at, quality }).eq('id', id);
     if (error) return { error: error.message };
+    // Admin je pregledao i ispravio pitanje koje je bilo prijavljeno: prijave su riješene
+    if (prev?.status === 'flagged' && status !== 'flagged') {
+      await me.supabase.from('question_flags').update({ resolved_at: new Date().toISOString() }).eq('question_id', id).is('resolved_at', null);
+      revalidatePath('/admin/prijave');
+    }
   } else {
+    const [quality] = await rateQuestions([row]);
     const { error } = await me.supabase.from('questions').insert({
       ...row,
+      quality,
       origin: 'manual',
       created_by: me.profile.id,
       published_at: status === 'active' ? new Date().toISOString() : null,
@@ -169,7 +180,7 @@ export async function saveQuestion(_: ActionState, form: FormData): Promise<Acti
   return { ok: 'Spremljeno.' };
 }
 
-export async function setQuestionStatus(id: number, status: 'draft' | 'active' | 'archived') {
+export async function setQuestionStatus(id: number, status: 'draft' | 'active' | 'archived' | 'flagged') {
   const me = await requireAdmin();
   const patch: Record<string, unknown> = { status };
   if (status === 'active') patch.published_at = new Date().toISOString();
@@ -274,6 +285,9 @@ export async function extractBatch(uploadId: number, from: number, to: number) {
       upload_id: uploadId,
     };
   });
+  // AI provjera po profilu ekipe: admin vidi ocjenu prije objave
+  const ratings = await rateQuestions(rows);
+  rows.forEach((r, i) => Object.assign(r, { quality: ratings[i] }));
   if (rows.length) {
     const { error } = await admin.from('questions').insert(rows);
     if (error) throw new Error(error.message);
@@ -296,6 +310,44 @@ export async function publishUpload(uploadId: number) {
   await me.supabase.from('uploads').update({ status: 'done' }).eq('id', uploadId);
   revalidatePath('/admin/prezentacija');
   redirect(`/admin/prezentacija?gotovo=${uploadId}`);
+}
+
+// ───────────────────────── AI provjera kvalitete ─────────────────────────
+
+/** Ocijeni do 20 aktivnih pitanja koja još nemaju AI ocjenu. Vraća koliko ih je ostalo. */
+export async function rateUnrated(): Promise<{ rated: number; left: number }> {
+  await requireAdmin();
+  const admin = createAdminClient();
+  const { data } = await admin
+    .from('questions')
+    .select('id,prompt,answer,format,explanation')
+    .in('status', ['active', 'draft'])
+    .is('quality', null)
+    .order('id')
+    .limit(20);
+  const qs = data ?? [];
+  const ratings = await rateQuestions(qs);
+  let rated = 0;
+  for (let i = 0; i < qs.length; i++) {
+    if (!ratings[i]) continue;
+    await admin.from('questions').update({ quality: ratings[i] }).eq('id', qs[i].id);
+    rated++;
+  }
+  const { count } = await admin.from('questions').select('id', { count: 'exact', head: true }).in('status', ['active', 'draft']).is('quality', null);
+  revalidatePath('/admin/pitanja');
+  return { rated, left: count ?? 0 };
+}
+
+// ───────────────────────── Prijave ─────────────────────────
+
+/** Admin zatvara prijave: pitanje se vraća u trening ili ide u arhivu. */
+export async function resolveFlags(questionId: number, action: 'restore' | 'archive') {
+  const me = await requireAdmin();
+  const patch: Record<string, unknown> = { status: action === 'restore' ? 'active' : 'archived' };
+  await me.supabase.from('questions').update(patch).eq('id', questionId);
+  await me.supabase.from('question_flags').update({ resolved_at: new Date().toISOString() }).eq('question_id', questionId).is('resolved_at', null);
+  revalidatePath('/admin/prijave');
+  revalidatePath('/admin');
 }
 
 // ───────────────────────── AI odluke ─────────────────────────

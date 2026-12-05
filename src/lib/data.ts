@@ -24,11 +24,13 @@ export type Question = {
   source_url: string | null;
   source_label: string | null;
   verified: boolean;
-  status: 'draft' | 'active' | 'archived';
+  status: 'draft' | 'active' | 'archived' | 'flagged';
   origin: string;
   upload_id: number | null;
   created_at: string;
   published_at: string | null;
+  /** AI provjera kvalitete (samo admin ekrani je čitaju) */
+  quality?: { verdict: string; note: string; checked_at: string } | null;
 };
 
 export const QUESTION_FIELDS =

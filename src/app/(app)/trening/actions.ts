@@ -4,6 +4,7 @@ import { getMe } from '@/lib/auth';
 import { normalize } from '@/lib/answers';
 import { listVerdict, localCheck, type Verdict } from '@/lib/check';
 import { QUESTION_FIELDS, type Question } from '@/lib/data';
+import { AUTO_HIDE_AT, FLAG_REASONS, type FlagReason } from '@/lib/flags';
 import { judge } from '@/lib/judge';
 import { applyResult, type Result, type ReviewState } from '@/lib/srs';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -69,6 +70,30 @@ async function addListAlias(q: Question, index: number, typed: string) {
   if (!item || (item.accepted ?? []).some((a) => normalize(a) === normalize(typed))) return;
   items[index] = { ...item, accepted: [...(item.accepted ?? []), typed.trim()] };
   await createAdminClient().from('questions').update({ list_items: items }).eq('id', q.id);
+}
+
+/** Član prijavljuje loše pitanje. Kod dovoljno prijava pitanje ide na pregled adminu. */
+export async function flagQuestion(questionId: number, reason: FlagReason, note?: string): Promise<{ hidden: boolean }> {
+  const me = await getMe();
+  if (!me) throw new Error('Nisi prijavljen');
+  if (!FLAG_REASONS.includes(reason)) throw new Error('Nepoznat razlog');
+
+  const { error } = await me.supabase.from('question_flags').upsert(
+    { question_id: questionId, user_id: me.user.id, reason, note: note?.trim().slice(0, 500) || null, resolved_at: null, created_at: new Date().toISOString() },
+    { onConflict: 'question_id,user_id' },
+  );
+  if (error) throw new Error(error.message);
+
+  const admin = createAdminClient();
+  const { count } = await admin
+    .from('question_flags')
+    .select('id', { count: 'exact', head: true })
+    .eq('question_id', questionId)
+    .is('resolved_at', null);
+  const hide = me.profile.role === 'admin' || (count ?? 0) >= AUTO_HIDE_AT;
+  if (!hide) return { hidden: false };
+  await admin.from('questions').update({ status: 'flagged' }).eq('id', questionId).eq('status', 'active');
+  return { hidden: true };
 }
 
 /** Spremi rezultat i pomakni raspored ponavljanja. Klijent ovo zove u pozadini. */

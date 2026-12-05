@@ -8,6 +8,7 @@ const ITEMS = [
   { href: '/admin/kviz', label: 'Zakaži kviz' },
   { href: '/admin/prezentacija', label: 'Unesi odigrani kviz' },
   { href: '/admin/pitanja', label: 'Baza pitanja' },
+  { href: '/admin/prijave', label: 'Prijave' },
   { href: '/admin/clanovi', label: 'Članovi' },
   { href: '/admin/odluke', label: 'AI odluke' },
 ];
