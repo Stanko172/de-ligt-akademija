@@ -1,8 +1,22 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { usernameToEmail } from '@/lib/auth';
+import { normalizeUsername, usernameToEmail } from '@/lib/auth';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
+
+/** Korisničko ime → e-mail računa. Računi koje admin napravi imaju interni e-mail,
+ *  a račun napravljen ručno u Supabaseu može imati pravi e-mail – zato ga tražimo po profilu. */
+async function emailFor(login: string) {
+  if (login.includes('@')) return login.trim().toLowerCase();
+  const admin = createAdminClient();
+  const { data: profile } = await admin.from('profiles').select('id').eq('username', normalizeUsername(login)).maybeSingle();
+  if (profile) {
+    const { data } = await admin.auth.admin.getUserById(profile.id);
+    if (data.user?.email) return data.user.email;
+  }
+  return usernameToEmail(login);
+}
 
 export type FormState = { error?: string; ok?: string } | undefined;
 
@@ -12,7 +26,7 @@ export async function signIn(_: FormState, form: FormData): Promise<FormState> {
   if (!username || !password) return { error: 'Upiši korisničko ime i lozinku.' };
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email: usernameToEmail(username), password });
+  const { error } = await supabase.auth.signInWithPassword({ email: await emailFor(username), password });
   if (error) return { error: 'Krivo korisničko ime ili lozinka.' };
   redirect('/');
 }
