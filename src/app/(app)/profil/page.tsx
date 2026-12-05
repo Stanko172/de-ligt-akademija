@@ -1,12 +1,11 @@
 import Link from 'next/link';
-import { Chevron } from '@/components/Chevron';
 import { signOut } from '@/app/prijava/actions';
+import { Chevron } from '@/components/Chevron';
+import { Avatar, LevelPill, Meter, Pill, SectionTitle } from '@/components/ui';
 import { requireMember } from '@/lib/auth';
 import { myStreak, myTopicStats, weekRecap } from '@/lib/data';
 
 export const dynamic = 'force-dynamic';
-
-const LEVEL_COLOR: Record<string, string> = { Jak: 'text-ok', Solidno: 'text-text-soft', 'Za učenje': 'text-warn', 'Tek počinješ': 'text-muted' };
 
 export default async function Profil() {
   const { supabase, profile } = await requireMember();
@@ -20,59 +19,68 @@ export default async function Profil() {
   return (
     <div className="stagger flex flex-col gap-8">
       <header className="flex items-center gap-4">
-        <span className="h-display flex h-14 w-14 items-center justify-center rounded-full bg-surface text-[22px] text-red-text">{profile.display_name.charAt(0)}</span>
-        <div>
-          <h1 className="h-display text-[26px]">{profile.display_name}</h1>
-          <p className="text-[14px] text-muted">@{profile.username}{profile.role === 'admin' ? ' · admin' : ''}</p>
+        <Avatar name={profile.display_name} size={60} />
+        <div className="flex flex-col gap-1">
+          <h1 className="h-display text-[26px] leading-tight">{profile.display_name}</h1>
+          <div className="flex flex-wrap items-center gap-2 text-[14px] text-muted">
+            @{profile.username}
+            {profile.role === 'admin' && <Pill tone="info">Admin</Pill>}
+            {days > 1 && <Pill tone="bad">🔥 {days} dana zaredom</Pill>}
+          </div>
         </div>
       </header>
 
-      <section className="card flex flex-col gap-4">
-        <span className="eyebrow">Ovaj tjedan</span>
-        <div className="grid grid-cols-3 gap-3 text-center">
-          <div><div className="h-display text-[28px]">{week.answered}</div><div className="text-[13px] text-muted">odgovora</div></div>
-          <div><div className="h-display text-[28px]">{week.days}</div><div className="text-[13px] text-muted">dana treninga</div></div>
-          <div><div className="h-display text-[28px] text-ok">{week.correct}</div><div className="text-[13px] text-muted">točnih</div></div>
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:items-start">
+        <section className="flex flex-col gap-3">
+          <SectionTitle>Ovaj tjedan</SectionTitle>
+          <div className="grid grid-cols-3 gap-2.5">
+            <div className="card flex flex-col gap-0.5 p-4"><span className="h-display text-[26px] leading-none">{week.answered}</span><span className="text-[12px] text-muted">odgovora</span></div>
+            <div className="card flex flex-col gap-0.5 p-4"><span className="h-display text-[26px] leading-none">{week.days}</span><span className="text-[12px] text-muted">dana treninga</span></div>
+            <div className="card flex flex-col gap-0.5 p-4"><span className="h-display text-[26px] leading-none text-ok">{week.correct}</span><span className="text-[12px] text-muted">točnih</span></div>
+          </div>
+          <div className="card flex flex-col gap-2">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-[15px] font-semibold">Naučeno</span>
+              <span className="text-[14px] text-text-soft"><strong className="h-display text-[20px] text-text">{week.learnedTotal}</strong>{week.learnedThisWeek > 0 ? ` (+${week.learnedThisWeek})` : ''} · na putu {week.onTheWay}</span>
+            </div>
+            <p className="text-[13px] leading-relaxed text-muted">Pitanje je naučeno kad ga pogodiš tri puta zaredom: danas, za tjedan dana i za tri tjedna.</p>
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-3">
+          <SectionTitle>Teme</SectionTitle>
+          <ul className="card flex flex-col p-0">
+            {sorted.map((s) => (
+              <li key={s.topic} className="flex flex-col gap-2 border-b border-line px-5 py-3.5 last:border-b-0">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[15px] font-semibold">{s.topic}</span>
+                  <span className="flex items-center gap-2">
+                    {s.seen >= 5 && <span className="text-[13px] text-muted">{Math.round(s.mastery * 100)} %</span>}
+                    <LevelPill level={s.level} />
+                  </span>
+                </div>
+                {s.seen > 0 && <Meter value={s.mastery} tone={s.level === 'Jak' ? 'ok' : s.level === 'Za učenje' ? 'warn' : 'neutral'} />}
+                {s.seen > 0 && s.next && (
+                  <span className="text-[12px] text-muted">{s.level === 'Tek počinješ' ? `Viđeno ${s.seen} pitanja` : `Još ${s.next.correctNeeded} točnih do razine ${s.next.level}`}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="text-[12px] text-muted">Postotak je koliko si temu savladao, ne koliko si pogodio.</p>
+        </section>
+      </div>
+
+      <section className="flex flex-col gap-3">
+        <SectionTitle>Račun</SectionTitle>
+        <div className="card flex flex-col p-0">
+          {profile.role === 'admin' && (
+            <Link href="/admin" className="flex min-h-[56px] items-center justify-between border-b border-line px-5 text-[15px] font-semibold text-text hover:bg-surface-2/60">Upravljanje<Chevron /></Link>
+          )}
+          <Link href="/lozinka" className="flex min-h-[56px] items-center justify-between border-b border-line px-5 text-[15px] font-semibold text-text hover:bg-surface-2/60">Promijeni lozinku<Chevron /></Link>
+          <form action={signOut}>
+            <button className="flex min-h-[56px] w-full items-center px-5 text-left text-[15px] font-semibold text-red-text hover:bg-surface-2/60">Odjava</button>
+          </form>
         </div>
-        <p className="text-[14px] leading-relaxed text-text-soft">
-          Naučeno: <strong className="text-text">{week.learnedTotal}</strong>{week.learnedThisWeek > 0 ? ` (+${week.learnedThisWeek} ovaj tjedan)` : ''} · na putu: <strong className="text-text">{week.onTheWay}</strong>{days > 1 ? ` · ${days} dana zaredom` : ''}
-        </p>
-        <p className="text-[13px] leading-relaxed text-muted">Pitanje je naučeno kad ga pogodiš tri puta zaredom: danas, za tjedan dana i za tri tjedna. Tako znaš da ti je ostalo u glavi.</p>
-      </section>
-
-      <section className="flex flex-col">
-        <h2 className="text-[17px] font-semibold">Teme</h2>
-        <p className="mb-2 text-[14px] text-muted">Postotak je koliko si temu savladao, ne koliko si pogodio.</p>
-        <ul>
-          {sorted.map((s) => (
-            <li key={s.topic} className="flex min-h-[64px] flex-col justify-center gap-1 border-b border-line py-2">
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-[15px] font-semibold">{s.topic}</span>
-                <span className={`text-[14px] ${LEVEL_COLOR[s.level]}`}>{s.level}{s.seen >= 5 ? ` · ${Math.round(s.mastery * 100)} %` : ''}</span>
-              </div>
-              {s.seen > 0 && (
-                <span className="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden>
-                  <span className={`block h-full origin-left animate-fill rounded-full ${s.level === 'Jak' ? 'bg-ok' : s.level === 'Za učenje' ? 'bg-warn' : 'bg-text-soft'}`} style={{ width: `${Math.max(4, Math.round(s.mastery * 100))}%` }} />
-                </span>
-              )}
-              {s.seen > 0 && s.next && (
-                <span className="text-[13px] text-muted">
-                  {s.level === 'Tek počinješ' ? `Viđeno ${s.seen} pitanja` : `Još ${s.next.correctNeeded} točnih do razine ${s.next.level}`}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="flex flex-col">
-        {profile.role === 'admin' && (
-          <Link href="/admin" className="row-link justify-between"><span className="text-[15px] font-semibold">Upravljanje</span><Chevron /></Link>
-        )}
-        <Link href="/lozinka" className="row-link justify-between"><span className="text-[15px] font-semibold">Promijeni lozinku</span><Chevron /></Link>
-        <form action={signOut}>
-          <button className="row-link w-full text-left text-[15px] font-semibold text-red-text">Odjava</button>
-        </form>
       </section>
     </div>
   );

@@ -1,86 +1,119 @@
 import Link from 'next/link';
 import { Chevron } from '@/components/Chevron';
 import { StreakBadge } from '@/components/StreakBadge';
+import { Avatar, LevelPill, Meter, SectionTitle } from '@/components/ui';
 import { requireMember } from '@/lib/auth';
-import { attemptsToday, DAILY_SIZE, daysUntil, formatQuizDate, myStreak, nextQuiz, weekRecap } from '@/lib/data';
+import { attemptsToday, DAILY_SIZE, daysUntil, formatQuizDate, myStreak, myTopicStats, nextQuiz, weekRecap } from '@/lib/data';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Pocetna() {
   const { supabase, profile } = await requireMember();
-  const [done, days, quiz, week] = await Promise.all([
+  const [done, days, quiz, week, stats] = await Promise.all([
     attemptsToday(supabase, profile.id),
     myStreak(supabase, profile.id),
     nextQuiz(supabase),
     weekRecap(supabase, profile.id),
+    myTopicStats(supabase, profile.id),
   ]);
   const left = Math.max(0, DAILY_SIZE - done);
+  const finished = left === 0;
   const today = new Date().toLocaleDateString('hr-HR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Sarajevo' });
   const myRsvp = quiz?.rsvps.find((r) => r.user_id === profile.id);
   const coming = quiz?.rsvps.filter((r) => r.status === 'dolazim').length ?? 0;
+  // teme za vježbu: najslabije koje je već vidio, inače one koje još nije
+  const focus = [...stats].sort((a, b) => (a.seen === 0 ? 1 : 0) - (b.seen === 0 ? 1 : 0) || a.mastery - b.mastery).slice(0, 3);
+  const when = quiz ? (() => { const d = daysUntil(quiz.starts_at); return d <= 0 ? 'danas' : d === 1 ? 'sutra' : `za ${d} dana`; })() : '';
 
   return (
     <div className="stagger flex flex-col gap-7">
-      <header className="flex items-center justify-between">
+      <header className="flex items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
           <span className="text-[14px] capitalize text-muted">{today}</span>
-          <h1 className="h-display text-[28px]">Bok, {profile.display_name}</h1>
+          <h1 className="h-display text-[28px] leading-tight md:text-[32px]">Bok, {profile.display_name}</h1>
         </div>
-        <Link href="/profil" aria-label="Moj profil" className="h-display flex h-11 w-11 items-center justify-center rounded-full bg-surface text-red-text md:hidden">
-          {profile.display_name.charAt(0)}
-        </Link>
+        <Link href="/profil" aria-label="Moj profil" className="md:hidden"><Avatar name={profile.display_name} /></Link>
       </header>
 
-      <section className="card flex flex-col gap-5 p-6">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex flex-col gap-1.5">
-            <span className="eyebrow">Današnji trening</span>
-            <h2 className="h-display text-[26px] leading-tight">{left > 0 ? `${left} pitanja · ${Math.ceil(left / 2)} min` : 'Gotovo za danas'}</h2>
-          </div>
-          <StreakBadge days={days} />
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
+        <div className="flex flex-col gap-5">
+          <section className={`card relative flex flex-col gap-5 overflow-hidden p-6 ${finished ? 'border border-ok/25' : ''}`}>
+            {!finished && <span aria-hidden className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-red/15 blur-3xl" />}
+            <div className="relative flex items-start justify-between gap-3">
+              <div className="flex flex-col gap-1.5">
+                <span className={`eyebrow ${finished ? 'text-ok' : ''}`}>{finished ? '✓ Današnji trening' : 'Današnji trening'}</span>
+                <h2 className="h-display text-[26px] leading-tight">{finished ? 'Gotovo za danas' : `${left} pitanja · ${Math.ceil(left / 2)} min`}</h2>
+                <p className="text-[14px] text-muted">{finished ? 'Ono što si promašio vraća se kad dođe red. Želiš li još?' : done > 0 ? `${done} od ${DAILY_SIZE} odrađeno` : 'Pitanja kojima je došao rok, slabije teme i ono najnovije.'}</p>
+              </div>
+              <StreakBadge days={days} />
+            </div>
+            {!finished && done > 0 && <Meter value={done / DAILY_SIZE} tone="red" />}
+            <Link href={finished ? '/vjezba?mod=jos' : '/vjezba'} className={`relative ${finished ? 'btn-ghost' : 'btn-primary'}`}>
+              {finished ? 'Još 10 pitanja' : done > 0 ? 'Nastavi' : 'Kreni'}
+            </Link>
+          </section>
+
+          {quiz && !myRsvp && (
+            <Link href="/kviz" className="card card-link flex items-center gap-4 border border-red/30 text-text">
+              <span aria-hidden className="relative flex h-3 w-3 shrink-0"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red opacity-60" /><span className="relative inline-flex h-3 w-3 rounded-full bg-red" /></span>
+              <span className="flex flex-1 flex-col gap-0.5">
+                <span className="text-[15px] font-semibold">Dolaziš na kviz {formatQuizDate(quiz.starts_at).day.toLowerCase()}?</span>
+                <span className="text-[13px] text-muted">{coming > 0 ? `${coming} već dolazi` : 'Javi ekipi'}</span>
+              </span>
+              <Chevron />
+            </Link>
+          )}
+
+          {week.answered > 0 && (
+            <section aria-label="Ovaj tjedan" className="flex flex-col gap-3">
+              <SectionTitle>Ovaj tjedan</SectionTitle>
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="card flex flex-col gap-0.5 p-4"><span className="h-display text-[26px] leading-none">{week.answered}</span><span className="text-[12px] text-muted">odgovora</span></div>
+                <div className="card flex flex-col gap-0.5 p-4"><span className="h-display text-[26px] leading-none text-ok">{week.correct}</span><span className="text-[12px] text-muted">točnih</span></div>
+                <div className="card flex flex-col gap-0.5 p-4"><span className="h-display text-[26px] leading-none text-red-text">{week.learnedTotal || week.onTheWay}</span><span className="text-[12px] text-muted">{week.learnedTotal ? 'naučeno' : 'na putu'}</span></div>
+              </div>
+            </section>
+          )}
         </div>
-        {left > 0 ? (
-          <Link href="/vjezba" className="btn-primary">Kreni</Link>
-        ) : (
-          <Link href="/vjezba?mod=jos" className="btn-ghost">Još 10 pitanja</Link>
-        )}
-      </section>
 
-      {quiz && !myRsvp && (
-        <section aria-label="Danas za tebe" className="flex flex-col">
-          <Link href="/kviz" className="row-link">
-            <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full bg-red" />
-            <span className="flex flex-1 flex-col gap-0.5">
-              <span className="text-[15px] font-semibold">Dolaziš na kviz {formatQuizDate(quiz.starts_at).day.toLowerCase()}?</span>
-              <span className="text-[13px] text-muted">{coming > 0 ? `${coming} već dolazi` : 'Javi ekipi'}</span>
-            </span>
-            <Chevron />
-          </Link>
-        </section>
-      )}
+        <div className="flex flex-col gap-5">
+          {quiz ? (
+            <Link href="/kviz" className="card card-link flex flex-col gap-2 text-text">
+              <span className="eyebrow">Sljedeći kviz · {when}</span>
+              <span className="h-display text-[20px] leading-tight">{formatQuizDate(quiz.starts_at).day}</span>
+              <span className="text-[14px] text-text-soft">{formatQuizDate(quiz.starts_at).time} · {quiz.venue}</span>
+              <span className="mt-1 flex items-center justify-between text-[14px] font-semibold text-red-text">
+                {myRsvp ? (myRsvp.status === 'dolazim' ? 'Dolaziš' : myRsvp.status === 'mozda' ? 'Možda dolaziš' : 'Ne možeš doći') : 'Potvrdi dolazak'}
+                <Chevron />
+              </span>
+            </Link>
+          ) : (
+            <div className="card flex flex-col gap-1">
+              <span className="eyebrow text-muted">Sljedeći kviz</span>
+              <p className="text-[14px] text-text-soft">Još nije zakazan.</p>
+            </div>
+          )}
 
-      {week.answered > 0 && (
-        <section aria-label="Ovaj tjedan" className="grid grid-cols-3 gap-2 text-center">
-          <div className="rounded-2xl border border-line px-2 py-3"><div className="h-display text-[24px]">{week.answered}</div><div className="text-[12px] text-muted">odgovora ovaj tjedan</div></div>
-          <div className="rounded-2xl border border-line px-2 py-3"><div className="h-display text-[24px] text-ok">{week.correct}</div><div className="text-[12px] text-muted">točnih</div></div>
-          <div className="rounded-2xl border border-line px-2 py-3"><div className="h-display text-[24px] text-red-text">{week.learnedTotal + week.onTheWay}</div><div className="text-[12px] text-muted">{week.learnedTotal > 0 ? `${week.learnedTotal} naučeno` : 'na putu do naučenog'}</div></div>
-        </section>
-      )}
-
-      {quiz && (
-        <Link href="/kviz" className="card-link flex items-center justify-between gap-3 rounded-[20px] border border-line px-5 py-4 text-text">
-          <span className="flex flex-col gap-1">
-            <span className="text-[13px] text-muted">
-              Sljedeći kviz · {(() => { const d = daysUntil(quiz.starts_at); return d <= 0 ? 'danas' : d === 1 ? 'sutra' : `za ${d} dana`; })()}
-            </span>
-            <span className="h-display text-[19px]">{formatQuizDate(quiz.starts_at).day} · {quiz.venue}</span>
-            <span className="text-[14px] font-semibold text-red-text">
-              {myRsvp ? (myRsvp.status === 'dolazim' ? 'Dolaziš' : myRsvp.status === 'mozda' ? 'Možda dolaziš' : 'Ne možeš doći') : 'Potvrdi dolazak'}
-            </span>
-          </span>
-          <Chevron size={20} />
-        </Link>
-      )}
+          {focus.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <SectionTitle actions={<Link href="/trening" className="text-[13px] font-semibold">Sve teme →</Link>}>Vježbaj temu</SectionTitle>
+              <ul className="card flex flex-col p-0">
+                {focus.map((s) => (
+                  <li key={s.topic} className="border-b border-line last:border-b-0">
+                    <Link href={`/vjezba?tema=${encodeURIComponent(s.topic)}`} className="flex flex-col gap-2 px-5 py-3.5 text-text transition-colors hover:bg-surface-2/60">
+                      <span className="flex items-center justify-between gap-3">
+                        <span className="text-[15px] font-semibold">{s.topic}</span>
+                        <LevelPill level={s.level} />
+                      </span>
+                      {s.seen > 0 && <Meter value={s.mastery} tone={s.level === 'Jak' ? 'ok' : s.level === 'Za učenje' ? 'warn' : 'neutral'} />}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

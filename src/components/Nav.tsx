@@ -53,23 +53,35 @@ export function BottomNav() {
 
 export function SideNav({ isAdmin, name }: { isAdmin: boolean; name: string }) {
   const path = usePathname();
-  const items = [...MAIN_ITEMS, { href: '/profil', label: 'Profil', icon: 'profil' }, ...(isAdmin ? [{ href: '/admin', label: 'Upravljanje', icon: 'admin' }] : [])];
+  const link = (it: { href: string; label: string; icon: string }) => {
+    const active = isActive(path, it.href);
+    return (
+      <Link key={it.href} href={it.href} aria-current={active ? 'page' : undefined}
+        className={`flex min-h-[42px] items-center gap-3 rounded-[10px] px-3 text-[15px] transition-colors duration-150 active:bg-surface-2 ${active ? 'bg-surface font-semibold text-text' : 'text-text-soft hover:bg-surface/60 hover:text-text'}`}>
+        <span className={active ? 'text-red-text' : 'text-muted'}><Icon name={it.icon} size={19} /></span>
+        {it.label}
+      </Link>
+    );
+  };
   return (
-    <aside className="sticky top-0 hidden h-dvh w-[240px] shrink-0 flex-col gap-2 border-r border-line px-4 py-8 md:flex">
-      <div className="mb-6 px-3">
-        <div className="h-display text-[20px]">De Ligt Akademija</div>
-        <div className="text-[13px] text-muted">{name}</div>
+    <aside className="sticky top-0 hidden h-dvh w-[236px] shrink-0 flex-col border-r border-line px-3 py-7 md:flex">
+      <div className="mb-7 px-3">
+        <div className="h-display text-[19px]">De Ligt Akademija</div>
+        <div className="text-[13px] text-muted">Ctrl Alt De Ligt</div>
       </div>
-      {items.map((it) => {
-        const active = isActive(path, it.href);
-        return (
-          <Link key={it.href} href={it.href} aria-current={active ? 'page' : undefined}
-            className={`flex min-h-[44px] items-center gap-3 rounded-[12px] px-3 text-[15px] transition-colors duration-150 active:bg-surface-2 ${active ? 'bg-surface font-semibold text-red-text' : 'text-text-soft hover:bg-surface hover:text-text'}`}>
-            <Icon name={it.icon} size={20} />
-            {it.label}
-          </Link>
-        );
-      })}
+      <nav aria-label="Glavna navigacija" className="flex flex-col gap-0.5">{MAIN_ITEMS.map(link)}</nav>
+      <div className="flex-1" />
+      <div className="flex flex-col gap-0.5 border-t border-line pt-3">
+        {isAdmin && link({ href: '/admin', label: 'Upravljanje', icon: 'admin' })}
+        <Link href="/profil" aria-current={isActive(path, '/profil') ? 'page' : undefined}
+          className={`flex min-h-[52px] items-center gap-3 rounded-[10px] px-2.5 transition-colors ${isActive(path, '/profil') ? 'bg-surface' : 'hover:bg-surface/60'}`}>
+          <span aria-hidden className="h-display flex h-8 w-8 items-center justify-center rounded-full bg-surface-2 text-[14px] text-red-text">{name.charAt(0).toUpperCase()}</span>
+          <span className="flex flex-col leading-tight">
+            <span className="text-[14px] font-semibold">{name}</span>
+            <span className="text-[12px] text-muted">Profil</span>
+          </span>
+        </Link>
+      </div>
     </aside>
   );
 }
