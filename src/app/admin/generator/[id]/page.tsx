@@ -3,10 +3,11 @@ import { QualityBadge } from '@/components/QualityBadge';
 import { requireAdmin } from '@/lib/auth';
 import { QuestionActions } from '../../_components/QuestionActions';
 import { LogDialog } from '../LogDialog';
+import { FactCheckButton } from './FactCheckButton';
 import { EmptyState, PageHeader, Pill } from '../../_components/ui';
 
 // AI preformulacija ide kroz server akciju ove stranice
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 const STATUS = {
   active: ['U treningu', 'ok'],
@@ -47,6 +48,7 @@ export default async function RunQuestions({ params }: { params: Promise<{ id: s
         description={`${when} · ${rows.length} pitanja`}
         actions={<LogDialog title={`Dnevnik · ${when}`} log={run.log} />}
       />
+      {rows.length > 0 && <FactCheckButton runId={id} />}
       {!rows.length && <EmptyState title="Nema pitanja" text="Ovo pokretanje nije dodalo pitanja ili su izbrisana." />}
       <ul className="flex flex-col gap-3">
         {rows.map((q) => {

@@ -3,21 +3,22 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { ai, MODELS } from './ai';
 import { normalize } from './answers';
 import { fullRecipe, learnFromFeedback } from './learning';
+import { factCheck } from './factcheck';
 import { rateQuestions } from './quality';
 import { createAdminClient } from './supabase/admin';
 import { FORMATS, TOPICS } from './topics';
 
 /** Koliko pitanja tjedni krug piše ukupno (raspoređeno po temama). Može se mijenjati u Vercelu. */
-const WEEKLY_TOTAL = Math.min(160, Math.max(8, Number(process.env.GENERATOR_WEEKLY_TOTAL ?? 105)));
-/** Koliko od toga kreće od svježih vijesti (traži po portalima – najskuplji dio, pa ih je malo). */
-const WEEKLY_NEWS = Math.min(40, Math.max(0, Number(process.env.GENERATOR_WEEKLY_NEWS ?? 15)));
+const WEEKLY_TOTAL = Math.min(160, Math.max(8, Number(process.env.GENERATOR_WEEKLY_TOTAL ?? 50)));
+/** Koliko od toga nastaje istraživanjem na webu (vijesti, intervjui, priče o igračima) – najskuplji dio. */
+const WEEKLY_NEWS = Math.min(40, Math.max(0, Number(process.env.GENERATOR_WEEKLY_NEWS ?? 14)));
 /** Kad admin pokrene samo jednu temu. */
-const SINGLE_TOPIC = 12;
+const SINGLE_TOPIC = 8;
 /** Najviše pitanja u jednom AI pozivu (manji komadi = brže i bolje, idu paralelno). */
 const CHUNK = 8;
 
-const SOURCES = `Domaći portali: index.hr/sport, sportske.jutarnji.hr, sportnet.hr, 24sata.hr/sport, gol.dnevnik.hr, slobodnadalmacija.hr/sport, klix.ba/sport, sport.ba, sportsport.ba, hns.family, nfsbih.ba.
-Strani: bbc.com/sport, theguardian.com/football, uefa.com, fifa.com, marca.com, kicker.de, gazzetta.it, lequipe.fr, transfermarkt, en.wikipedia.org (i hr.wikipedia.org).`;
+const SOURCES = `Domaći: germanijak.hr (intervjui s našim igračima u Njemačkoj i bivšim legionarima), sportnet.hr, index.hr/sport, sportske.jutarnji.hr, 24sata.hr/sport, gol.dnevnik.hr, slobodnadalmacija.hr/sport, nogometplus.net, telesport.telegram.hr, klix.ba/sport, sport.ba, sportsport.ba, hns.family, nfsbih.ba.
+Strani: bbc.com/sport, theguardian.com/football, 11freunde.de, kicker.de, transfermarkt (vijesti i povijest), marca.com, as.com, gazzetta.it, lequipe.fr, fourfourtwo.com, planetfootball.com („gdje su sada”, kultni igrači), uefa.com, fifa.com, en.wikipedia.org i hr.wikipedia.org.`;
 
 /** Što svaka tema obuhvaća, da AI ne miješa (npr. Domaći nogomet = HR + BiH, Reprezentacije = samo Hrvatska). */
 const TOPIC_SCOPE: Record<string, string> = {
@@ -117,9 +118,9 @@ export async function weeklyPlan(total = WEEKLY_TOTAL): Promise<PlanItem[]> {
   const sum = w.reduce((a, b) => a + b, 0);
   const per = budget / rest.length;
   const plan: PlanItem[] = rest.map((t, i) => ({ topic: t as string, n: Math.max(4, Math.min(Math.ceil(per * 1.5), Math.round((budget * w[i]) / sum))) }));
-  // vijesti: oko WEEKLY_NEWS ukupno, razmjerno temama (Povijest nema vijesti)
-  const newsTotal = plan.filter((p) => p.topic !== 'Povijest').reduce((a, p) => a + p.n, 0) || 1;
-  for (const p of plan) p.news = p.topic === 'Povijest' ? 0 : Math.min(p.n, Math.round((WEEKLY_NEWS * p.n) / newsTotal));
+  // istraživanje na webu: oko WEEKLY_NEWS ukupno, razmjerno temama (i Povijest – intervjui, „gdje su sada”)
+  const all = plan.reduce((a, p) => a + p.n, 0) || 1;
+  for (const p of plan) p.news = Math.min(p.n, Math.max(1, Math.round((WEEKLY_NEWS * p.n) / all)));
   return plan;
 }
 
@@ -236,7 +237,11 @@ async function writeChunk(
   const today = new Date().toISOString().slice(0, 10);
   const task =
     mode === 'vijest'
-      ? `Napiši ${n} pitanja koja kao povod uzimaju svježu vijest iz zadnja 2 tjedna (pretraži portale ispod, najviše 3 pretrage), pa idu sloj dublje – nikad čista vijest. "kind": "vijest".
+      ? `Napiši ${n} pitanja nastala istraživanjem na webu (najviše 4 pretrage). Budi znatiželjan i raznolik – NE samo „vijesti ovog tjedna” i ne samo Dinamo/Hajduk:
+- najviše jedno pitanje smije kretati od svježe vijesti (pa ide sloj dublje, nikad čista vijest);
+- ostalo: sam se sjeti zanimljivog igrača, trenera ili priče iz teme pa ga ciljano potraži – intervju s bivšim igračem (npr. razgovor s nekadašnjim napadačem Wolfsburga na germanijak.hr), „gdje je sada”, obljetnica, neobičan transfer, anegdota iz svlačionice, rekord koji je upravo pao;
+- pretrage neka budu konkretne (ime igrača + intervju/priča), na hrvatskom, njemačkom ili engleskom, a ne „vijesti prosinac”.
+Iz pronađenog napravi pitanje po receptu, uz source_url članka. "kind": "vijest".
 
 Gdje tražiti:
 ${SOURCES}`
@@ -269,7 +274,7 @@ ${avoid}`,
         system,
         messages,
         ...(mode === 'vijest'
-          ? { thinking: { type: 'adaptive' as const }, output_config: { effort: 'low' as const }, tools: [{ type: 'web_search_20250305' as const, name: 'web_search' as const, max_uses: 3 }] }
+          ? { thinking: { type: 'adaptive' as const }, output_config: { effort: 'low' as const }, tools: [{ type: 'web_search_20250305' as const, name: 'web_search' as const, max_uses: 4 }] }
           : { thinking: { type: 'adaptive' as const }, output_config: { effort: 'medium' as const } }),
       },
       { signal: log.signal() },
@@ -441,8 +446,8 @@ export async function runStage(runId: number): Promise<boolean> {
         const i = state.index ?? 0;
         const item = plan[i];
         if (!item) return next('finish');
-        const news = item.news ?? (item.topic === 'Povijest' ? 0 : Math.min(3, Math.round(item.n / 6)));
-        log.add(`[${i + 1}/${plan.length}] ${item.topic} – pišem ${item.n} pitanja (${news} iz vijesti, ${item.n - news} iz znanja)…`);
+        const news = item.news ?? Math.min(3, Math.max(1, Math.round(item.n / 4)));
+        log.add(`[${i + 1}/${plan.length}] ${item.topic} – pišem ${item.n} pitanja (${news} istraživanjem na webu, ${item.n - news} iz znanja)…`);
         await log.flush();
         const [recipe, examples, avoid] = await Promise.all([fullRecipe(), styleExamples(item.topic), topicContext(item.topic, (state.generated ?? []).filter((q) => q.topics.includes(item.topic)))]);
         // komadi idu paralelno: jedan s vijestima (pretraga) + komadi iz znanja s različitim fokusom, da se ne preklapaju
@@ -469,7 +474,7 @@ export async function runStage(runId: number): Promise<boolean> {
           else log.add(`   Komad preskočen: ${r.reason instanceof Error ? (r.reason.name === 'TimeoutError' ? 'trajalo predugo' : r.reason.message) : 'greška'}.`);
         }
         const special = got.filter((q) => ['Karijera', 'Transfer put', 'Postava', 'Slika'].includes(q.format)).length;
-        log.add(`   Napisano ${got.length} (${got.filter((q) => q.kind === 'vijest').length} iz vijesti, ${special} karijera/transfer/postava/slika).`);
+        log.add(`   Napisano ${got.length} (${got.filter((q) => q.kind === 'vijest').length} s weba, ${special} karijera/transfer/postava/slika).`);
         log.add(`   Tokeni: ${Math.round(usage.input / 1000)}k ulaz, ${Math.round(usage.cached / 1000)}k iz cachea, ${Math.round(usage.output / 1000)}k izlaz, ${usage.searches} pretraga.`);
         const generated = [...(state.generated ?? []), ...got];
         return i + 1 < plan.length ? next('topic', { index: i + 1, generated }) : next('finish', { index: i + 1, generated });
@@ -523,7 +528,30 @@ export async function runStage(runId: number): Promise<boolean> {
           log.add(`Slike: ${pics.length - missing.length} pronađeno${missing.length ? `, ${missing.length} bez slobodne slike (izbačeno)` : ''}.`);
         }
 
-        log.add('AI provjera kvalitete…');
+        log.add(`Provjera činjenica (${fresh.length} pitanja)…`);
+        await log.flush();
+        const facts = await factCheck(fresh, log.signal());
+        log.check();
+        const verified = new Set(fresh.filter((_, k) => facts[k]));
+        for (let k = fresh.length - 1; k >= 0; k--) {
+          const f = facts[k];
+          const q = fresh[k];
+          if (!f) continue;
+          if (f.verdict === 'netocno') {
+            log.add(`   ✕ netočno, izbačeno: ${q.answer} – ${f.problem}`);
+            fresh.splice(k, 1);
+          } else if (f.verdict === 'ispravljeno') {
+            log.add(`   ✎ ispravljeno: ${q.answer} – ${f.problem}`);
+            q.prompt = f.prompt || q.prompt;
+            q.answer = f.answer || q.answer;
+            q.explanation = f.explanation || q.explanation;
+          }
+        }
+        const unchecked = facts.filter((f) => !f).length;
+        log.add(`   Točno: ${facts.filter((f) => f?.verdict === 'tocno').length}, ispravljeno: ${facts.filter((f) => f?.verdict === 'ispravljeno').length}, izbačeno: ${facts.filter((f) => f?.verdict === 'netocno').length}${unchecked ? `, neprovjereno: ${unchecked}` : ''}.`);
+        if (!fresh.length) return finish('done');
+
+        log.add('AI provjera kvalitete (stil i težina)…');
         await log.flush();
         const chunks: Generated[][] = [];
         for (let k = 0; k < fresh.length; k += 15) chunks.push(fresh.slice(k, k + 15));
@@ -531,12 +559,15 @@ export async function runStage(runId: number): Promise<boolean> {
         log.check();
         const now = new Date().toISOString();
         const rows = fresh.map((q, i) => {
-          const ok = ratings[i]?.verdict === 'ok';
+          // u trening samo ako je prošlo provjeru činjenica i stil je u redu; Haikuovo "sumnjivo" ne poništava jaču provjeru činjenica
+          const v = ratings[i]?.verdict;
+          const ok = verified.has(q) && (v === 'ok' || v === 'sumnjivo');
+          if (v === 'sumnjivo' && ratings[i]) ratings[i] = { ...ratings[i]!, verdict: 'ok', note: 'Činjenice potvrdila jača provjera.' };
           let host = 'Izvor';
           try {
             host = new URL(q.source_url).hostname.replace(/^www\./, '');
           } catch {}
-          log.add(`${ok ? '✓ u trening' : `→ nacrt (${ratings[i]?.verdict ?? 'neocijenjeno'})`}: ${q.answer} – ${q.prompt.replace(/\s+/g, ' ').slice(0, 80)}…`);
+          log.add(`${ok ? '✓ u trening' : `→ nacrt (${!verified.has(q) ? 'činjenice neprovjerene' : (ratings[i]?.verdict ?? 'neocijenjeno')})`}: ${q.answer} – ${q.prompt.replace(/\s+/g, ' ').slice(0, 80)}…`);
           return {
             prompt: q.prompt,
             answer: q.answer,

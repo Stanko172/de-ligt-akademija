@@ -65,7 +65,7 @@ export function GeneratorPanel({ initial }: { initial: RunView | null }) {
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="text-[15px] font-semibold">{running ? 'Generator radi' : 'Ručno pokretanje'}</span>
           <span className="text-[13px] text-muted">
-            {running ? step : 'Automatski svakog ponedjeljka u 5:00 (oko 105 pitanja kroz sve teme). Cijeli krug traje 15–25 min.'}
+            {running ? step : 'Automatski svakog ponedjeljka u 5:00 (oko 50 pitanja kroz sve teme). Cijeli krug traje 10–20 min.'}
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
