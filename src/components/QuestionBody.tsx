@@ -1,62 +1,95 @@
 import type { Question } from '@/lib/data';
 
-export type Lineup = { title?: string; formation: string; players: { name: string; hidden?: boolean }[] };
+export type Lineup = { title?: string; formation: string; players: { name: string; number?: number; hidden?: boolean }[] };
 
 type Props = { q: Pick<Question, 'prompt' | 'format' | 'image_url'> & { lineup?: Lineup | null }; reveal?: boolean; hits?: string[] };
 
 const TITLE = 'h-display whitespace-pre-line text-[24px] leading-snug text-pretty md:text-[28px]';
 
-// ───────── Karijera: "2003–2004 Brotnjo 14 (2)", "2004 → Željezničar (pos.) 14 (3)", "Reprezentacija: BiH 2005–2007, 5 (0)"
-const CAREER_ROW = /^(\d{4}(?:\s*[–-]\s*\d{4})?)\s+(→\s*)?(.+?)\s+(\d+|–|-)\s*\((\d+|–|-)\)\s*$/;
+// ───────── Karijera (kao infobox na Wikipediji): "2003–2004 Brotnjo 14 (2)", "2004 → Željezničar (pos.) 14 (3)",
+// pa red "Reprezentacija:" i selekcije istim oblikom ("2004–2006 Hrvatska U-21 12 (3)"). Stari oblik "Reprezentacija: BiH 2005–2007, 5 (0)" i dalje radi.
+const CAREER_ROW = /^(\d{4}(?:\s*[–-]\s*(?:\d{4})?)?)\s+(→\s*)?(.+?)\s+(\d+|–|-)\s*\((\d+|–|-)\)\s*$/;
+type CRow = { years: string; loan: boolean; club: string; apps: string; goals: string };
 
 function parseCareer(prompt: string) {
   const lines = prompt.split('\n').map((l) => l.trim()).filter(Boolean);
-  const rows: { years: string; loan: boolean; club: string; apps: string; goals: string }[] = [];
+  const clubs: CRow[] = [];
+  const national: CRow[] = [];
   const other: string[] = [];
-  let national = '';
+  let legacyNational = '';
+  let inNational = false;
   for (const l of lines) {
+    if (/^reprezentacij[ae]\s*:?\s*$/i.test(l)) {
+      inNational = true;
+      continue;
+    }
     const m = l.match(CAREER_ROW);
-    if (m) rows.push({ years: m[1].replace(/\s/g, ''), loan: !!m[2] || /\(pos\.\)/.test(m[3]), club: m[3].replace(/\s*\(pos\.\)\s*/, '').trim(), apps: m[4], goals: m[5] });
-    else if (/^reprezentacija/i.test(l)) national = l.replace(/^reprezentacija:\s*/i, '');
-    else other.push(l);
+    if (m) {
+      const row = { years: m[1].replace(/\s/g, ''), loan: !!m[2] || /\(pos\.\)/.test(m[3]), club: m[3].replace(/\s*\(pos\.\)\s*/, '').trim(), apps: m[4], goals: m[5] };
+      (inNational ? national : clubs).push(row);
+    } else if (/^reprezentacija:/i.test(l)) legacyNational = l.replace(/^reprezentacija:\s*/i, '');
+    else if (!/^karijera/i.test(l) && !/^(o kome je riječ|tko je to|čija je ovo karijera)\??$/i.test(l)) other.push(l);
   }
-  return rows.length >= 3 ? { rows, national, other } : null;
+  return clubs.length >= 3 ? { clubs, national, legacyNational, other } : null;
+}
+
+function CareerRows({ rows }: { rows: CRow[] }) {
+  return (
+    <>
+      {rows.map((r, i) => (
+        <tr key={i} className="border-t border-line">
+          <td className="whitespace-nowrap px-3 py-1.5 tabular-nums text-muted">{r.years}</td>
+          <td className="px-3 py-1.5 font-semibold">
+            {r.loan && <span className="mr-1 text-muted">→</span>}
+            {r.club}
+            {r.loan && <span className="ml-1.5 text-[12px] font-normal text-muted">(posudba)</span>}
+          </td>
+          <td className="px-3 py-1.5 text-right tabular-nums text-text-soft">{r.apps}</td>
+          <td className="px-3 py-1.5 text-right tabular-nums text-text-soft">({r.goals})</td>
+        </tr>
+      ))}
+    </>
+  );
 }
 
 function Career({ prompt }: { prompt: string }) {
   const c = parseCareer(prompt);
   if (!c) return <h1 className={TITLE}>{prompt}</h1>;
-  const intro = c.other.filter((l) => !/^karijera/i.test(l));
+  const head = (label: string) => (
+    <tr className="bg-surface-2/70">
+      <th colSpan={4} className="px-3 py-1.5 text-center text-[12px] font-semibold uppercase tracking-wider text-text-soft">{label}</th>
+    </tr>
+  );
   return (
     <div className="flex flex-col gap-4">
       <h1 className="h-display text-[22px] leading-snug md:text-[26px]">Čija je ovo karijera?</h1>
-      {intro.length > 0 && <p className="text-[15px] text-text-soft">{intro.join(' ')}</p>}
-      <div className="overflow-hidden rounded-[16px] border border-line">
-        <table className="w-full text-left text-[15px]">
-          <thead className="bg-surface text-[11px] uppercase tracking-wider text-muted">
-            <tr>
-              <th className="px-3 py-2 font-semibold">Godine</th>
-              <th className="px-3 py-2 font-semibold">Klub</th>
-              <th className="px-3 py-2 text-right font-semibold">Nast.</th>
-              <th className="px-3 py-2 text-right font-semibold">Gol.</th>
+      {c.other.length > 0 && <p className="text-[15px] text-text-soft">{c.other.join(' ')}</p>}
+      <div className="overflow-hidden rounded-[14px] border border-line">
+        <table className="w-full text-left text-[14.5px]">
+          <thead className="text-[11px] uppercase tracking-wider text-muted">
+            {head('Seniorska karijera')}
+            <tr className="bg-surface">
+              <th className="px-3 py-1.5 font-semibold">Godine</th>
+              <th className="px-3 py-1.5 font-semibold">Klub</th>
+              <th className="px-3 py-1.5 text-right font-semibold">Nast.</th>
+              <th className="px-3 py-1.5 text-right font-semibold">(Gol.)</th>
             </tr>
           </thead>
           <tbody>
-            {c.rows.map((r, i) => (
-              <tr key={i} className="border-t border-line">
-                <td className="whitespace-nowrap px-3 py-2 tabular-nums text-muted">{r.years}</td>
-                <td className="px-3 py-2 font-semibold">
-                  {r.loan && <span className="mr-1.5 text-muted">→</span>}
-                  {r.club}
-                  {r.loan && <span className="ml-2 rounded-full bg-surface-2 px-1.5 py-0.5 align-middle text-[11px] font-semibold text-muted">posudba</span>}
-                </td>
-                <td className="px-3 py-2 text-right tabular-nums text-text-soft">{r.apps}</td>
-                <td className="px-3 py-2 text-right tabular-nums text-text-soft">{r.goals}</td>
-              </tr>
-            ))}
+            <CareerRows rows={c.clubs} />
+            {c.national.length > 0 && (
+              <>
+                {head('Reprezentacija')}
+                <CareerRows rows={c.national} />
+              </>
+            )}
           </tbody>
         </table>
-        {c.national && <div className="border-t border-line bg-surface/60 px-3 py-2 text-[14px] text-text-soft"><span className="text-muted">Reprezentacija:</span> <strong className="text-text">{c.national}</strong></div>}
+        {c.legacyNational && !c.national.length && (
+          <div className="border-t border-line bg-surface/60 px-3 py-2 text-[14px] text-text-soft">
+            <span className="text-muted">Reprezentacija:</span> <strong className="text-text">{c.legacyNational}</strong>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -118,8 +151,8 @@ function Pitch({ lineup, prompt, reveal, hits = [] }: { lineup: Lineup; prompt: 
                 const got = p.hidden && reveal && hitSet.has(p.name.toLowerCase());
                 return (
                   <div key={j} className="flex w-[22%] max-w-[92px] flex-col items-center gap-1 text-center">
-                    <span className={`flex h-9 w-9 items-center justify-center rounded-full border-2 text-[14px] font-bold ${p.hidden ? (reveal ? (got ? 'border-ok bg-ok/25 text-ok' : 'border-warn bg-warn/20 text-warn') : 'border-red-text bg-red/30 text-white') : 'border-white/70 bg-white/90 text-[#123024]'}`}>
-                      {hidden ? '?' : i === 0 ? 'GK' : ''}
+                    <span className={`flex h-9 w-9 items-center justify-center rounded-full border-2 text-[14px] font-bold tabular-nums ${p.hidden ? (reveal ? (got ? 'border-ok bg-ok/25 text-ok' : 'border-warn bg-warn/20 text-warn') : 'border-red-text bg-red/30 text-white') : 'border-white/70 bg-white/90 text-[#123024]'}`}>
+                      {p.number ?? (hidden ? '?' : '')}
                     </span>
                     <span className={`text-[11.5px] font-semibold leading-tight ${hidden ? 'text-red-text' : 'text-white/90'}`}>{hidden ? '???' : p.name}</span>
                   </div>

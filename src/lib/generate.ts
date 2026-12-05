@@ -3,11 +3,11 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { ai, MODELS } from './ai';
 import { normalize } from './answers';
 import { fullRecipe, learnFromFeedback } from './learning';
-import { editOne, pendingForEditor } from './editor';
+import { editOne, pendingForEditor, pendingUpgrades, upgradeOne } from './editor';
 import { factCheck } from './factcheck';
 import { rateQuestions } from './quality';
 import { createAdminClient } from './supabase/admin';
-import { FORMATS, TOPICS } from './topics';
+import { FORMATS, GEN_FORMATS, TOPICS } from './topics';
 
 /** Koliko pitanja tjedni krug piše ukupno (raspoređeno po temama). Može se mijenjati u Vercelu. */
 const WEEKLY_TOTAL = Math.min(160, Math.max(8, Number(process.env.GENERATOR_WEEKLY_TOTAL ?? 50)));
@@ -101,7 +101,7 @@ type Generated = {
   difficulty: number;
   source_url: string;
   kind?: 'vijest' | 'znanje';
-  lineup?: { title?: string; formation: string; players: { name: string; hidden?: boolean }[] } | null;
+  lineup?: { title?: string; formation: string; players: { name: string; number?: number; hidden?: boolean }[] } | null;
   image_wiki?: string;
   image_url?: string;
 };
@@ -128,9 +128,10 @@ export async function weeklyPlan(total = WEEKLY_TOTAL): Promise<PlanItem[]> {
 function clean(raw: Partial<Generated>, topic: string): Generated | null {
   if (!raw?.prompt || !raw?.answer) return null;
   const format = (FORMATS as readonly string[]).includes(raw.format ?? '') ? raw.format! : 'Otvoreno';
-  const players = Array.isArray(raw.lineup?.players) ? raw.lineup.players.filter((p) => p?.name).map((p) => ({ name: String(p.name), hidden: !!p.hidden })) : [];
+  const players = Array.isArray(raw.lineup?.players) ? raw.lineup.players.filter((p) => p?.name).map((p) => ({ name: String(p.name), number: Number(p.number), hidden: !!p.hidden })) : [];
   const formation = String(raw.lineup?.formation ?? '');
-  const lineOk = players.length === 11 && /^\d(-\d){1,4}$/.test(formation) && formation.split('-').reduce((a, b) => a + Number(b), 0) === 10 && players.some((p) => p.hidden);
+  const lineOk = players.length === 11 && /^\d(-\d){1,4}$/.test(formation) && formation.split('-').reduce((a, b) => a + Number(b), 0) === 10 && players.some((p) => p.hidden) && players.every((p) => Number.isInteger(p.number) && p.number! >= 1 && p.number! <= 99);
+  if (format === 'Transfer put') return null;
   if (format === 'Postava' && !lineOk) return null;
   if (format === 'Slika' && !raw.image_wiki) return null;
   const topics = (raw.topics ?? []).filter((t) => (TOPICS as readonly string[]).includes(t));
@@ -210,15 +211,14 @@ FORMATI (kako točno napisati svaki):
 - Otvoreno: pitanje s pomoćnom činjenicom, jedan odgovor.
 - ABC: "options": ["A) …","B) …","C) …","D) …"], "correct_option": indeks; jedan opcija je mamac.
 - Tragovi: 3–4 traga u prompt, od težeg prema lakšem, svaki u svom redu.
-- Karijera: prompt počinje "Karijera:" pa svaki klub u svom redu TOČNO ovako: "GODINE KLUB NASTUPI (GOLOVI)", npr. "2003–2004 Brotnjo 14 (2)"; posudba: "2006 Lokeren (pos.) 10 (1)"; zadnji red može biti "Reprezentacija: Hrvatska 2006–2014, 40 (3)". Najmanje 4 kluba, brojke s Transfermarkta/Wikipedije.
-- Transfer put: prompt TOČNO ovako: "Transfer-put: Klub A → Klub B (pos.) → Klub C → Klub D. O kome je riječ?" (najmanje 4 kluba).
-- Postava: poznata utakmica (finale, polufinale, kultna utakmica). "lineup": {"title": "Hrvatska – Francuska, polufinale SP 1998.", "formation": "3-5-2", "players": 11 igrača: vratar prvi, pa obrana, vezni red, napad (svaki red slijeva nadesno), 3–4 manje poznata ali pamtljiva igrača s "hidden": true}. Prompt npr. "Hrvatska u polufinalu SP-a 1998. protiv Francuske. Tko nedostaje u postavi?". answer i list_items popuni skrivenim igračima.
+- Karijera (kao infobox na Wikipediji): prompt počinje redom "Karijera:", pa svaki klub u svom redu TOČNO ovako: "GODINE KLUB NASTUPI (GOLOVI)", npr. "2003–2004 Brotnjo 14 (2)"; posudba: "2006 → Lokeren (pos.) 10 (1)". Samo seniorski klubovi (bez omladinskih), najmanje 4. Ako je igrao za reprezentaciju (i mlade selekcije), dodaj red "Reprezentacija:" pa svaku selekciju u svom redu istim oblikom, npr. "2004–2006 Hrvatska U-21 12 (3)", "2006–2014 Hrvatska 40 (3)". Ako nije igrao za reprezentaciju, izostavi taj dio. Brojke kao na Wikipediji (samo prvenstvo).
+- Postava: poznata utakmica (finale, polufinale, kultna utakmica). "lineup": {"title": "Hrvatska – Francuska, polufinale SP 1998.", "formation": "3-5-2", "players": 11 igrača {"name", "number" (broj na dresu u toj utakmici, obavezno za svih 11), "hidden"}: vratar prvi, pa obrana, vezni red, napad (svaki red slijeva nadesno), 3–4 manje poznata ali pamtljiva igrača s "hidden": true}. Prompt npr. "Hrvatska u polufinalu SP-a 1998. protiv Francuske. Tko nedostaje u postavi?". answer i list_items popuni skrivenim igračima.
 - Slika: "image_wiki": točan naslov članka na engleskoj Wikipediji čija je glavna slika predmet pitanja – SAMO stadioni, trofeji, lopte, grbovi starih klubova, gradovi domaćini; NIKAD osobe. Prompt pita što je na slici uz pomoćnu činjenicu, npr. "Na ovom stadionu Hrvatska je 1998. … Koji je ovo stadion?" (ime ne smije biti u promptu).
 - Damoklov mač / Nabrajanje: "list_items": sve točne stavke; kod Damoklovog mača "revealed_item" je jedna otkrivena.
 - Asocijacija: 4 pojma u promptu, odgovor je ono što ih veže.
 
 Na kraju vrati SAMO JSON niz između <pitanja> i </pitanja>. Svaki element:
-{"prompt": "...", "answer": "...", "accepted": ["varijante: prezime, bez kvačica…"], "explanation": "kratki kontekst", "format": "${FORMATS.join('|')}", "options": [] , "correct_option": -1, "list_items": [], "revealed_item": "", "lineup": null, "image_wiki": "", "topics": ["tema"], "trick": "kratko: kut pitanja", "difficulty": 1-5, "source_url": "https://...", "kind": "vijest|znanje"}`;
+{"prompt": "...", "answer": "...", "accepted": ["varijante: prezime, bez kvačica…"], "explanation": "kratki kontekst", "format": "${GEN_FORMATS.join('|')}", "options": [] , "correct_option": -1, "list_items": [], "revealed_item": "", "lineup": null, "image_wiki": "", "topics": ["tema"], "trick": "kratko: kut pitanja", "difficulty": 1-5, "source_url": "https://...", "kind": "vijest|znanje"}`;
 }
 
 /**
@@ -246,7 +246,7 @@ Iz pronađenog napravi pitanje po receptu, uz source_url članka. "kind": "vijes
 
 Gdje tražiti:
 ${SOURCES}`
-      : `Napiši ${n} pitanja iz svog znanja o nogometu (najčešće 1994.–2015.): poznati trenuci, kultni igrači, transferi, rekordi, priče. Točnost je najvažnija: prije nego zapišeš pitanje, u razmišljanju provjeri svaku činjenicu (klubovi, godine, brojke, tko je zabio). Ako za bilo koju nisi potpuno siguran, makni je ili odaberi drugu priču – bolje manje činjenica nego jedna kriva. Kod Karijere i Transfer puta navedi samo klubove za koje si siguran, redom. "kind": "znanje".
+      : `Napiši ${n} pitanja iz svog znanja o nogometu (najčešće 1994.–2015.): poznati trenuci, kultni igrači, transferi, rekordi, priče. Točnost je najvažnija: prije nego zapišeš pitanje, u razmišljanju provjeri svaku činjenicu (klubovi, godine, brojke, tko je zabio). Ako za bilo koju nisi potpuno siguran, makni je ili odaberi drugu priču – bolje manje činjenica nego jedna kriva. Kod Karijere navedi klubove redom i nastupe/golove kao na Wikipediji; ako brojke ne znaš pouzdano, izaberi drugog igrača. "kind": "znanje".
 ${focus}`;
   const messages: Anthropic.MessageParam[] = [
     {
@@ -453,7 +453,7 @@ export async function runStage(runId: number): Promise<boolean> {
         const [recipe, examples, avoid] = await Promise.all([fullRecipe(), styleExamples(item.topic), topicContext(item.topic, (state.generated ?? []).filter((q) => q.topics.includes(item.topic)))]);
         // komadi idu paralelno: jedan s vijestima (pretraga) + komadi iz znanja s različitim fokusom, da se ne preklapaju
         const FOCUS = [
-          'Fokus: formati Karijera, Transfer put, Postava (prvih 11) i Slika, plus koje Otvoreno. Razdoblje 1994.–2005.',
+          'Fokus: formati Karijera, Postava (prvih 11, s brojevima dresova) i Slika, plus koje Otvoreno. Razdoblje 1994.–2005.',
           'Fokus: Otvoreno, ABC s mamcem, Tragovi, Damoklov mač. Razdoblje 2005.–2016.',
           'Fokus: Otvoreno, Asocijacija, Nabrajanje, Karijera. Manje poznate, ali pamtljive priče, bilo koje razdoblje do danas.',
         ];
@@ -474,8 +474,8 @@ export async function runStage(runId: number): Promise<boolean> {
           // jedan komad koji zapne ne ruši temu
           else log.add(`   Komad preskočen: ${r.reason instanceof Error ? (r.reason.name === 'TimeoutError' ? 'trajalo predugo' : r.reason.message) : 'greška'}.`);
         }
-        const special = got.filter((q) => ['Karijera', 'Transfer put', 'Postava', 'Slika'].includes(q.format)).length;
-        log.add(`   Napisano ${got.length} (${got.filter((q) => q.kind === 'vijest').length} s weba, ${special} karijera/transfer/postava/slika).`);
+        const special = got.filter((q) => ['Karijera', 'Postava', 'Slika'].includes(q.format)).length;
+        log.add(`   Napisano ${got.length} (${got.filter((q) => q.kind === 'vijest').length} s weba, ${special} karijera/postava/slika).`);
         log.add(`   Tokeni: ${Math.round(usage.input / 1000)}k ulaz, ${Math.round(usage.cached / 1000)}k iz cachea, ${Math.round(usage.output / 1000)}k izlaz, ${usage.searches} pretraga.`);
         const generated = [...(state.generated ?? []), ...got];
         return i + 1 < plan.length ? next('topic', { index: i + 1, generated }) : next('finish', { index: i + 1, generated });
@@ -556,7 +556,7 @@ export async function runStage(runId: number): Promise<boolean> {
         await log.flush();
         const chunks: Generated[][] = [];
         for (let k = 0; k < fresh.length; k += 15) chunks.push(fresh.slice(k, k + 15));
-        const ratings = (await Promise.all(chunks.map((c) => rateQuestions(c.map((q) => ({ ...q, prompt: q.format === 'Postava' && q.lineup ? `${q.prompt}\nPostava (${q.lineup.title ?? ''} ${q.lineup.formation}): ${q.lineup.players.map((p) => (p.hidden ? `[${p.name}]` : p.name)).join(', ')}` : q.prompt })))))).flat();
+        const ratings = (await Promise.all(chunks.map((c) => rateQuestions(c.map((q) => ({ ...q, prompt: q.format === 'Postava' && q.lineup ? `${q.prompt}\nPostava (${q.lineup.title ?? ''} ${q.lineup.formation}): ${q.lineup.players.map((p) => `${p.number ?? '?'} ${p.hidden ? `[${p.name}]` : p.name}`).join(', ')}` : q.prompt })))))).flat();
         log.check();
         const now = new Date().toISOString();
         const rows = fresh.map((q, i) => {
@@ -616,6 +616,16 @@ export async function runStage(runId: number): Promise<boolean> {
           log.check();
           res.forEach((r, k) => log.add(`   ${r.status === 'fulfilled' ? r.value : `? #${batch[k].id}: ${r.reason instanceof Error ? r.reason.message : 'greška'}`}`));
           return next('cleanup', { cleaned: [...cleaned, ...batch.map((q) => q.id)] });
+        }
+        // stari formati: Transfer put → Karijera, Postava bez brojeva dresova → dodaj brojeve
+        const old = await pendingUpgrades(cleaned, 8);
+        if (old.length) {
+          log.add('Prevodim stara pitanja u nove formate (karijera s brojkama, postava s brojevima dresova)…');
+          await log.flush();
+          const res = await Promise.allSettled(old.map((q) => upgradeOne(q)));
+          log.check();
+          res.forEach((r, k) => log.add(`   ${r.status === 'fulfilled' ? r.value : `? #${old[k].id}: ${r.reason instanceof Error ? r.reason.message : 'greška'}`}`));
+          return next('cleanup', { cleaned: [...cleaned, ...old.map((q) => q.id)] });
         }
         const { data: mine } = await admin.from('questions').select('status').eq('generation_run_id', runId);
         const active = (mine ?? []).filter((r) => r.status === 'active').length;

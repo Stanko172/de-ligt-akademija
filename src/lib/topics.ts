@@ -27,6 +27,9 @@ export const FORMATS = [
 
 export type Format = (typeof FORMATS)[number];
 
+/** Formati koje generator piše ("Transfer put" je zamijenila Karijera s nastupima i golovima). */
+export const GEN_FORMATS = FORMATS.filter((f) => f !== 'Transfer put');
+
 export function isListFormat(format: string) {
   return format === 'Nabrajanje' || format === 'Damoklov mač' || format === 'Postava';
 }

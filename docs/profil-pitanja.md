@@ -7,8 +7,8 @@ Sažetak tri kruga ocjenjivanja (probni set, Set 2, Set 3). Ovo je recept za dob
 - **Kultni igrači, ne zvijezde.** Igrači koje pravi nogometni fan zna, ali se mora potruditi:
   balkanski putnici (Ibričić, Mornar, Salihović, Balaban, Zeba, Zec, Deranja) i solidni
   reprezentativci (Kyrgiakos, Behrami, Lugano, Bocanegra, Strootman, Bradley, Yepes).
-- **Karijera (tablica)**: godine, klub, nastupi (golovi), posudbe, reprezentacija. Puna tablica, ne samo popis klubova.
-- **Transfer-put** za igrače s puno klubova (8+), uključujući egzotične postaje (Australija, Kina, Iran).
+- **Karijera (tablica kao infobox na Wikipediji)**: godine, klub, nastupi (golovi), posudbe; ispod reprezentacija i mlade selekcije s nastupima i golovima, samo ako je igrao za reprezentaciju. Dobra je i za igrače s puno klubova i egzotičnim postajama (Australija, Kina, Iran). Transfer-put se više ne koristi, zamijenila ga je karijera.
+- **Postava (prvih 11)**: uvijek s brojevima dresova za sve igrače, i za one koje se traži.
 - **Tragovi** od najtežeg prema najlakšem, sa zanimljivošću u ranim tragovima (nadimci, anegdote).
 - **Vijest je samo povod**: pitanje ide sloj dublje (povijest, manje poznat sudionik, balkanska veza).
 - **Balkanska veza** gdje god je prirodna (igrač iz regije u stranom klubu ili utakmici).
@@ -84,7 +84,7 @@ Sažetak tri kruga ocjenjivanja (probni set, Set 2, Set 3). Ovo je recept za dob
 
 ## Gdje AI čita ovaj recept
 
-- **AI generator** (svakog ponedjeljka u 5:00, oko 40 pitanja ravnomjerno po temama, i gumb "Generiraj sad" u adminu) koristi `src/lib/recipe.ts`:
+- **AI generator** (svakog ponedjeljka u 5:00, oko 50 pitanja ravnomjerno po temama, uz jaču provjeru činjenica i AI urednika na kraju, i gumb "Generiraj sad" u adminu) koristi `src/lib/recipe.ts`:
   isti recept, napisan kao upute za AI, s primjerima iz ocjenjivanja.
 - **AI provjera kvalitete** i **čitanje prezentacija** koriste sažetak u `src/lib/profile.ts`.
 - Kad ekipa nauči nešto novo, pouku treba dopisati na sva tri mjesta (ovaj dokument, `recipe.ts`, `profile.ts`).

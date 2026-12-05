@@ -30,7 +30,7 @@ export type Question = {
   created_at: string;
   published_at: string | null;
   /** Postava: igralište sa skrivenim igračima */
-  lineup?: { title?: string; formation: string; players: { name: string; hidden?: boolean }[] } | null;
+  lineup?: { title?: string; formation: string; players: { name: string; number?: number; hidden?: boolean }[] } | null;
   /** AI provjera kvalitete (samo admin ekrani je čitaju) */
   quality?: { verdict: string; note: string; checked_at: string } | null;
 };

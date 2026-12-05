@@ -52,8 +52,7 @@ VIJESTI KAO POVOD
 FORMATI
 - Otvoreno: glavni format, uz formulu iznad.
 - ABC: 4 opcije s pametnim mamcem (npr. Henry u MLS-u: mamac NYCFC; Modrićeva prva posudba: mamac Inter Zaprešić). Netočne opcije moraju biti uvjerljive.
-- Karijera: puna tablica "godine klub nastupi (golovi)", posudbe s "→ … (pos.)", na kraju reprezentacija. Za balkanske putnike i solidne strance (Ibričić, Bocanegra, Zeba, Zec).
-- Transfer put: niz od 8+ klubova sa strelicama, egzotične postaje dobrodošle (Guðjohnsen, Santa Cruz, Gyan).
+- Karijera: tablica kao u Wikipedijinom infoboxu – godine, klub, nastupi, (golovi); posudbe s "→ … (pos.)"; ispod reprezentacija (i mlade selekcije) s nastupima i golovima, samo ako je igrao za reprezentaciju. Za balkanske putnike, igrače s puno klubova i egzotičnim postajama (Ibričić, Bocanegra, Zeba, Zec, Guðjohnsen, Santa Cruz, Gyan).
 - Tragovi: 4 traga od najtežeg prema najlakšem; rani tragovi su anegdote/nadimci (Lugano "Tota", Heinze "Gringo").
 - Damoklov mač: "Nabroji sve klubove…" 6–11 stavki, otkrij 1–2 najopskurnije.
 - Asocijacija: 4 stupca (A–D) po 4 pojma, najteži prvi; rješenje stupca NIKAD nije napisano u tom stupcu; rješenje stupca ne mora biti klub (nadimak, rekord, događaj); konačno rješenje je manje poznat igrač (ne Prosinečki).
