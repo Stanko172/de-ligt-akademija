@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { normalize } from '@/lib/answers';
 import { normalizeUsername, requireAdmin, usernameToEmail } from '@/lib/auth';
 import { countPdfPages, extractFromPdf, extractFromSlides, parsePptx, type ExtractedQuestion, type Slide } from '@/lib/extract';
+import { recordFeedback } from '@/lib/learning';
 import { rateQuestions } from '@/lib/quality';
 import { aiEditQuestion, processOpenFlags, restorePrevious } from '@/lib/rewrite';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -159,6 +160,9 @@ export async function saveQuestion(_: ActionState, form: FormData): Promise<Acti
     const quality = changed ? (await rateQuestions([row]))[0] ?? prev?.quality ?? null : prev?.quality;
     const { error } = await me.supabase.from('questions').update({ ...row, published_at, quality }).eq('id', id);
     if (error) return { error: error.message };
+    if (prev && (prev.prompt !== prompt || prev.answer !== answer)) {
+      await recordFeedback({ source: 'admin_edit', questionId: id, userId: me.profile.id, before: { prompt: prev.prompt, answer: prev.answer, format }, after: { prompt, answer, format } });
+    }
     // Admin je pregledao i ispravio pitanje koje je bilo prijavljeno: prijave su riješene
     if (prev?.status === 'flagged' && status !== 'flagged') {
       await me.supabase.from('question_flags').update({ resolved_at: new Date().toISOString() }).eq('question_id', id).is('resolved_at', null);
@@ -327,6 +331,7 @@ export async function deleteReference(id: number) {
 /** Admin zatvara prijave: pitanje se vraća u trening ili ide u arhivu. */
 export async function resolveFlags(questionId: number, action: 'restore' | 'archive') {
   const me = await requireAdmin();
+  if (action === 'archive') await rememberRemoval(questionId, me.profile.id, 'Admin je arhivirao prijavljeno pitanje');
   const patch: Record<string, unknown> = { status: action === 'restore' ? 'active' : 'archived' };
   await me.supabase.from('questions').update(patch).eq('id', questionId);
   await me.supabase.from('question_flags').update({ resolved_at: new Date().toISOString() }).eq('question_id', questionId).is('resolved_at', null);
@@ -344,13 +349,14 @@ function revalidateQuestionViews() {
 
 /** Admin piše AI-ju što promijeniti; AI odmah primijeni izmjenu (stara verzija se pamti). */
 export async function aiRewriteQuestion(id: number, instruction: string): Promise<{ action: string; note: string } | { error: string }> {
-  await requireAdmin();
+  const me = await requireAdmin();
   const text = instruction.trim();
   if (!text) return { error: 'Napiši što AI treba promijeniti.' };
   try {
     const r = await aiEditQuestion(id, `- Admin: ${text.slice(0, 1000)}`);
+    await recordFeedback({ source: 'admin_ai', questionId: id, userId: me.profile.id, note: text.slice(0, 1000), before: r.before, after: r.after, aiAction: `${r.action}: ${r.note}` });
     revalidateQuestionViews();
-    return r;
+    return { action: r.action, note: r.note };
   } catch (e) {
     return { error: e instanceof Error ? e.message : 'AI nije uspio.' };
   }
@@ -362,13 +368,22 @@ export async function restoreQuestionVersion(id: number) {
   revalidateQuestionViews();
 }
 
+/** Kad admin makne ili izbriše pitanje, i to je pouka: takva pitanja ne trebaju. */
+async function rememberRemoval(id: number, userId: string, note: string) {
+  const { data: q } = await createAdminClient().from('questions').select('prompt,answer,format').eq('id', id).maybeSingle();
+  if (q) await recordFeedback({ source: 'admin_remove', questionId: id, userId, note, before: q });
+}
+
 export async function deleteQuestion(id: number) {
   const me = await requireAdmin();
+  await rememberRemoval(id, me.profile.id, 'Admin je izbrisao pitanje');
   await me.supabase.from('questions').delete().eq('id', id);
   revalidateQuestionViews();
 }
 
 export async function setStatusFromList(id: number, status: 'active' | 'draft' | 'archived') {
+  const me = await requireAdmin();
+  if (status === 'archived') await rememberRemoval(id, me.profile.id, 'Admin je maknuo pitanje iz treninga');
   await setQuestionStatus(id, status);
   revalidateQuestionViews();
 }

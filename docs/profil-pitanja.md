@@ -89,3 +89,10 @@ Sažetak tri kruga ocjenjivanja (probni set, Set 2, Set 3). Ovo je recept za dob
 - **AI provjera kvalitete** i **čitanje prezentacija** koriste sažetak u `src/lib/profile.ts`.
 - Kad ekipa nauči nešto novo, pouku treba dopisati na sva tri mjesta (ovaj dokument, `recipe.ts`, `profile.ts`).
 - Prezentacije s odigranih kvizova ne idu u trening: AI ih koristi kao primjere stila i tema.
+
+## AI pamćenje (automatsko učenje)
+
+- Svaka prijava iz treninga, svaka uputa adminova AI-ju, svaka ručna izmjena i svako maknuto/izbrisano pitanje sprema se kao povratna informacija.
+- Prije svakog pokretanja generatora (i na gumb "Nauči sad" u adminu → AI pamćenje) AI iz njih izvlači opća pravila.
+- Naučena pravila se dodaju uz ovaj recept u generatoru, AI provjeri kvalitete i AI uređivanju pitanja.
+- Admin može pravilo maknuti (AI ga više ne smije vratiti) ili dodati svoje.

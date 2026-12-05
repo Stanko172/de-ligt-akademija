@@ -4,11 +4,12 @@ import { normalize } from './answers';
 import type { Question } from './data';
 import { FLAG_LABELS, type FlagReason } from './flags';
 import { rateQuestions } from './quality';
-import { RECIPE } from './recipe';
+import { fullRecipe, recordFeedback } from './learning';
 import { createAdminClient } from './supabase/admin';
 
 export type RewriteAction = 'rewrite' | 'archive' | 'keep';
-export type RewriteResult = { action: RewriteAction; note: string };
+type Snap = { prompt: string; answer: string; format: string };
+export type RewriteResult = { action: RewriteAction; note: string; before?: Snap; after?: Snap };
 
 type AiOut = {
   action: RewriteAction;
@@ -43,9 +44,7 @@ Odluči:
 - "archive": ako je pitanje netočno i ne znaš pouzdano točnu verziju, ili ga se ne isplati spašavati.
 - "keep": ako je pitanje dobro, a prigovor neopravdan.
 Uputa admina ima prednost: ako admin traži konkretnu promjenu, napravi je (rewrite), osim ako bi pitanje postalo netočno.
-Ne izmišljaj činjenice. Piši na hrvatskom.
-
-${RECIPE}`;
+Ne izmišljaj činjenice. Piši na hrvatskom.`;
 
 /** Ono što se pamti da se AI izmjena može vratiti. */
 function snapshot(q: Question) {
@@ -64,7 +63,7 @@ export async function aiEditQuestion(questionId: number, feedback: string): Prom
 
   const out = await askJson<AiOut>({
     model: MODELS.extract,
-    system: SYSTEM,
+    system: `${SYSTEM}\n\n${await fullRecipe()}`,
     schema: SCHEMA,
     thinking: 'on',
     maxTokens: 16000,
@@ -79,13 +78,14 @@ Povratna informacija:
 ${feedback}`,
   });
 
+  const before = { prompt: q.prompt, answer: q.answer, format: q.format };
   if (out.action === 'keep') {
     if (q.status === 'flagged') await admin.from('questions').update({ status: 'active' }).eq('id', q.id);
-    return { action: 'keep', note: out.note };
+    return { action: 'keep', note: out.note, before, after: before };
   }
   if (out.action === 'archive') {
     await admin.from('questions').update({ status: 'archived', previous_version: snapshot(q) }).eq('id', q.id);
-    return { action: 'archive', note: out.note };
+    return { action: 'archive', note: out.note, before };
   }
 
   const isAbc = q.format === 'ABC' && out.options.length >= 2;
@@ -108,7 +108,7 @@ ${feedback}`,
       status: q.status === 'flagged' ? 'active' : q.status,
     })
     .eq('id', q.id);
-  return { action: 'rewrite', note: out.note };
+  return { action: 'rewrite', note: out.note, before, after: { prompt: next.prompt, answer: next.answer, format: q.format } };
 }
 
 /** Vrati pitanje na verziju prije zadnje AI izmjene. */
@@ -133,7 +133,7 @@ export async function processOpenFlags(questionId: number): Promise<RewriteResul
   const admin = createAdminClient();
   const { data: flags } = await admin
     .from('question_flags')
-    .select('id,reason,note,profiles(role)')
+    .select('id,user_id,reason,note,profiles(role)')
     .eq('question_id', questionId)
     .is('resolved_at', null);
   if (!flags?.length) return null;
@@ -144,8 +144,12 @@ export async function processOpenFlags(questionId: number): Promise<RewriteResul
     const r = await aiEditQuestion(questionId, feedback);
     await admin
       .from('question_flags')
-      .update({ resolved_at: new Date().toISOString(), ai_action: { ...r, at: new Date().toISOString() } })
+      .update({ resolved_at: new Date().toISOString(), ai_action: { action: r.action, note: r.note, at: new Date().toISOString() } })
       .in('id', flags.map((f) => f.id));
+    // svaka prijava je i pouka za ubuduće
+    for (const f of flags) {
+      await recordFeedback({ source: 'flag', questionId, userId: f.user_id, reason: f.reason, note: f.note, before: r.before, after: r.after, aiAction: `${r.action}: ${r.note}` });
+    }
     return r;
   } catch (e) {
     console.error('AI obrada prijave nije uspjela', e);

@@ -3,7 +3,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { ai, askJson, MODELS } from './ai';
 import { normalize } from './answers';
 import { rateQuestions } from './quality';
-import { RECIPE } from './recipe';
+import { fullRecipe, learnFromFeedback } from './learning';
 import { createAdminClient } from './supabase/admin';
 import { FORMATS, TOPICS } from './topics';
 
@@ -111,7 +111,7 @@ const GEN_SCHEMA = {
 };
 
 /** Korak 1: Claude pretražuje web (portali, Wikipedia) i vraća kandidate za pitanja s izvorima. */
-async function research(avoid: string[], log: RunLog): Promise<Candidate[]> {
+async function research(avoid: string[], log: RunLog, recipe: string): Promise<Candidate[]> {
   const today = new Date().toISOString().slice(0, 10);
   const messages: Anthropic.MessageParam[] = [
     {
@@ -125,7 +125,7 @@ ${SOURCES}
 
 Izbjegavaj ove odgovore (već su u bazi): ${avoid.join(', ')}.
 
-${RECIPE}
+${recipe}
 
 Na kraju odgovori SAMO JSON nizom između <kandidati> i </kandidati>, ovako:
 <kandidati>[{"story": "kratko o priči", "facts": "provjerene činjenice, uključujući odgovor i pamtljivu činjenicu", "source_url": "https://..."}]</kandidati>`,
@@ -187,11 +187,11 @@ Na kraju odgovori SAMO JSON nizom između <kandidati> i </kandidati>, ovako:
 }
 
 /** Korak 2: od kandidata napravi pitanja po receptu, uz primjere stila iz prezentacija i dobrih pitanja. */
-async function form(candidates: Candidate[], examples: string, avoid: string[], signal: AbortSignal): Promise<Generated[]> {
+async function form(candidates: Candidate[], examples: string, avoid: string[], signal: AbortSignal, recipe: string): Promise<Generated[]> {
   const res = await askJson<{ questions: Generated[] }>({
     model: MODELS.extract,
     signal,
-    system: `Ti pišeš pitanja za nogometni pub kviz ekipe iz Hrvatske/BiH. Strogo se drži recepta.\n\n${RECIPE}`,
+    system: `Ti pišeš pitanja za nogometni pub kviz ekipe iz Hrvatske/BiH. Strogo se drži recepta.\n\n${recipe}`,
     schema: GEN_SCHEMA,
     maxTokens: 32000,
     thinking: 'on',
@@ -258,13 +258,23 @@ export async function runGeneration(runId: number) {
     const avoid = answers.filter((a) => a.length < 40).slice(-300);
     log.add(`U bazi je ${answers.length} pitanja – njih preskačem.`);
 
+    log.add('Učim iz novih prijava i izmjena…');
+    try {
+      const l = await learnFromFeedback();
+      if (l) log.add(l.learned ? `   ${l.learned} novih povratnih informacija: ${l.summary}` : `   ${l.summary}`);
+    } catch (e) {
+      log.add(`   Učenje preskočeno (${e instanceof Error ? e.message : 'greška'}).`);
+    }
+    const recipe = await fullRecipe();
+    log.check();
+
     log.add('1/3 Pretražujem domaće i strane portale te Wikipediju…');
-    const candidates = await research(avoid, log);
+    const candidates = await research(avoid, log, recipe);
     log.check();
     if (!candidates.length) return finish('failed');
 
     log.add('2/3 Pišem pitanja po receptu…');
-    const generated = await form(candidates, await styleExamples(), avoid, log.abort.signal);
+    const generated = await form(candidates, await styleExamples(), avoid, log.abort.signal, recipe);
     log.check();
     const seen = new Set(answers.map(normalize));
     const fresh = generated.filter((q) => {

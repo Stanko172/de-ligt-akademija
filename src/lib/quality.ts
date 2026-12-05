@@ -1,5 +1,6 @@
 import 'server-only';
 import { askJson, hasAi, MODELS } from './ai';
+import { learnedRules } from './learning';
 import { PROFILE } from './profile';
 
 export const QUALITY_VERDICTS = ['ok', 'prelagano', 'pretesko', 'suho', 'sumnjivo'] as const;
@@ -49,7 +50,7 @@ export async function rateQuestions(qs: RateInput[]): Promise<(Quality | null)[]
   try {
     const res = await askJson<{ ratings: { index: number; verdict: QualityVerdict; note: string }[] }>({
       model: MODELS.extract,
-      system: SYSTEM,
+      system: SYSTEM + (await learnedRules()),
       schema: SCHEMA,
       maxTokens: 2000 + qs.length * 300,
       content: `Ocijeni ova pitanja:\n\n${list}`,
