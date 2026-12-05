@@ -36,5 +36,7 @@ export async function askJson<T>(opts: {
     output_config: { format: { type: 'json_schema', schema: opts.schema } },
   });
   const text = res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
+  if (!text) throw new Error(`AI je vratio prazan odgovor (stop_reason: ${res.stop_reason})`);
+  if (res.stop_reason === 'max_tokens') throw new Error('AI odgovor je odrezan (max_tokens premalen)');
   return JSON.parse(text) as T;
 }
