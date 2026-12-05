@@ -3,7 +3,6 @@ import { requireAdmin } from '@/lib/auth';
 import { Pager } from '@/components/Pager';
 import { QualityBadge } from '@/components/QualityBadge';
 import { TOPICS } from '@/lib/topics';
-import { RateButton } from './RateButton';
 
 const AI = { '': 'Sve AI ocjene', problem: 'AI vidi problem', ok: 'AI: taman', none: 'Neocijenjeno' } as const;
 
@@ -20,10 +19,7 @@ export default async function Pitanja({ searchParams }: { searchParams: Promise<
   if (sp.ai === 'ok') query = query.eq('quality->>verdict', 'ok');
   if (sp.ai === 'problem') query = query.not('quality', 'is', null).neq('quality->>verdict', 'ok');
   if (sp.ai === 'none') query = query.is('quality', null);
-  const [{ data, count }, { count: unrated }] = await Promise.all([
-    query,
-    supabase.from('questions').select('id', { count: 'exact', head: true }).in('status', ['active', 'draft']).is('quality', null),
-  ]);
+  const { data, count } = await query;
   const params = (p: Record<string, string | number | undefined>) =>
     '?' + new URLSearchParams(Object.entries({ q: sp.q, tema: sp.tema, status: sp.status, ai: sp.ai, ...p }).filter(([, v]) => v !== undefined && v !== '') as [string, string][]).toString();
 
@@ -40,10 +36,7 @@ export default async function Pitanja({ searchParams }: { searchParams: Promise<
         <select name="ai" defaultValue={sp.ai ?? ''} className="field max-w-[200px]">{Object.entries(AI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <button className="btn-ghost btn-sm min-h-[50px]">Filtriraj</button>
       </form>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[14px] text-muted">{count ?? 0} pitanja</p>
-        {(unrated ?? 0) > 0 && <RateButton unrated={unrated ?? 0} />}
-      </div>
+      <p className="text-[14px] text-muted">{count ?? 0} pitanja</p>
       <ul className="flex flex-col">
         {(data ?? []).map((q) => (
           <li key={q.id}>

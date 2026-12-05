@@ -293,33 +293,6 @@ export async function publishUpload(uploadId: number) {
   redirect(`/admin/prezentacija?gotovo=${uploadId}`);
 }
 
-// ───────────────────────── AI provjera kvalitete ─────────────────────────
-
-/** Ocijeni do 20 aktivnih pitanja koja još nemaju AI ocjenu. Vraća koliko ih je ostalo. */
-export async function rateUnrated(): Promise<{ rated: number; left: number; error?: string }> {
-  await requireAdmin();
-  const admin = createAdminClient();
-  const { data } = await admin
-    .from('questions')
-    .select('id,prompt,answer,format,explanation')
-    .in('status', ['active', 'draft'])
-    .is('quality', null)
-    .order('id')
-    .limit(20);
-  const qs = data ?? [];
-  const ratings = await rateQuestions(qs);
-  let rated = 0;
-  for (let i = 0; i < qs.length; i++) {
-    if (!ratings[i]) continue;
-    await admin.from('questions').update({ quality: ratings[i] }).eq('id', qs[i].id);
-    rated++;
-  }
-  const { count } = await admin.from('questions').select('id', { count: 'exact', head: true }).in('status', ['active', 'draft']).is('quality', null);
-  revalidatePath('/admin/pitanja');
-  if (qs.length && !rated) return { rated, left: count ?? 0, error: 'AI nije odgovorio. Provjeri Anthropic API ključ i stanje kredita (Plans & Billing).' };
-  return { rated, left: count ?? 0 };
-}
-
 export async function deleteReference(id: number) {
   const me = await requireAdmin();
   await me.supabase.from('reference_questions').delete().eq('id', id);

@@ -301,6 +301,18 @@ export async function runStage(runId: number): Promise<boolean> {
         } catch (e) {
           log.add(`   Učenje preskočeno (${e instanceof Error ? e.message : 'greška'}).`);
         }
+        // usput tiho ocijeni starija pitanja koja još nemaju AI ocjenu (do 20 po krugu)
+        const { data: unrated } = await admin.from('questions').select('id,prompt,answer,format,explanation').in('status', ['active', 'draft']).is('quality', null).limit(20);
+        if (unrated?.length) {
+          const ratings = await rateQuestions(unrated);
+          let n = 0;
+          for (let i = 0; i < unrated.length; i++) {
+            if (!ratings[i]) continue;
+            await admin.from('questions').update({ quality: ratings[i] }).eq('id', unrated[i].id);
+            n++;
+          }
+          if (n) log.add(`   Usput ocijenjeno ${n} starijih pitanja bez AI ocjene.`);
+        }
         return next('research');
       }
       case 'research': {
