@@ -15,6 +15,50 @@ Strani: bbc.com/sport, theguardian.com/football, uefa.com, fifa.com, marca.com, 
 
 type Candidate = { story: string; facts: string; source_url: string };
 
+export class Cancelled extends Error {}
+
+/** Dnevnik jednog pokretanja: redovi idu u bazu dok traje (admin ih gleda uživo), a zahtjev za prekid prekida i AI poziv u tijeku. */
+class RunLog {
+  lines: string[] = [];
+  readonly abort = new AbortController();
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private dirty = false;
+
+  constructor(readonly runId: number) {}
+
+  start() {
+    // svake 2 s: spremi nove redove i provjeri je li admin kliknuo Zaustavi
+    this.timer = setInterval(() => void this.tick(), 2000);
+  }
+
+  stop() {
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  add(line: string) {
+    const t = new Date().toLocaleTimeString('hr-HR', { timeZone: 'Europe/Sarajevo', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    this.lines.push(`${t}  ${line}`);
+    this.dirty = true;
+  }
+
+  async tick() {
+    const admin = createAdminClient();
+    if (this.dirty) {
+      this.dirty = false;
+      await admin.from('generation_runs').update({ log: this.lines.join('\n') }).eq('id', this.runId);
+    }
+    const { data } = await admin.from('generation_runs').select('cancel_requested').eq('id', this.runId).single();
+    if (data?.cancel_requested && !this.abort.signal.aborted) {
+      this.add('Zaustavljeno na tvoj zahtjev.');
+      this.abort.abort();
+    }
+  }
+
+  check() {
+    if (this.abort.signal.aborted) throw new Cancelled();
+  }
+}
+
 type Generated = {
   prompt: string;
   answer: string;
@@ -67,7 +111,7 @@ const GEN_SCHEMA = {
 };
 
 /** Korak 1: Claude pretražuje web (portali, Wikipedia) i vraća kandidate za pitanja s izvorima. */
-async function research(avoid: string[], log: string[]): Promise<Candidate[]> {
+async function research(avoid: string[], log: RunLog): Promise<Candidate[]> {
   const today = new Date().toISOString().slice(0, 10);
   const messages: Anthropic.MessageParam[] = [
     {
@@ -91,19 +135,34 @@ Na kraju odgovori SAMO JSON nizom između <kandidati> i </kandidati>, ovako:
   let text = '';
   let stop = '';
   for (let turn = 0; turn < 5; turn++) {
-    const res = await ai()
-      .messages.stream({
+    log.check();
+    const stream = ai().messages.stream(
+      {
         model: MODELS.extract,
         max_tokens: 32000,
         messages,
         thinking: { type: 'adaptive' },
         output_config: { effort: 'medium' },
         tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 10 }],
-      })
-      .finalMessage();
+      },
+      { signal: log.abort.signal },
+    );
+    // uživo: što AI pretražuje i koliko je našao
+    stream.on('contentBlock', (b) => {
+      if (b.type === 'server_tool_use') {
+        const q = (b.input as { query?: string })?.query;
+        if (q) log.add(`🔎 Pretražujem: ${q}`);
+      } else if (b.type === 'web_search_tool_result') {
+        const c = b.content;
+        if (Array.isArray(c)) log.add(`   ${c.length} rezultata${c[0] && 'url' in c[0] ? ` (npr. ${new URL(c[0].url).hostname.replace(/^www\./, '')})` : ''}`);
+        else log.add('   pretraga nije uspjela');
+      }
+    });
+    const res = await stream.finalMessage();
     text = res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
     stop = res.stop_reason ?? '';
     if (res.stop_reason !== 'pause_turn') break;
+    log.add('AI nastavlja pretragu…');
     // Dugo pretraživanje: API pauzira, a mi nastavljamo isti potez
     messages.push({ role: 'assistant', content: res.content });
   }
@@ -112,23 +171,26 @@ Na kraju odgovori SAMO JSON nizom između <kandidati> i </kandidati>, ovako:
   const tagged = text.match(/<kandidati>([\s\S]*?)<\/kandidati>/)?.[1];
   const raw = tagged ?? text.match(/\[\s*\{[\s\S]*\}\s*\]/)?.[0];
   if (!raw) {
-    log.push(`Istraživanje nije vratilo kandidate (stop_reason: ${stop}). Kraj odgovora: ${text.slice(-300) || '(prazno)'}`);
+    log.add(`Istraživanje nije vratilo kandidate (stop_reason: ${stop}). Kraj odgovora: ${text.slice(-300) || '(prazno)'}`);
     return [];
   }
   try {
     const list = JSON.parse(raw) as Candidate[];
-    log.push(`Istraživanje: ${list.length} kandidata.`);
-    return list.filter((c) => c && c.facts);
+    const ok = list.filter((c) => c && c.facts);
+    log.add(`Pronađeno ${ok.length} priča:`);
+    for (const c of ok) log.add(`   • ${c.story.slice(0, 140)}`);
+    return ok;
   } catch {
-    log.push('Kandidati nisu ispravan JSON.');
+    log.add('Kandidati nisu ispravan JSON.');
     return [];
   }
 }
 
 /** Korak 2: od kandidata napravi pitanja po receptu, uz primjere stila iz prezentacija i dobrih pitanja. */
-async function form(candidates: Candidate[], examples: string, avoid: string[]): Promise<Generated[]> {
+async function form(candidates: Candidate[], examples: string, avoid: string[], signal: AbortSignal): Promise<Generated[]> {
   const res = await askJson<{ questions: Generated[] }>({
     model: MODELS.extract,
+    signal,
     system: `Ti pišeš pitanja za nogometni pub kviz ekipe iz Hrvatske/BiH. Strogo se drži recepta.\n\n${RECIPE}`,
     schema: GEN_SCHEMA,
     maxTokens: 32000,
@@ -160,25 +222,50 @@ async function styleExamples(): Promise<string> {
   return lines.join('\n') || '(još nema primjera)';
 }
 
-/** Cijeli dnevni krug: istraži → formiraj → provjeri kvalitetu → ubaci. Dobra pitanja idu ravno u trening, sumnjiva u nacrte. */
-export async function runGeneration(trigger: 'cron' | 'manual') {
+/** Zapiši novo pokretanje. Vraća null ako jedno već radi. */
+export async function startRun(trigger: 'cron' | 'manual'): Promise<number | null> {
   const admin = createAdminClient();
-  const { data: run } = await admin.from('generation_runs').insert({ trigger }).select('id').single();
-  const log: string[] = [];
-  const finish = async (status: 'done' | 'failed', active = 0, draft = 0) => {
-    if (run) await admin.from('generation_runs').update({ status, finished_at: new Date().toISOString(), added_active: active, added_draft: draft, log: log.join('\n') }).eq('id', run.id);
-    return { status, active, draft, log };
+  // pokretanje starije od 6 min je sigurno umrlo (Vercel ga ubija nakon 5)
+  await admin
+    .from('generation_runs')
+    .update({ status: 'failed', finished_at: new Date().toISOString() })
+    .eq('status', 'running')
+    .lt('started_at', new Date(Date.now() - 6 * 60_000).toISOString());
+  const { count } = await admin.from('generation_runs').select('id', { count: 'exact', head: true }).eq('status', 'running');
+  if (count) return null;
+  const { data } = await admin.from('generation_runs').insert({ trigger, log: 'Pokrećem…' }).select('id').single();
+  return data?.id ?? null;
+}
+
+/** Cijeli krug: istraži → formiraj → provjeri kvalitetu → ubaci. Dobra pitanja idu ravno u trening, sumnjiva u nacrte. */
+export async function runGeneration(runId: number) {
+  const admin = createAdminClient();
+  const log = new RunLog(runId);
+  log.start();
+  const finish = async (status: 'done' | 'failed' | 'cancelled', active = 0, draft = 0) => {
+    log.stop();
+    await admin
+      .from('generation_runs')
+      .update({ status, finished_at: new Date().toISOString(), added_active: active, added_draft: draft, log: log.lines.join('\n') })
+      .eq('id', runId);
+    return { status, active, draft, log: log.lines };
   };
 
   try {
+    log.add(`Kreće novi krug: cilj ${PER_RUN} pitanja.`);
     const { data: existing } = await admin.from('questions').select('answer').in('status', ['active', 'draft', 'flagged']);
     const answers = (existing ?? []).map((q) => q.answer as string);
     const avoid = answers.filter((a) => a.length < 40).slice(-300);
+    log.add(`U bazi je ${answers.length} pitanja – njih preskačem.`);
 
+    log.add('1/3 Pretražujem domaće i strane portale te Wikipediju…');
     const candidates = await research(avoid, log);
+    log.check();
     if (!candidates.length) return finish('failed');
 
-    const generated = await form(candidates, await styleExamples(), avoid);
+    log.add('2/3 Pišem pitanja po receptu…');
+    const generated = await form(candidates, await styleExamples(), avoid, log.abort.signal);
+    log.check();
     const seen = new Set(answers.map(normalize));
     const fresh = generated.filter((q) => {
       const n = normalize(q.answer);
@@ -186,10 +273,12 @@ export async function runGeneration(trigger: 'cron' | 'manual') {
       seen.add(n);
       return true;
     });
-    log.push(`Formirano: ${generated.length}, novih (bez duplikata): ${fresh.length}.`);
+    log.add(`Napisano ${generated.length}, novih (bez duplikata) ${fresh.length}.`);
     if (!fresh.length) return finish('done');
 
+    log.add('3/3 AI provjera kvalitete…');
     const ratings = await rateQuestions(fresh);
+    log.check();
     const now = new Date().toISOString();
     const rows = fresh.map((q, i) => {
       const ok = ratings[i]?.verdict === 'ok';
@@ -197,6 +286,7 @@ export async function runGeneration(trigger: 'cron' | 'manual') {
       try {
         host = new URL(q.source_url).hostname.replace(/^www\./, '');
       } catch {}
+      log.add(`${ok ? '✓ u trening' : `→ nacrt (${ratings[i]?.verdict ?? 'neocijenjeno'})`}: ${q.answer} – ${q.prompt.replace(/\s+/g, ' ').slice(0, 90)}…`);
       return {
         prompt: q.prompt,
         answer: q.answer,
@@ -222,14 +312,15 @@ export async function runGeneration(trigger: 'cron' | 'manual') {
     });
     const { error } = await admin.from('questions').insert(rows);
     if (error) {
-      log.push(`Greška pri spremanju: ${error.message}`);
+      log.add(`Greška pri spremanju: ${error.message}`);
       return finish('failed');
     }
     const active = rows.filter((r) => r.status === 'active').length;
-    log.push(`Ubačeno: ${active} u trening, ${rows.length - active} u nacrte (AI je vidio problem).`);
+    log.add(`Gotovo: ${active} u trening, ${rows.length - active} u nacrte.`);
     return finish('done', active, rows.length - active);
   } catch (e) {
-    log.push(`Greška: ${e instanceof Error ? e.message : String(e)}`);
+    if (e instanceof Cancelled || log.abort.signal.aborted) return finish('cancelled');
+    log.add(`Greška: ${e instanceof Error ? e.message : String(e)}`);
     console.error('Generator nije uspio', e);
     return finish('failed');
   }

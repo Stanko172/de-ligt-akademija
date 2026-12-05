@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { runGeneration } from '@/lib/generate';
+import { runGeneration, startRun } from '@/lib/generate';
 
 // Istraživanje weba i formiranje pitanja traje; Vercel dopušta do 300 s
 export const maxDuration = 300;
@@ -11,6 +11,8 @@ export async function GET(req: Request) {
   if (!secret || req.headers.get('authorization') !== `Bearer ${secret}`) {
     return NextResponse.json({ error: 'Nije dopušteno' }, { status: 401 });
   }
-  const r = await runGeneration('cron');
+  const id = await startRun('cron');
+  if (!id) return NextResponse.json({ status: 'already-running' });
+  const r = await runGeneration(id);
   return NextResponse.json({ status: r.status, active: r.active, draft: r.draft });
 }

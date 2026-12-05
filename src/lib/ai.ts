@@ -30,6 +30,7 @@ export async function askJson<T>(opts: {
   schema: Record<string, unknown>;
   maxTokens?: number;
   thinking?: 'off' | 'on';
+  signal?: AbortSignal;
 }): Promise<T> {
   const thinking = opts.thinking ?? 'off';
   // Stream: SDK ne dopušta velike limite bez streama, a ovako nema ni timeouta na dugim odgovorima
@@ -41,7 +42,7 @@ export async function askJson<T>(opts: {
       messages: [{ role: 'user', content: opts.content }],
       thinking: thinking === 'on' ? { type: 'adaptive' } : { type: 'disabled' },
       output_config: { format: { type: 'json_schema', schema: opts.schema }, ...(thinking === 'on' ? { effort: 'medium' as const } : {}) },
-    })
+    }, { signal: opts.signal })
     .finalMessage();
   const text = res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
   if (!text) throw new Error(`AI je vratio prazan odgovor (stop_reason: ${res.stop_reason})`);

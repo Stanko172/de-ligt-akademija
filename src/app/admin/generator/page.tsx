@@ -1,11 +1,12 @@
 import Link from 'next/link';
 import { requireAdmin } from '@/lib/auth';
-import { GenerateButton } from './GenerateButton';
+import type { RunView } from './actions';
+import { GeneratorPanel } from './GeneratorPanel';
 
 // Ručno pokretanje ide kroz server akciju ove stranice, pa joj treba isto vrijeme kao cronu
 export const maxDuration = 300;
 
-const STATUS = { running: 'U tijeku', done: 'Gotovo', failed: 'Nije uspjelo' } as const;
+const STATUS = { running: 'U tijeku', done: 'Gotovo', failed: 'Nije uspjelo', cancelled: 'Zaustavljeno' } as const;
 
 export default async function Generator() {
   const { supabase } = await requireAdmin();
@@ -26,7 +27,7 @@ export default async function Generator() {
         </p>
       </div>
 
-      <GenerateButton />
+      <GeneratorPanel initial={(runs?.[0] as RunView | undefined) ?? null} />
 
       {(drafts ?? 0) > 0 && (
         <Link href="/admin/pitanja?status=draft" className="card flex items-center justify-between text-text hover:bg-surface-2">
@@ -36,9 +37,9 @@ export default async function Generator() {
       )}
 
       <section className="flex flex-col">
-        <h2 className="mb-1 text-[17px] font-semibold">Dnevnik</h2>
-        {!runs?.length && <p className="text-[15px] text-text-soft">Generator se još nije pokrenuo.</p>}
-        {(runs ?? []).map((r) => (
+        <h2 className="mb-1 text-[17px] font-semibold">Ranija pokretanja</h2>
+        {(runs?.length ?? 0) < 2 && <p className="text-[15px] text-text-soft">Još nema ranijih pokretanja.</p>}
+        {(runs ?? []).slice(1).map((r) => (
           <details key={r.id} className="border-b border-line py-3">
             <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 text-[15px]">
               <span>{new Date(r.started_at).toLocaleString('hr-HR', { timeZone: 'Europe/Sarajevo', dateStyle: 'medium', timeStyle: 'short' })} · {r.trigger === 'cron' ? 'automatski' : 'ručno'}</span>
