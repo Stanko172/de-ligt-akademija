@@ -1,21 +1,22 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, useTransition } from 'react';
-import { checkAnswer, recordResult, type CheckResponse } from '@/app/(app)/trening/actions';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+import { judgeAnswer, recordResult } from '@/app/(app)/trening/actions';
+import { localCheck, verdictToResult, type Verdict } from '@/lib/check';
 import type { Question } from '@/lib/data';
-import type { Result } from '@/lib/srs';
 import { isListFormat } from '@/lib/topics';
 
 type Q = Question & { reason?: string };
 
-const VERDICT_TEXT: Record<CheckResponse['verdict'], string> = {
-  correct: 'Točno',
-  partial: 'Napola',
-  wrong: 'Netočno',
-};
+type Outcome = { verdict: Verdict; typed: string; reason?: string; listHits?: number[]; skipped?: boolean };
 
-const RESULT_LABEL: Record<Result, string> = { nisam: 'Nisam', napola: 'Napola', znao: 'Znao sam' };
+const VERDICT_UI: Record<Verdict, { label: string; color: string; seg: string; icon: string }> = {
+  correct: { label: 'Točno', color: 'text-ok', seg: 'bg-ok', icon: '✓' },
+  partial: { label: 'Napola', color: 'text-warn', seg: 'bg-warn', icon: '½' },
+  wrong: { label: 'Netočno', color: 'text-red-text', seg: 'bg-red', icon: '✗' },
+};
 
 function sourceHost(url: string) {
   try {
@@ -25,66 +26,109 @@ function sourceHost(url: string) {
   }
 }
 
-export function TrainingFlow({ questions, closeHref = '/', moreHref }: { questions: Q[]; closeHref?: string; moreHref?: string }) {
+export function TrainingFlow({ questions, moreHref }: { questions: Q[]; moreHref?: string }) {
+  const router = useRouter();
   const [i, setI] = useState(0);
-  const [phase, setPhase] = useState<'ask' | 'answer' | 'done'>(questions.length ? 'ask' : 'done');
+  const [phase, setPhase] = useState<'ask' | 'judging' | 'answer' | 'done'>(questions.length ? 'ask' : 'done');
   const [typed, setTyped] = useState('');
-  const [check, setCheck] = useState<CheckResponse | null>(null);
-  const [score, setScore] = useState({ znao: 0, napola: 0, nisam: 0, learned: 0 });
-  const [pending, start] = useTransition();
-  const [error, setError] = useState<string | null>(null);
+  const [outcomes, setOutcomes] = useState<(Outcome | undefined)[]>([]);
+  const [learned, setLearned] = useState(0);
+  const [saveError, setSaveError] = useState(false);
+  const pending = useRef<Promise<unknown>[]>([]);
+  const inputRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+  const nextRef = useRef<HTMLButtonElement>(null);
 
   const q = questions[i];
   const total = questions.length;
-  const list = q && isListFormat(q.format) && !!q.list_items?.length;
+  const list = !!q && isListFormat(q.format) && !!q.list_items?.length;
+  const current = outcomes[i];
 
-  function doCheck(value = typed) {
-    if (!value.trim()) {
-      setPhase('answer');
+  useEffect(() => {
+    if (phase === 'ask') inputRef.current?.focus();
+    if (phase === 'answer') nextRef.current?.focus();
+  }, [phase, i]);
+
+  /** Spremanje ide u pozadini – korisnik odmah ide dalje. */
+  function save(question: Q, o: Outcome) {
+    const run = async (attempt = 0): Promise<void> => {
+      try {
+        const r = await recordResult({ questionId: question.id, result: verdictToResult(o.verdict), typed: o.typed, autoVerdict: o.verdict });
+        if (r.learnedNow) setLearned((n) => n + 1);
+      } catch {
+        if (attempt < 2) return run(attempt + 1);
+        setSaveError(true);
+      }
+    };
+    pending.current.push(run());
+  }
+
+  function finish(o: Outcome) {
+    setOutcomes((prev) => {
+      const next = [...prev];
+      next[i] = o;
+      return next;
+    });
+    save(q, o);
+    setPhase('answer');
+  }
+
+  async function submit(value = typed) {
+    const text = value.trim();
+    if (!text) return finish({ verdict: 'wrong', typed: '', skipped: true });
+    const local = localCheck(q, text);
+    if (!local.needsJudge) return finish({ verdict: local.verdict, typed: text, reason: local.reason, listHits: local.listHits });
+    setPhase('judging');
+    try {
+      const r = await judgeAnswer(q.id, text);
+      finish({ verdict: r.verdict, typed: text, reason: r.reason, listHits: r.listHits });
+    } catch {
+      finish({ verdict: local.verdict, typed: text, reason: local.reason, listHits: local.listHits });
+    }
+  }
+
+  function next() {
+    setTyped('');
+    if (i + 1 >= total) return end();
+    setI(i + 1);
+    setPhase('ask');
+  }
+
+  async function end() {
+    if (!outcomes.some(Boolean)) {
+      router.push('/');
       return;
     }
-    setError(null);
-    start(async () => {
-      try {
-        setCheck(await checkAnswer(q.id, value));
-      } catch {
-        setError('Provjera nije uspjela, ocijeni se sam.');
-      }
-      setPhase('answer');
-    });
+    setPhase('done');
+    await Promise.allSettled(pending.current);
   }
 
-  function rate(result: Result) {
-    setError(null);
-    start(async () => {
-      try {
-        const r = await recordResult({ questionId: q.id, result, typed, autoVerdict: check?.verdict });
-        setScore((s) => ({ ...s, [result]: s[result] + 1, learned: s.learned + (r.learnedNow ? 1 : 0) }));
-        setTyped('');
-        setCheck(null);
-        if (i + 1 >= total) setPhase('done');
-        else {
-          setI(i + 1);
-          setPhase('ask');
-        }
-      } catch {
-        setError('Spremanje nije uspjelo. Provjeri internet i probaj opet.');
-      }
-    });
-  }
-
-  const progress = phase === 'done' ? 100 : Math.round((i / Math.max(total, 1)) * 100);
+  const answered = outcomes.filter(Boolean) as Outcome[];
+  const correct = answered.filter((o) => o.verdict === 'correct').length;
+  const missed = answered.filter((o) => o.verdict === 'wrong').length;
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-[640px] flex-col gap-6 px-6 pb-8 pt-7">
-      <header className="flex items-center gap-3.5">
-        <Link href={closeHref} aria-label="Zatvori trening" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-text">
-          <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
-        </Link>
-        <div className="h-1.5 flex-1 rounded-full bg-line" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
-          <div className="h-1.5 rounded-full bg-red transition-[width]" style={{ width: `${progress}%` }} />
+    <div className="mx-auto flex min-h-dvh max-w-[640px] flex-col gap-6 px-6 pb-8 pt-6">
+      <header className="flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <span className="h-display text-[18px]">
+            {phase === 'done' ? 'Gotovo' : <>Pitanje {i + 1} <span className="text-muted">/ {total}</span></>}
+          </span>
+          {phase !== 'done' && (
+            <button type="button" onClick={end} className="min-h-11 rounded-full px-4 text-[15px] font-semibold text-text-soft hover:bg-surface">
+              Završi
+            </button>
+          )}
         </div>
-        <span className="min-w-10 text-right text-[14px] text-muted">{phase === 'done' ? `${total}/${total}` : `${i + 1}/${total}`}</span>
+        <div className="flex gap-1.5" role="progressbar" aria-valuenow={answered.length} aria-valuemin={0} aria-valuemax={total} aria-label="Napredak">
+          {questions.map((_, idx) => {
+            const o = outcomes[idx];
+            const isCurrent = idx === i && phase !== 'done';
+            return (
+              <span key={idx}
+                className={`h-2.5 flex-1 rounded-full transition-colors ${o ? VERDICT_UI[o.verdict].seg : isCurrent ? 'bg-text' : 'bg-line-strong'}`} />
+            );
+          })}
+        </div>
       </header>
 
       {phase !== 'done' && q && (
@@ -105,53 +149,52 @@ export function TrainingFlow({ questions, closeHref = '/', moreHref }: { questio
 
           <div className="flex-1" />
 
-          {phase === 'ask' && (
-            <div className="flex flex-col gap-3">
-              {q.format === 'ABC' && q.options ? (
-                <div className="grid gap-2.5">
-                  {q.options.map((o, idx) => (
-                    <button key={idx} type="button" disabled={pending} onClick={() => { const v = 'ABCDEFGH'[idx]; setTyped(v); doCheck(v); }}
-                      className="btn-ghost justify-start text-left">{o}</button>
-                  ))}
+          {(phase === 'ask' || phase === 'judging') && (
+            q.format === 'ABC' && q.options ? (
+              <div className="grid gap-2.5">
+                {q.options.map((o, idx) => (
+                  <button key={idx} type="button" disabled={phase === 'judging'} onClick={() => submit('ABCDEFGH'[idx])} className="btn-ghost justify-start text-left">{o}</button>
+                ))}
+                <button type="button" onClick={() => submit('')} className="btn min-h-12 text-[15px] font-semibold text-muted">Ne znam</button>
+              </div>
+            ) : (
+              <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="flex flex-col gap-3">
+                {list ? (
+                  <textarea ref={inputRef} value={typed} onChange={(e) => setTyped(e.target.value)} rows={4} placeholder="Upiši stavke, svaku u svoj red ili odvojene zarezom" className="field bg-surface" aria-label="Tvoj odgovor" disabled={phase === 'judging'} />
+                ) : (
+                  <input ref={inputRef} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Tvoj odgovor" className="field min-h-[54px] bg-surface" aria-label="Tvoj odgovor" autoComplete="off" autoCapitalize="words" enterKeyHint="send" disabled={phase === 'judging'} />
+                )}
+                <div className="grid grid-cols-[1fr_2fr] gap-2.5">
+                  <button type="button" disabled={phase === 'judging'} onClick={() => submit('')} className="btn-ghost px-2">Ne znam</button>
+                  <button type="submit" disabled={phase === 'judging' || !typed.trim()} className="btn-primary">{phase === 'judging' ? 'Provjeravam…' : 'Provjeri'}</button>
                 </div>
-              ) : (
-                <form onSubmit={(e) => { e.preventDefault(); doCheck(); }} className="flex flex-col gap-3">
-                  {list ? (
-                    <textarea value={typed} onChange={(e) => setTyped(e.target.value)} rows={4} placeholder="Upiši stavke, svaku u svoj red" className="field bg-surface" aria-label="Tvoj odgovor" />
-                  ) : (
-                    <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Upiši odgovor (ne moraš)" className="field min-h-[54px] bg-surface" aria-label="Tvoj odgovor" autoComplete="off" />
-                  )}
-                  <button type="submit" disabled={pending} className="btn-primary w-full">
-                    {pending ? 'Provjeravam…' : typed.trim() ? 'Provjeri' : 'Prikaži odgovor'}
-                  </button>
-                </form>
-              )}
-            </div>
+              </form>
+            )
           )}
 
-          {phase === 'answer' && (
+          {phase === 'answer' && current && (
             <div className="flex flex-col gap-4">
               <div className="card flex flex-col gap-2">
-                {check && (
-                  <span className={`text-[14px] font-semibold ${check.verdict === 'correct' ? 'text-ok' : check.verdict === 'partial' ? 'text-warn' : 'text-muted'}`}>
-                    {VERDICT_TEXT[check.verdict]}{check.reason ? ` · ${check.reason}` : ''}
-                  </span>
-                )}
+                <span className={`flex items-center gap-2 text-[17px] font-bold ${VERDICT_UI[current.verdict].color}`}>
+                  <span aria-hidden>{VERDICT_UI[current.verdict].icon}</span>
+                  {current.skipped ? 'Preskočeno' : VERDICT_UI[current.verdict].label}
+                  {current.reason && <span className="text-[14px] font-medium text-muted">· {current.reason}</span>}
+                </span>
                 {list ? (
                   <ul className="flex flex-col gap-1">
                     {q.list_items!.map((it, idx) => {
-                      const hit = check?.listHits?.includes(idx);
+                      const hit = current.listHits?.includes(idx);
                       return (
-                        <li key={idx} className={`text-[17px] font-semibold ${hit ? 'text-red-text' : 'text-text'}`}>
-                          {hit ? '✓ ' : ''}{it.answer}
-                        </li>
+                        <li key={idx} className={`text-[17px] font-semibold ${hit ? 'text-ok' : 'text-text'}`}>{hit ? '✓ ' : ''}{it.answer}</li>
                       );
                     })}
                   </ul>
                 ) : (
-                  <span className="h-display text-[24px] text-red-text">{q.answer}</span>
+                  <span className="h-display text-[24px] text-text">{q.answer}</span>
                 )}
-                {typed && !list && q.format !== 'ABC' && <span className="text-[14px] text-muted">Ti si upisao: {typed}</span>}
+                {current.typed && !list && q.format !== 'ABC' && current.verdict !== 'correct' && (
+                  <span className="text-[14px] text-muted">Ti si upisao: {current.typed}</span>
+                )}
                 {q.explanation && <p className="text-[15px] leading-relaxed text-text-soft">{q.explanation}</p>}
                 {q.source_url && (
                   <a href={q.source_url} target="_blank" rel="noopener noreferrer" className="flex min-h-9 items-center gap-1.5 text-[13px] font-semibold">
@@ -160,20 +203,11 @@ export function TrainingFlow({ questions, closeHref = '/', moreHref }: { questio
                   </a>
                 )}
               </div>
-              <p className="text-[14px] text-muted">{check ? 'Prijedlog je označen, ali ti odlučuješ.' : 'Kako je prošlo?'}</p>
-              <div className="grid grid-cols-3 gap-2.5">
-                {(['nisam', 'napola', 'znao'] as Result[]).map((r) => {
-                  const primary = check ? check.suggestion === r : r === 'znao';
-                  return (
-                    <button key={r} type="button" disabled={pending} onClick={() => rate(r)} className={`${primary ? 'btn-primary' : 'btn-ghost'} px-2 text-[15px]`}>
-                      {RESULT_LABEL[r]}
-                    </button>
-                  );
-                })}
-              </div>
+              <button ref={nextRef} type="button" onClick={next} className="btn-primary w-full">
+                {i + 1 >= total ? 'Završi trening' : 'Dalje'}
+              </button>
             </div>
           )}
-          {error && <p role="alert" className="text-[14px] text-red-text">{error}</p>}
         </div>
       )}
 
@@ -187,11 +221,12 @@ export function TrainingFlow({ questions, closeHref = '/', moreHref }: { questio
           ) : (
             <>
               <span className="eyebrow">Trening gotov</span>
-              <span className="h-display text-[64px] leading-none">{score.znao} / {total}</span>
+              <span className="h-display text-[64px] leading-none">{correct} / {answered.length}</span>
               <p className="text-[16px] leading-relaxed text-text-soft">
-                {score.learned > 0 ? `+${score.learned} ${score.learned === 1 ? 'pitanje ti je' : 'pitanja su ti'} sada naučena. ` : ''}
-                {score.nisam > 0 ? `${score.nisam} promašen${score.nisam === 1 ? 'o se vraća' : 'a se vraćaju'} sutra, bez stresa.` : 'Ništa promašeno, odlično.'}
+                {learned > 0 ? `+${learned} ${learned === 1 ? 'pitanje ti je' : 'pitanja su ti'} sada naučena. ` : ''}
+                {missed > 0 ? `${missed} promašen${missed === 1 ? 'o se vraća' : 'a se vraćaju'} sutra, bez stresa.` : 'Ništa promašeno, odlično.'}
               </p>
+              {saveError && <p className="text-[14px] text-warn">Neki odgovori se nisu spremili. Provjeri internet.</p>}
             </>
           )}
           <div className="mt-2 flex flex-col gap-2.5">

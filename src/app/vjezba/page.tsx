@@ -12,5 +12,5 @@ export default async function Vjezba({ searchParams }: { searchParams: Promise<{
   const extra = mod === 'jos';
   const { questions } = await buildTraining(supabase, profile, { extra, topic });
   const moreHref = topic ? `/vjezba?tema=${encodeURIComponent(topic)}` : '/vjezba?mod=jos';
-  return <TrainingFlow key={`${mod}-${tema}-${questions.map((q) => q.id).join(',')}`} questions={questions} closeHref={topic || extra ? '/trening' : '/'} moreHref={moreHref} />;
+  return <TrainingFlow key={`${mod}-${tema}-${questions.map((q) => q.id).join(',')}`} questions={questions} moreHref={moreHref} />;
 }
