@@ -8,9 +8,13 @@ import { createAdminClient } from './supabase/admin';
 import { FORMATS, TOPICS } from './topics';
 
 /** Koliko pitanja tjedni krug piše ukupno (raspoređeno po temama). Može se mijenjati u Vercelu. */
-const WEEKLY_TOTAL = Math.min(80, Math.max(8, Number(process.env.GENERATOR_WEEKLY_TOTAL ?? 40)));
+const WEEKLY_TOTAL = Math.min(160, Math.max(8, Number(process.env.GENERATOR_WEEKLY_TOTAL ?? 105)));
+/** Koliko od toga kreće od svježih vijesti (traži po portalima – najskuplji dio, pa ih je malo). */
+const WEEKLY_NEWS = Math.min(40, Math.max(0, Number(process.env.GENERATOR_WEEKLY_NEWS ?? 15)));
 /** Kad admin pokrene samo jednu temu. */
-const SINGLE_TOPIC = 8;
+const SINGLE_TOPIC = 12;
+/** Najviše pitanja u jednom AI pozivu (manji komadi = brže i bolje, idu paralelno). */
+const CHUNK = 8;
 
 const SOURCES = `Domaći portali: index.hr/sport, sportske.jutarnji.hr, sportnet.hr, 24sata.hr/sport, gol.dnevnik.hr, slobodnadalmacija.hr/sport, klix.ba/sport, sport.ba, sportsport.ba, hns.family, nfsbih.ba.
 Strani: bbc.com/sport, theguardian.com/football, uefa.com, fifa.com, marca.com, kicker.de, gazzetta.it, lequipe.fr, transfermarkt, en.wikipedia.org (i hr.wikipedia.org).`;
@@ -95,9 +99,12 @@ type Generated = {
   difficulty: number;
   source_url: string;
   kind?: 'vijest' | 'znanje';
+  lineup?: { title?: string; formation: string; players: { name: string; hidden?: boolean }[] } | null;
+  image_wiki?: string;
+  image_url?: string;
 };
 
-type PlanItem = { topic: string; n: number };
+type PlanItem = { topic: string; n: number; news?: number };
 
 /** Uravnoteži tjedni krug: svaka tema dobije svoj dio, a teme s manje pitanja u bazi malo više. */
 export async function weeklyPlan(total = WEEKLY_TOTAL): Promise<PlanItem[]> {
@@ -108,13 +115,22 @@ export async function weeklyPlan(total = WEEKLY_TOTAL): Promise<PlanItem[]> {
   const budget = total;
   const w = rest.map((t) => 1 / Math.sqrt((count.get(t) ?? 0) + 10));
   const sum = w.reduce((a, b) => a + b, 0);
-  const plan = rest.map((t, i) => ({ topic: t as string, n: Math.max(3, Math.min(10, Math.round((budget * w[i]) / sum))) }));
+  const per = budget / rest.length;
+  const plan: PlanItem[] = rest.map((t, i) => ({ topic: t as string, n: Math.max(4, Math.min(Math.ceil(per * 1.5), Math.round((budget * w[i]) / sum))) }));
+  // vijesti: oko WEEKLY_NEWS ukupno, razmjerno temama (Povijest nema vijesti)
+  const newsTotal = plan.filter((p) => p.topic !== 'Povijest').reduce((a, p) => a + p.n, 0) || 1;
+  for (const p of plan) p.news = p.topic === 'Povijest' ? 0 : Math.min(p.n, Math.round((WEEKLY_NEWS * p.n) / newsTotal));
   return plan;
 }
 
 function clean(raw: Partial<Generated>, topic: string): Generated | null {
   if (!raw?.prompt || !raw?.answer) return null;
-  const format = (FORMATS as readonly string[]).includes(raw.format ?? '') && raw.format !== 'Slika' && raw.format !== 'Postava' ? raw.format! : 'Otvoreno';
+  const format = (FORMATS as readonly string[]).includes(raw.format ?? '') ? raw.format! : 'Otvoreno';
+  const players = Array.isArray(raw.lineup?.players) ? raw.lineup.players.filter((p) => p?.name).map((p) => ({ name: String(p.name), hidden: !!p.hidden })) : [];
+  const formation = String(raw.lineup?.formation ?? '');
+  const lineOk = players.length === 11 && /^\d(-\d){1,4}$/.test(formation) && formation.split('-').reduce((a, b) => a + Number(b), 0) === 10 && players.some((p) => p.hidden);
+  if (format === 'Postava' && !lineOk) return null;
+  if (format === 'Slika' && !raw.image_wiki) return null;
   const topics = (raw.topics ?? []).filter((t) => (TOPICS as readonly string[]).includes(t));
   return {
     prompt: String(raw.prompt),
@@ -131,54 +147,117 @@ function clean(raw: Partial<Generated>, topic: string): Generated | null {
     difficulty: typeof raw.difficulty === 'number' ? raw.difficulty : 3,
     source_url: raw.source_url ? String(raw.source_url) : '',
     kind: raw.kind === 'vijest' ? 'vijest' : 'znanje',
+    lineup: format === 'Postava' ? { title: raw.lineup?.title ? String(raw.lineup.title) : undefined, formation, players } : null,
+    image_wiki: format === 'Slika' ? String(raw.image_wiki) : undefined,
+    ...(format === 'Postava'
+      ? {
+          list_items: players.filter((p) => p.hidden).map((p) => ({ answer: p.name, accepted: [p.name.split(' ').at(-1)!].filter((x) => x !== p.name) })),
+          answer: players.filter((p) => p.hidden).map((p) => p.name).join(', '),
+        }
+      : {}),
   };
 }
 
+/** Slobodna slika (Wikimedia Commons) za članak na Wikipediji – samo slobodne licence. */
+async function wikiImage(title: string): Promise<string | null> {
+  for (const lang of ['en', 'hr']) {
+    try {
+      const url = `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&redirects=1&prop=pageimages&piprop=original&pilicense=free&titles=${encodeURIComponent(title)}`;
+      const res = await fetch(url, { headers: { 'user-agent': 'DeLigtAkademija/1.0 (kviz trening)' }, signal: AbortSignal.timeout(8000) });
+      const j = (await res.json()) as { query?: { pages?: Record<string, { original?: { source?: string } }> } };
+      const src = Object.values(j.query?.pages ?? {})[0]?.original?.source;
+      if (src && /\.(jpe?g|png|webp)$/i.test(src)) return src;
+    } catch {}
+  }
+  return null;
+}
+
+/** Sličnost dva teksta (trigrami, 0–1) – za duplikate unutar istog kruga. */
+function trigrams(t: string) {
+  const s = `  ${normalize(t)} `;
+  const g = new Set<string>();
+  for (let i = 0; i < s.length - 2; i++) g.add(s.slice(i, i + 3));
+  return g;
+}
+function similarity(a: Set<string>, b: Set<string>) {
+  let n = 0;
+  for (const x of a) if (b.has(x)) n++;
+  return n / (a.size + b.size - n || 1);
+}
+
+/** Stalni dio uputa za pisanje – isti za sve komade u krugu, pa ga Anthropic sprema u cache (plaća se ~10 % cijene). */
+function writerSystem(recipe: string) {
+  return `Ti pišeš pitanja za nogometni pub kviz ekipe „Ctrl Alt De Ligt” (Hrvatska/BiH). Pišeš na hrvatskom.
+
+${recipe}
+
+FORMATI (kako točno napisati svaki):
+- Otvoreno: pitanje s pomoćnom činjenicom, jedan odgovor.
+- ABC: "options": ["A) …","B) …","C) …","D) …"], "correct_option": indeks; jedan opcija je mamac.
+- Tragovi: 3–4 traga u prompt, od težeg prema lakšem, svaki u svom redu.
+- Karijera: prompt počinje "Karijera:" pa svaki klub u svom redu TOČNO ovako: "GODINE KLUB NASTUPI (GOLOVI)", npr. "2003–2004 Brotnjo 14 (2)"; posudba: "2006 Lokeren (pos.) 10 (1)"; zadnji red može biti "Reprezentacija: Hrvatska 2006–2014, 40 (3)". Najmanje 4 kluba, brojke s Transfermarkta/Wikipedije.
+- Transfer put: prompt TOČNO ovako: "Transfer-put: Klub A → Klub B (pos.) → Klub C → Klub D. O kome je riječ?" (najmanje 4 kluba).
+- Postava: poznata utakmica (finale, polufinale, kultna utakmica). "lineup": {"title": "Hrvatska – Francuska, polufinale SP 1998.", "formation": "3-5-2", "players": 11 igrača: vratar prvi, pa obrana, vezni red, napad (svaki red slijeva nadesno), 3–4 manje poznata ali pamtljiva igrača s "hidden": true}. Prompt npr. "Hrvatska u polufinalu SP-a 1998. protiv Francuske. Tko nedostaje u postavi?". answer i list_items popuni skrivenim igračima.
+- Slika: "image_wiki": točan naslov članka na engleskoj Wikipediji čija je glavna slika predmet pitanja – SAMO stadioni, trofeji, lopte, grbovi starih klubova, gradovi domaćini; NIKAD osobe. Prompt pita što je na slici uz pomoćnu činjenicu, npr. "Na ovom stadionu Hrvatska je 1998. … Koji je ovo stadion?" (ime ne smije biti u promptu).
+- Damoklov mač / Nabrajanje: "list_items": sve točne stavke; kod Damoklovog mača "revealed_item" je jedna otkrivena.
+- Asocijacija: 4 pojma u promptu, odgovor je ono što ih veže.
+
+Na kraju vrati SAMO JSON niz između <pitanja> i </pitanja>. Svaki element:
+{"prompt": "...", "answer": "...", "accepted": ["varijante: prezime, bez kvačica…"], "explanation": "kratki kontekst", "format": "${FORMATS.join('|')}", "options": [] , "correct_option": -1, "list_items": [], "revealed_item": "", "lineup": null, "image_wiki": "", "topics": ["tema"], "trick": "kratko: kut pitanja", "difficulty": 1-5, "source_url": "https://...", "kind": "vijest|znanje"}`;
+}
+
 /**
- * Jedna tema: AI piše n pitanja. Otprilike trećina kreće od svježih vijesti (traži po portalima),
- * a ostalo iz njegova znanja o nogometu, uz provjeru činjenica pretragom kad nije potpuno siguran.
+ * Jedan komad pitanja za temu. "vijest": kreće od svježe vijesti (pretraga portala, najviše 3 pretrage).
+ * "znanje": iz AI znanja, bez pretrage i bez razmišljanja – najjeftinije; provjera kvalitete kasnije hvata sumnjive.
  */
-async function writeTopic(topic: string, n: number, avoid: string[], recipe: string, examples: string, log: RunLog): Promise<Generated[]> {
+async function writeChunk(
+  topic: string,
+  n: number,
+  mode: 'vijest' | 'znanje',
+  focus: string,
+  avoid: string,
+  recipe: string,
+  examples: string,
+  log: RunLog,
+): Promise<Generated[]> {
   const today = new Date().toISOString().slice(0, 10);
-  const news = topic === 'Povijest' ? 0 : Math.max(1, Math.round(n / 3));
+  const task =
+    mode === 'vijest'
+      ? `Napiši ${n} pitanja koja kao povod uzimaju svježu vijest iz zadnja 2 tjedna (pretraži portale ispod, najviše 3 pretrage), pa idu sloj dublje – nikad čista vijest. "kind": "vijest".
+
+Gdje tražiti:
+${SOURCES}`
+      : `Napiši ${n} pitanja iz svog znanja o nogometu (najčešće 1994.–2015.): poznati trenuci, kultni igrači, transferi, rekordi, priče. Piši samo činjenice u koje si potpuno siguran; ako nisi siguran, odaberi drugu priču. "kind": "znanje".
+${focus}`;
   const messages: Anthropic.MessageParam[] = [
     {
       role: 'user',
-      content: `Danas je ${today}. Napiši ${n} pitanja za temu „${topic}” (${TOPIC_SCOPE[topic] ?? topic}).
+      content: `Danas je ${today}. Tema: „${topic}” (${TOPIC_SCOPE[topic] ?? topic}). "topics": ["${topic}"].
 
-Mješavina:
-- ${news} pitanja kao povod uzima svježu vijest iz zadnjih tjedana (pretraži portale ispod), pa ide sloj dublje – nikad čista vijest.
-- ${n - news} pitanja iz tvog znanja o nogometu (najčešće razdoblje 1994.–2015.): poznati trenuci, kultni igrači, transferi, rekordi, priče.
-Za pitanja iz znanja piši samo ono u što si siguran; svaku činjenicu u koju nisi 100 % siguran provjeri pretragom (Wikipedia, UEFA, ozbiljni portali). Uz svako pitanje stavi URL izvora koji potvrđuje činjenice.
-Raznoliki formati (većina Otvoreno, ponešto ABC s mamcem, Tragovi, Karijera, Transfer put, Damoklov mač).
-
-Gdje tražiti vijesti:
-${SOURCES}
+${task}
 
 Primjeri pitanja koja ekipi odgovaraju (stil i težina):
 ${examples}
 
-Već u bazi – ne ponavljaj ove odgovore: ${avoid.join(', ')}
-
-${recipe}
-
-Na kraju vrati SAMO JSON niz između <pitanja> i </pitanja>. Svaki element:
-{"prompt": "...", "answer": "...", "accepted": ["varijante: prezime, bez kvačica…"], "explanation": "kratki kontekst", "format": "${FORMATS.filter((f) => f !== 'Slika' && f !== 'Postava').join('|')}", "options": ["A) …","B) …","C) …","D) …"] (samo ABC, inače []), "correct_option": 0 (indeks; -1 ako nije ABC), "list_items": [{"answer": "...", "accepted": []}] (samo Damoklov mač/Nabrajanje), "revealed_item": "" , "topics": ["${topic}"], "trick": "kratko: kut pitanja", "difficulty": 1-5, "source_url": "https://...", "kind": "vijest|znanje"}`,
+Već imamo ova pitanja iz ove teme – ne ponavljaj iste priče ni iste odgovore:
+${avoid}`,
     },
   ];
 
+  const system: Anthropic.TextBlockParam[] = [{ type: 'text', text: writerSystem(recipe), cache_control: { type: 'ephemeral' } }];
   let text = '';
   let stop = '';
-  for (let turn = 0; turn < 4; turn++) {
+  for (let turn = 0; turn < 3; turn++) {
     log.check();
     const stream = ai().messages.stream(
       {
         model: MODELS.extract,
-        max_tokens: 32000,
+        max_tokens: 16000,
+        system,
         messages,
-        thinking: { type: 'adaptive' },
-        output_config: { effort: 'low' },
-        tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 5 }],
+        ...(mode === 'vijest'
+          ? { thinking: { type: 'adaptive' as const }, output_config: { effort: 'low' as const }, tools: [{ type: 'web_search_20250305' as const, name: 'web_search' as const, max_uses: 3 }] }
+          : { thinking: { type: 'between_tools' as const } }),
       },
       { signal: log.signal() },
     );
@@ -191,24 +270,54 @@ Na kraju vrati SAMO JSON niz između <pitanja> i </pitanja>. Svaki element:
     const res = await stream.finalMessage();
     text = res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
     stop = res.stop_reason ?? '';
+    const u = res.usage;
+    if (u) usage.add(u);
     if (res.stop_reason !== 'pause_turn') break;
     messages.push({ role: 'assistant', content: res.content });
   }
 
   const raw = text.match(/<pitanja>([\s\S]*?)<\/pitanja>/)?.[1] ?? text.match(/\[\s*\{[\s\S]*\}\s*\]/)?.[0];
   if (!raw) {
-    log.add(`   Nije vratio pitanja (stop_reason: ${stop}).`);
+    log.add(`   ${mode}: nije vratio pitanja (stop_reason: ${stop}).`);
     return [];
   }
   try {
-    const list = (JSON.parse(raw) as Partial<Generated>[]).map((q) => clean(q, topic)).filter((q): q is Generated => !!q);
-    const fromNews = list.filter((q) => q.kind === 'vijest').length;
-    log.add(`   Napisano ${list.length} (${fromNews} iz vijesti, ${list.length - fromNews} iz znanja).`);
+    const list = (JSON.parse(raw) as Partial<Generated>[]).map((q) => clean({ ...q, kind: mode }, topic)).filter((q): q is Generated => !!q);
     return list;
   } catch {
-    log.add('   Odgovor nije ispravan JSON.');
+    log.add(`   ${mode}: odgovor nije ispravan JSON.`);
     return [];
   }
+}
+
+/** Zbroj potrošenih tokena u jednom koraku (za dnevnik – da se vidi koliko krug košta). */
+const usage = {
+  input: 0,
+  cached: 0,
+  output: 0,
+  searches: 0,
+  add(u: Anthropic.Usage) {
+    this.input += (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
+    this.cached += u.cache_read_input_tokens ?? 0;
+    this.output += u.output_tokens ?? 0;
+    this.searches += u.server_tool_use?.web_search_requests ?? 0;
+  },
+  reset() {
+    this.input = this.cached = this.output = this.searches = 0;
+  },
+};
+
+/** Popis postojećih pitanja iz teme ("odgovor — početak pitanja"), da AI ne piše iste priče. */
+async function topicContext(topic: string, extra: Generated[]): Promise<string> {
+  const { data } = await createAdminClient()
+    .from('questions')
+    .select('prompt,answer')
+    .in('status', ['active', 'draft', 'flagged'])
+    .contains('topics', [topic])
+    .order('id', { ascending: false })
+    .limit(120);
+  const rows = [...(data ?? []), ...extra.map((q) => ({ prompt: q.prompt, answer: q.answer }))];
+  return rows.map((q) => `- ${String(q.answer).slice(0, 40)} — ${String(q.prompt).replace(/\s+/g, ' ').slice(0, 60)}`).join('\n') || '(još ništa)';
 }
 
 async function styleExamples(topic?: string): Promise<string> {
@@ -284,10 +393,6 @@ export async function runStage(runId: number): Promise<boolean> {
   log.start();
 
   try {
-    const { data: existing } = await admin.from('questions').select('answer').in('status', ['active', 'draft', 'flagged']);
-    const answers = (existing ?? []).map((q) => q.answer as string);
-    const already = (state.generated ?? []).map((q) => q.answer);
-    const avoid = [...answers, ...already].filter((a) => a.length < 40).slice(-350);
 
     switch ((run.stage === 'research' || run.stage === 'form' ? 'topic' : run.stage) as Stage) {
       case 'learn': {
@@ -320,35 +425,87 @@ export async function runStage(runId: number): Promise<boolean> {
         const i = state.index ?? 0;
         const item = plan[i];
         if (!item) return next('finish');
-        log.add(`[${i + 1}/${plan.length}] ${item.topic} – pišem ${item.n} pitanja…`);
+        const news = item.news ?? (item.topic === 'Povijest' ? 0 : Math.min(3, Math.round(item.n / 6)));
+        log.add(`[${i + 1}/${plan.length}] ${item.topic} – pišem ${item.n} pitanja (${news} iz vijesti, ${item.n - news} iz znanja)…`);
         await log.flush();
-        let got: Generated[] = [];
-        try {
-          got = await writeTopic(item.topic, item.n, avoid, await fullRecipe(), await styleExamples(item.topic), log);
-        } catch (e) {
-          if (e instanceof Cancelled || log.abort.signal.aborted) throw e;
-          // jedna tema koja zapne ne ruši cijeli krug
-          log.add(`   Tema preskočena: ${e instanceof Error ? (e.name === 'TimeoutError' ? 'trajalo predugo' : e.message) : 'greška'}.`);
+        const [recipe, examples, avoid] = await Promise.all([fullRecipe(), styleExamples(item.topic), topicContext(item.topic, (state.generated ?? []).filter((q) => q.topics.includes(item.topic)))]);
+        // komadi idu paralelno: jedan s vijestima (pretraga) + komadi iz znanja s različitim fokusom, da se ne preklapaju
+        const FOCUS = [
+          'Fokus: formati Karijera, Transfer put, Postava (prvih 11) i Slika, plus koje Otvoreno. Razdoblje 1994.–2005.',
+          'Fokus: Otvoreno, ABC s mamcem, Tragovi, Damoklov mač. Razdoblje 2005.–2016.',
+          'Fokus: Otvoreno, Asocijacija, Nabrajanje, Karijera. Manje poznate, ali pamtljive priče, bilo koje razdoblje do danas.',
+        ];
+        const know = item.n - news;
+        const parts = Math.max(1, Math.ceil(know / CHUNK));
+        const jobs: Promise<Generated[]>[] = [];
+        if (news > 0) jobs.push(writeChunk(item.topic, news, 'vijest', '', avoid, recipe, examples, log));
+        for (let k = 0; k < parts && know > 0; k++) {
+          const size = Math.floor(know / parts) + (k < know % parts ? 1 : 0);
+          jobs.push(writeChunk(item.topic, size, 'znanje', FOCUS[k % FOCUS.length], avoid, recipe, examples, log));
         }
+        usage.reset();
+        const results = await Promise.allSettled(jobs);
         log.check();
+        const got: Generated[] = [];
+        for (const r of results) {
+          if (r.status === 'fulfilled') got.push(...r.value);
+          // jedan komad koji zapne ne ruši temu
+          else log.add(`   Komad preskočen: ${r.reason instanceof Error ? (r.reason.name === 'TimeoutError' ? 'trajalo predugo' : r.reason.message) : 'greška'}.`);
+        }
+        const special = got.filter((q) => ['Karijera', 'Transfer put', 'Postava', 'Slika'].includes(q.format)).length;
+        log.add(`   Napisano ${got.length} (${got.filter((q) => q.kind === 'vijest').length} iz vijesti, ${special} karijera/transfer/postava/slika).`);
+        log.add(`   Tokeni: ${Math.round(usage.input / 1000)}k ulaz, ${Math.round(usage.cached / 1000)}k iz cachea, ${Math.round(usage.output / 1000)}k izlaz, ${usage.searches} pretraga.`);
         const generated = [...(state.generated ?? []), ...got];
         return i + 1 < plan.length ? next('topic', { index: i + 1, generated }) : next('finish', { index: i + 1, generated });
       }
       case 'finish': {
-        const seen = new Set(answers.map(normalize));
-        const fresh = (state.generated ?? []).filter((q) => {
-          const n = normalize(q.answer);
-          if (!n || seen.has(n)) return false;
-          seen.add(n);
-          return true;
-        });
-        log.add(`Ukupno novih (bez duplikata): ${fresh.length}.`);
+        const all = state.generated ?? [];
+        log.add(`Provjeravam duplikate (${all.length} napisanih)…`);
+        await log.flush();
+        // 1) unutar kruga: isti odgovor + sličan tekst, ili jako sličan tekst
+        const kept: { q: Generated; g: Set<string> }[] = [];
+        let inRun = 0;
+        for (const q of all) {
+          const g = trigrams(q.prompt);
+          const dup = kept.some((k) => {
+            const sim = similarity(g, k.g);
+            return sim > 0.5 || (sim > 0.25 && normalize(k.q.answer) === normalize(q.answer));
+          });
+          if (dup) inRun++;
+          else kept.push({ q, g });
+        }
+        // 2) protiv baze: Postgres trigram sličnost (pg_trgm)
+        const fresh: Generated[] = [];
+        let inDb = 0;
+        for (let k = 0; k < kept.length; k += 10) {
+          const batch = kept.slice(k, k + 10);
+          const checks = await Promise.all(batch.map(({ q }) => admin.rpc('similar_questions', { p_prompt: q.prompt, p_answer: q.answer })));
+          batch.forEach(({ q }, j) => {
+            const rows = (checks[j].data ?? []) as { id: number; sim: number; same_answer: boolean; answer: string }[];
+            const hit = rows.find((r) => r.sim > 0.5 || (r.same_answer && r.sim > 0.25));
+            if (hit) {
+              inDb++;
+              log.add(`   ✕ duplikat #${hit.id} (${Math.round(hit.sim * 100)} %): ${q.answer}`);
+            } else fresh.push(q);
+          });
+        }
+        log.add(`Duplikata: ${inRun} unutar kruga, ${inDb} već u bazi. Ostaje ${fresh.length}.`);
         if (!fresh.length) return finish('done');
+
+        // slike: samo slobodne slike s Wikimedia Commonsa; bez slike pitanje otpada
+        const pics = fresh.filter((q) => q.format === 'Slika');
+        if (pics.length) {
+          await Promise.all(pics.map(async (q) => (q.image_url = (await wikiImage(q.image_wiki ?? '')) ?? undefined)));
+          const missing = pics.filter((q) => !q.image_url);
+          for (const q of missing) fresh.splice(fresh.indexOf(q), 1);
+          log.add(`Slike: ${pics.length - missing.length} pronađeno${missing.length ? `, ${missing.length} bez slobodne slike (izbačeno)` : ''}.`);
+        }
 
         log.add('AI provjera kvalitete…');
         await log.flush();
-        const ratings: Awaited<ReturnType<typeof rateQuestions>> = [];
-        for (let k = 0; k < fresh.length; k += 20) ratings.push(...(await rateQuestions(fresh.slice(k, k + 20))));
+        const chunks: Generated[][] = [];
+        for (let k = 0; k < fresh.length; k += 15) chunks.push(fresh.slice(k, k + 15));
+        const ratings = (await Promise.all(chunks.map((c) => rateQuestions(c.map((q) => ({ ...q, prompt: q.format === 'Postava' && q.lineup ? `${q.prompt}\nPostava (${q.lineup.title ?? ''} ${q.lineup.formation}): ${q.lineup.players.map((p) => (p.hidden ? `[${p.name}]` : p.name)).join(', ')}` : q.prompt })))))).flat();
         log.check();
         const now = new Date().toISOString();
         const rows = fresh.map((q, i) => {
@@ -373,6 +530,8 @@ export async function runStage(runId: number): Promise<boolean> {
             trick: q.trick || null,
             difficulty: Math.min(5, Math.max(1, q.difficulty || 3)),
             source_url: q.source_url || null,
+            image_url: q.image_url ?? null,
+            lineup: q.lineup ?? null,
             source_label: host.includes('wikipedia') ? 'Wikipedia' : host,
             verified: false,
             status: ok ? 'active' : 'draft',

@@ -49,7 +49,7 @@ export async function rateQuestions(qs: RateInput[]): Promise<(Quality | null)[]
     .join('\n\n');
   try {
     const res = await askJson<{ ratings: { index: number; verdict: QualityVerdict; note: string }[] }>({
-      model: MODELS.extract,
+      model: MODELS.judge,
       system: SYSTEM + (await learnedRules()),
       schema: SCHEMA,
       maxTokens: 2000 + qs.length * 300,

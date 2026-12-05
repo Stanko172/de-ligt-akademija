@@ -28,5 +28,5 @@ export const FORMATS = [
 export type Format = (typeof FORMATS)[number];
 
 export function isListFormat(format: string) {
-  return format === 'Nabrajanje' || format === 'Damoklov mač';
+  return format === 'Nabrajanje' || format === 'Damoklov mač' || format === 'Postava';
 }

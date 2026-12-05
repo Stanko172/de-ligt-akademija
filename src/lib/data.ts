@@ -29,12 +29,14 @@ export type Question = {
   upload_id: number | null;
   created_at: string;
   published_at: string | null;
+  /** Postava: igralište sa skrivenim igračima */
+  lineup?: { title?: string; formation: string; players: { name: string; hidden?: boolean }[] } | null;
   /** AI provjera kvalitete (samo admin ekrani je čitaju) */
   quality?: { verdict: string; note: string; checked_at: string } | null;
 };
 
 export const QUESTION_FIELDS =
-  'id,prompt,answer,accepted,explanation,format,options,correct_option,list_items,revealed_item,needs_full_name,image_url,topics,trick,difficulty,source_url,source_label,verified,status,origin,upload_id,created_at,published_at';
+  'id,prompt,answer,accepted,explanation,format,options,correct_option,list_items,revealed_item,needs_full_name,image_url,topics,trick,difficulty,source_url,source_label,verified,status,origin,upload_id,created_at,published_at,lineup';
 
 export type ReviewRow = ReviewState & { user_id: string; question_id: number };
 

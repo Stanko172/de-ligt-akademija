@@ -8,6 +8,7 @@ import { localCheck, verdictToResult, type Verdict } from '@/lib/check';
 import type { Question } from '@/lib/data';
 import { isListFormat } from '@/lib/topics';
 import { FlagQuestion } from './FlagQuestion';
+import { QuestionBody } from './QuestionBody';
 
 type Q = Question & { reason?: string };
 
@@ -146,12 +147,8 @@ export function TrainingFlow({ questions, moreHref }: { questions: Q[]; moreHref
             {q.format !== 'Otvoreno' && <span className="chip text-muted">{q.format}</span>}
           </div>
 
-          <h1 className="h-display whitespace-pre-line text-[24px] leading-snug text-pretty md:text-[28px]">{q.prompt}</h1>
+          <QuestionBody q={q} reveal={phase === 'answer'} hits={current?.listHits?.map((n) => q.list_items?.[n]?.answer ?? '')} />
           {q.revealed_item && <p className="text-[15px] text-text-soft">{q.revealed_item.includes(',') ? 'Otkrivamo' : 'Otkrivamo jednog'}: <strong className="text-text">{q.revealed_item}</strong></p>}
-          {q.image_url && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={q.image_url} alt="Slika uz pitanje" className="max-h-[320px] w-full rounded-[18px] bg-surface object-cover" />
-          )}
 
           <div className="flex-1" />
 
