@@ -179,8 +179,9 @@ function clean(raw: Partial<Generated>, topic: string): Generated | null {
 }
 
 /** Slobodna slika (Wikimedia Commons) za članak na Wikipediji – samo slobodne licence. Vraća URL ili razlog zašto nema. */
-async function wikiImage(title: string): Promise<{ url: string } | { why: string }> {
+async function wikiImage(title: string): Promise<{ urls: string[] } | { why: string }> {
   const whys: string[] = [];
+  const urls: string[] = [];
   for (const lang of ['en', 'hr']) {
     try {
       const url = `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1&prop=pageimages&piprop=thumbnail|name&pithumbsize=1200&pilicense=free&titles=${encodeURIComponent(title)}`;
@@ -196,7 +197,10 @@ async function wikiImage(title: string): Promise<{ url: string } | { why: string
         continue;
       }
       const src = page.thumbnail?.source; // sličica u 1200 px je uvijek jpg/png, i kad je izvornik svg ili tif
-      if (src) return { url: src.split('?')[0] };
+      if (src) {
+        urls.push(src.split('?')[0]);
+        break;
+      }
       whys.push(src ? `${lang}: format slike` : `${lang}: članak nema slobodnu glavnu sliku`);
     } catch (e) {
       whys.push(`${lang}: ${e instanceof Error ? e.message : 'greška'}`);
@@ -205,19 +209,19 @@ async function wikiImage(title: string): Promise<{ url: string } | { why: string
   // Wikipedija često nema slobodan grb u članku (moderni grbovi su zaštićeni), ali Wikimedia Commons ima starije
   // i jednostavne verzije grbova (javno dobro) – Commons drži samo slobodne slike
   try {
-    const c = await commonsImage(title);
-    if (c) return { url: c };
-    whys.push('commons: nema grba');
+    urls.push(...(await commonsImages(title)));
+    if (!urls.length) whys.push('commons: nema grba');
   } catch (e) {
     whys.push(`commons: ${e instanceof Error ? e.message : 'greška'}`);
   }
-  return { why: whys.join(' · ') || 'nema slobodne slike' };
+  return urls.length ? { urls: [...new Set(urls)].slice(0, 4) } : { why: whys.join(' · ') || 'nema slobodne slike' };
 }
 
 /** Pretraži Wikimedia Commons ("<klub> logo/crest") i vrati sličicu prvog grba čiji naziv odgovara klubu. */
-async function commonsImage(title: string): Promise<string | null> {
+async function commonsImages(title: string): Promise<string[]> {
   const name = title.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\b(F\.?C\.?|A\.?S\.?|U\.?S\.?|S\.?S\.?|A\.?C\.?|Calcio|S\.?p\.?A\.?|\d{4})\b/gi, ' ').replace(/\s+/g, ' ').trim();
-  if (!name) return null;
+  if (!name) return [];
+  const found: string[] = [];
   const words = normalize(name).split(' ').filter((w) => w.length > 2);
   const headers = { 'user-agent': 'DeLigtAkademija/1.0 (https://de-ligt-akademija.vercel.app; kviz trening)', 'api-user-agent': 'DeLigtAkademija/1.0' };
   for (const q of [`${name} logo`, `${name} crest`, `${name} badge`]) {
@@ -226,13 +230,13 @@ async function commonsImage(title: string): Promise<string | null> {
     if (!res.ok) continue;
     const j = (await res.json()) as { query?: { pages?: { title: string; index?: number; imageinfo?: { thumburl?: string; mime?: string }[] }[] } };
     const pages = (j.query?.pages ?? []).sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
-    const hit = pages.find((p) => {
+    for (const p of pages) {
       const t = normalize(p.title);
-      return words.every((w) => t.includes(w)) && /logo|crest|badge|stemma|wappen|escudo|grb|emblem/i.test(p.title) && p.imageinfo?.[0]?.thumburl;
-    });
-    if (hit) return hit.imageinfo![0].thumburl!.split('?')[0];
+      if (words.every((w) => t.includes(w)) && /logo|crest|badge|stemma|wappen|escudo|grb|emblem/i.test(p.title) && p.imageinfo?.[0]?.thumburl) found.push(p.imageinfo[0].thumburl.split('?')[0]);
+    }
+    if (found.length >= 3) break;
   }
-  return null;
+  return found;
 }
 
 /** Sličnost dva teksta (trigrami, 0–1) – za duplikate unutar istog kruga. */
@@ -604,15 +608,25 @@ export async function runStage(runId: number): Promise<boolean> {
           await Promise.all(
             pics.map(async (q, k) => {
               const r = await wikiImage(q.image_wiki ?? '');
-              if (!('url' in r)) return log.add(`   ✕ slika „${q.image_wiki}”: ${r.why}`);
-              try {
-                const h = await hideAnswerInImage(r.url, q.answer, `run${runId}-${k}`);
-                if (!h) return log.add(`   ✕ slika „${q.image_wiki}”: na slici se čita odgovor, a ne da se sakriti`);
-                q.image_url = h.url;
-                if (h.masked) log.add(`   ▮ slika „${q.image_wiki}”: ime na slici zacrnjeno`);
-              } catch (e) {
-                log.add(`   ✕ slika „${q.image_wiki}”: provjera slike nije uspjela (${e instanceof Error ? e.message : 'greška'})`);
+              if (!('urls' in r)) return log.add(`   ✕ slika „${q.image_wiki}”: ${r.why}`);
+              const expect = /grb/i.test(q.prompt) ? 'grb' : /stadion/i.test(q.prompt) ? 'stadion' : undefined;
+              const why: string[] = [];
+              // probaj kandidate redom (Wikipedija, pa Commons) dok jedan ne prođe provjeru
+              for (const [c, url] of r.urls.entries()) {
+                try {
+                  const h = await hideAnswerInImage(url, q.answer, `run${runId}-${k}-${c}`, expect);
+                  if ('rejected' in h) {
+                    why.push(h.rejected);
+                    continue;
+                  }
+                  q.image_url = h.url;
+                  if (h.masked) log.add(`   ▮ slika „${q.image_wiki}”: ime na slici zacrnjeno`);
+                  return;
+                } catch (e) {
+                  why.push(e instanceof Error ? e.message : 'greška');
+                }
               }
+              log.add(`   ✕ slika „${q.image_wiki}”: ${[...new Set(why)].join(' · ')}`);
             }),
           );
           const missing = pics.filter((q) => !q.image_url);
