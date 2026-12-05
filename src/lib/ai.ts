@@ -33,17 +33,28 @@ export async function askJson<T>(opts: {
   signal?: AbortSignal;
 }): Promise<T> {
   const thinking = opts.thinking ?? 'off';
-  // Stream: SDK ne dopušta velike limite bez streama, a ovako nema ni timeouta na dugim odgovorima
-  const res = await ai()
-    .messages.stream({
-      model: opts.model,
-      max_tokens: opts.maxTokens ?? (thinking === 'on' ? 32000 : 4000),
-      system: opts.system,
-      messages: [{ role: 'user', content: opts.content }],
-      thinking: thinking === 'on' ? { type: 'adaptive' } : { type: 'disabled' },
-      output_config: { format: { type: 'json_schema', schema: opts.schema }, ...(thinking === 'on' ? { effort: 'medium' as const } : {}) },
-    }, { signal: opts.signal })
-    .finalMessage();
+  const create = (off: 'between_tools' | 'disabled') =>
+    ai()
+      .messages.stream(
+        {
+          model: opts.model,
+          max_tokens: opts.maxTokens ?? (thinking === 'on' ? 32000 : 4000),
+          system: opts.system,
+          messages: [{ role: 'user', content: opts.content }],
+          thinking: thinking === 'on' ? { type: 'adaptive' } : { type: off },
+          output_config: { format: { type: 'json_schema', schema: opts.schema }, ...(thinking === 'on' ? { effort: 'medium' as const } : {}) },
+        },
+        { signal: opts.signal },
+      )
+      .finalMessage();
+  // Noviji modeli razmišljanje gase s "between_tools", stariji s "disabled" – probaj jedno pa drugo
+  let res;
+  try {
+    res = await create('between_tools');
+  } catch (e) {
+    if (thinking === 'off' && e instanceof Error && /thinking/i.test(e.message)) res = await create('disabled');
+    else throw e;
+  }
   const text = res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
   if (!text) throw new Error(`AI je vratio prazan odgovor (stop_reason: ${res.stop_reason})`);
   if (res.stop_reason === 'max_tokens') throw new Error('AI odgovor je odrezan (max_tokens premalen)');

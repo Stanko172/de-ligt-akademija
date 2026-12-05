@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-const PUBLIC = ['/prijava', '/manifest.webmanifest', '/icon', '/api/cron'];
+const PUBLIC = ['/prijava', '/manifest.webmanifest', '/icon', '/api/cron', '/api/generator'];
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });

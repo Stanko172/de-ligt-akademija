@@ -1,8 +1,8 @@
 'use server';
 
-import { after } from 'next/server';
+import { headers } from 'next/headers';
 import { requireAdmin } from '@/lib/auth';
-import { runGeneration, startRun } from '@/lib/generate';
+import { kickStage, startRun } from '@/lib/generate';
 
 export type RunView = {
   id: number;
@@ -20,7 +20,12 @@ export type RunView = {
 export async function generateNow(): Promise<{ id: number | null }> {
   await requireAdmin();
   const id = await startRun('manual');
-  if (id) after(() => runGeneration(id));
+  if (id) {
+    const h = await headers();
+    const host = h.get('x-forwarded-host') ?? h.get('host');
+    const proto = h.get('x-forwarded-proto') ?? 'https';
+    await kickStage(`${proto}://${host}`, id);
+  }
   return { id };
 }
 
