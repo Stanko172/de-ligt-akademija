@@ -4,7 +4,11 @@ import { Pager } from '@/components/Pager';
 import { QualityBadge } from '@/components/QualityBadge';
 import { TOPICS, FORMAT_LABELS } from '@/lib/topics';
 import { EmptyState, PageHeader, SectionTitle } from '../_components/ui';
+import { QuestionActions } from '../_components/QuestionActions';
 import { FilterBar } from './FilterBar';
+
+// AI izmjena (s pretragom weba i provjerom činjenica) ide kroz server akciju ove stranice
+export const maxDuration = 300;
 
 const AI = { '': 'Sve AI ocjene', problem: 'AI vidi problem', ok: 'AI: taman', none: 'Neocijenjeno' } as const;
 
@@ -14,7 +18,7 @@ export default async function Pitanja({ searchParams }: { searchParams: Promise<
   const sp = await searchParams;
   const { supabase } = await requireAdmin();
   const page = Math.max(0, Number(sp.str ?? 0));
-  let query = supabase.from('questions').select('id,prompt,answer,format,topics,status,difficulty,verified,quality', { count: 'exact' }).order('id', { ascending: false }).range(page * 50, page * 50 + 49);
+  let query = supabase.from('questions').select('id,prompt,answer,format,topics,status,difficulty,verified,quality,previous_version', { count: 'exact' }).order('id', { ascending: false }).range(page * 50, page * 50 + 49);
   if (sp.q) query = query.or(`prompt.ilike.%${sp.q.replace(/[%,()]/g, ' ')}%,answer.ilike.%${sp.q.replace(/[%,()]/g, ' ')}%`);
   if (sp.tema) query = query.contains('topics', [sp.tema]);
   if (sp.format) query = query.eq('format', sp.format);
@@ -42,8 +46,8 @@ export default async function Pitanja({ searchParams }: { searchParams: Promise<
           {data.map((q) => {
             const quality = q.quality as { verdict: string; note: string } | null;
             return (
-              <li key={q.id} className="border-b border-line last:border-b-0">
-                <Link href={`/admin/pitanja/${q.id}`} className="flex flex-col gap-2 px-5 py-4 text-text transition-colors hover:bg-surface-2/60">
+              <li key={q.id} className="flex flex-col gap-1 border-b border-line pb-3 last:border-b-0">
+                <Link href={`/admin/pitanja/${q.id}`} className="flex flex-col gap-2 px-5 pb-1 pt-4 text-text transition-colors hover:bg-surface-2/60">
                   <span className="line-clamp-2 text-[15px] leading-snug">{q.prompt}</span>
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
                     <span className="font-semibold text-red-text">{q.answer.slice(0, 70)}</span>
@@ -51,6 +55,9 @@ export default async function Pitanja({ searchParams }: { searchParams: Promise<
                   </span>
                   {quality && <QualityBadge quality={quality} withNote={quality.verdict !== 'ok'} />}
                 </Link>
+                <div className="px-5">
+                  <QuestionActions id={q.id} status={q.status} hasPrevious={!!q.previous_version} back={`/admin/pitanja${params({})}`} />
+                </div>
               </li>
             );
           })}

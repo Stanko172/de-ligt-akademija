@@ -1,15 +1,18 @@
 import 'server-only';
-import { askJson, hasAi, MODELS } from './ai';
+import { ai, hasAi, MODELS } from './ai';
 import { normalize } from './answers';
 import type { Question } from './data';
 import { FLAG_LABELS, type FlagReason } from './flags';
+import { factCheck, type FactInput } from './factcheck';
 import { rateQuestions } from './quality';
+import { careerPrompt, wikiCareer } from './wiki';
+import type Anthropic from '@anthropic-ai/sdk';
 import { fullRecipe, recordFeedback } from './learning';
 import { createAdminClient } from './supabase/admin';
 
 export type RewriteAction = 'rewrite' | 'archive' | 'keep';
 type Snap = { prompt: string; answer: string; format: string };
-export type RewriteResult = { action: RewriteAction; note: string; before?: Snap; after?: Snap };
+export type RewriteResult = { action: RewriteAction; note: string; before?: Snap; after?: Snap; /** prerada odbijena (nije prošla provjeru činjenica / nema karijere) – pitanje je ostalo staro */ rejected?: boolean };
 
 type AiOut = {
   action: RewriteAction;
@@ -61,23 +64,7 @@ export async function aiEditQuestion(questionId: number, feedback: string): Prom
   const { data: q } = await admin.from('questions').select('*').eq('id', questionId).single<Question>();
   if (!q) throw new Error('Pitanje ne postoji');
 
-  const out = await askJson<AiOut>({
-    model: MODELS.extract,
-    system: `${SYSTEM}\n\n${await fullRecipe()}`,
-    schema: SCHEMA,
-    thinking: 'on',
-    maxTokens: 16000,
-    content: `Pitanje [${q.format}]:
-${q.prompt}
-${q.options?.length ? `Opcije: ${q.options.join(' | ')} (točna: ${q.correct_option})\n` : ''}Odgovor: ${q.answer}
-Varijante: ${q.accepted.join(', ') || '–'}
-Objašnjenje: ${q.explanation ?? '–'}
-Izvor: ${q.source_url ?? '–'}
-
-Povratna informacija:
-${feedback}`,
-  });
-
+  const out = await editWithWeb(q, feedback, `${SYSTEM}\n\n${await fullRecipe()}`);
   const before = { prompt: q.prompt, answer: q.answer, format: q.format };
   if (out.action === 'keep') {
     if (q.status === 'flagged') await admin.from('questions').update({ status: 'active' }).eq('id', q.id);
@@ -97,6 +84,20 @@ ${feedback}`,
     options: isAbc ? out.options : q.options,
     correct_option: isAbc && out.correct_option >= 0 ? out.correct_option : q.correct_option,
   };
+  // karijera: ako je AI promijenio igrača, tablicu (klubovi, nastupi, golovi, reprezentacija) uzmi s Wikipedije
+  if (q.format === 'Karijera' && normalize(next.answer) !== normalize(q.answer)) {
+    const c = await wikiCareer(next.answer).catch(() => null);
+    if (!c) return { action: 'keep', note: `Nisam našao karijeru za „${next.answer}” na Wikipediji, pitanje je ostalo isto.`, before, after: before, rejected: true };
+    next.prompt = careerPrompt(c);
+  }
+  // nova verzija prolazi istu provjeru činjenica kao generator
+  const [f] = await factCheck([{ ...next, format: q.format, list_items: q.list_items, lineup: (q as Question & { lineup?: FactInput['lineup'] }).lineup ?? null }]);
+  if (f?.verdict === 'netocno') return { action: 'keep', note: `Prerada nije prošla provjeru činjenica (${f.problem}) – pitanje je ostalo isto.`, before, after: before, rejected: true };
+  if (f?.verdict === 'ispravljeno') {
+    next.prompt = f.prompt || next.prompt;
+    next.answer = f.answer || next.answer;
+    next.explanation = f.explanation || next.explanation;
+  }
   const [quality] = await rateQuestions([{ ...next, format: q.format }]);
   await admin
     .from('questions')
@@ -155,4 +156,60 @@ export async function processOpenFlags(questionId: number): Promise<RewriteResul
     console.error('AI obrada prijave nije uspjela', e);
     return null;
   }
+}
+
+/**
+ * AI urednik s pretragom weba: smije potražiti činjenice (najviše 3 pretrage) prije nego preradi pitanje.
+ * Odgovor je JSON između <odluka> i </odluka>.
+ */
+async function editWithWeb(q: Question, feedback: string, system: string): Promise<AiOut> {
+  const messages: Anthropic.MessageParam[] = [
+    {
+      role: 'user',
+      content: `Pitanje [${q.format}]:
+${q.prompt}
+${q.options?.length ? `Opcije: ${q.options.join(' | ')} (točna: ${q.correct_option})\n` : ''}Odgovor: ${q.answer}
+Varijante: ${q.accepted.join(', ') || '–'}
+Objašnjenje: ${q.explanation ?? '–'}
+Izvor: ${q.source_url ?? '–'}
+
+Povratna informacija:
+${feedback}
+
+Ako trebaš provjeriti ili pronaći činjenicu (ili nešto novo za pitanje), pretraži web (najviše 3 pretrage). ${q.format === 'Karijera' ? 'Kod Karijere ne pišeš tablicu: ako mijenjaš igrača, samo promijeni "answer" (tablicu aplikacija uzme s Wikipedije).' : ''}
+Na kraju vrati SAMO JSON između <odluka> i </odluka>:
+{"action": "rewrite|archive|keep", "note": "jedna rečenica: što si napravio i zašto", "prompt": "...", "answer": "...", "accepted": [], "explanation": "...", "options": [], "correct_option": -1}
+(kod keep/archive ponovi staro pitanje; options i correct_option samo za ABC)`,
+    },
+  ];
+  let text = '';
+  for (let turn = 0; turn < 3; turn++) {
+    const res = await ai()
+      .messages.stream({
+        model: MODELS.extract,
+        max_tokens: 24000,
+        system,
+        messages,
+        thinking: { type: 'adaptive' },
+        output_config: { effort: 'medium' },
+        tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 3 }],
+      })
+      .finalMessage();
+    text = res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
+    if (res.stop_reason !== 'pause_turn') break;
+    messages.push({ role: 'assistant', content: res.content });
+  }
+  const raw = text.match(/<odluka>([\s\S]*?)<\/odluka>/)?.[1] ?? text.match(/\{[\s\S]*\}/)?.[0];
+  if (!raw) throw new Error('AI nije vratio odluku.');
+  const o = JSON.parse(raw) as Partial<AiOut>;
+  return {
+    action: o.action === 'rewrite' || o.action === 'archive' ? o.action : 'keep',
+    note: String(o.note ?? ''),
+    prompt: String(o.prompt ?? q.prompt),
+    answer: String(o.answer ?? q.answer),
+    accepted: Array.isArray(o.accepted) ? o.accepted.map(String) : [],
+    explanation: String(o.explanation ?? q.explanation ?? ''),
+    options: Array.isArray(o.options) ? o.options.map(String) : [],
+    correct_option: typeof o.correct_option === 'number' ? o.correct_option : -1,
+  };
 }

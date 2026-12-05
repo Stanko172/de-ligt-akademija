@@ -68,22 +68,20 @@ async function editOneInner(q: Row): Promise<string> {
   // prelagano / preteško / suho: AI urednik preradi prema napomeni
   const r = await aiEditQuestion(q.id, `Automatska ocjena: ${verdict}. ${q.quality?.note ?? ''}\nPreradi pitanje da bude taman za ekipu (prema receptu). Ako se ne da spasiti, arhiviraj.`);
   if (r.action === 'archive') return `✕ #${q.id} ${q.answer}: ${r.note}`;
+  if (r.rejected) {
+    await remove(`${verdict}: ${r.note}`);
+    return `✕ #${q.id} ${q.answer}: ${r.note}`;
+  }
   if (r.action === 'keep') {
     await ok({}, `AI urednik: ${r.note}`);
     return `✓ #${q.id} ${q.answer}: zadržano – ${r.note}`;
   }
-  // prerada: provjeri činjenice nove verzije i novu ocjenu
+  // prerada je već prošla provjeru činjenica (u aiEditQuestion); ovdje samo nova ocjena stila
   const { data } = await admin.from('questions').select(COLS).eq('id', q.id).single();
   const nq = data as unknown as Row;
-  const [f] = await factCheck([nq as unknown as FactInput]);
-  if (f?.verdict === 'netocno') {
-    await remove(`Prerada netočna: ${f.problem}`, true);
-    return `✕ #${q.id} ${q.answer}: prerada netočna – ${f.problem}`;
-  }
-  const fix = f?.verdict === 'ispravljeno' ? { prompt: f.prompt || nq.prompt, answer: f.answer || nq.answer, explanation: f.explanation || nq.explanation } : {};
   const v2 = nq.quality?.verdict;
-  if (f && (v2 === 'ok' || v2 === 'sumnjivo')) {
-    await ok(fix, `Preradio AI urednik: ${r.note}`);
+  if (v2 === 'ok' || v2 === 'sumnjivo') {
+    await ok({}, `Preradio AI urednik: ${r.note}`);
     return `✎ #${q.id} ${r.after?.answer ?? q.answer}: ${r.note}`;
   }
   await remove(`Ni nakon prerade nije taman (${v2 ?? 'neocijenjeno'}).`, true);

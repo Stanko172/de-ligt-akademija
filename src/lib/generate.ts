@@ -386,7 +386,7 @@ export async function startRun(trigger: 'cron' | 'manual', onlyTopic?: string, c
   if (count) return null;
   const topicOk = !!onlyTopic && (TOPICS as readonly string[]).includes(onlyTopic);
   const isCustom = !!custom.prompt?.trim() || !!custom.formats?.length;
-  const howMany = Math.min(50, Math.max(4, custom.count ?? (topicOk ? SINGLE_TOPIC : 16)));
+  const howMany = Math.min(50, Math.max(1, custom.count ?? (topicOk ? SINGLE_TOPIC : 16)));
   // uputa admina / samo neke vrste pitanja: jedan zadatak (AI sam bira teme), osim ako je izabrana tema
   const plan: PlanItem[] = topicOk ? [{ topic: onlyTopic!, n: howMany }] : isCustom ? splitPlan(howMany) : await weeklyPlan();
   const state = { plan, index: 0, generated: [], custom: isCustom ? { prompt: custom.prompt?.trim() || undefined, formats: custom.formats?.length ? custom.formats : undefined } : undefined };
