@@ -31,10 +31,11 @@ export function normalizeUsername(u: string) {
 
 export const getMe = cache(async () => {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
+  // getClaims provjerava token lokalno (bez poziva Supabaseu), pa je svaka stranica brža
+  const { data } = await supabase.auth.getClaims();
+  const sub = data?.claims?.sub;
+  if (!sub) return null;
+  const user = { id: sub };
   const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single<Profile>();
   if (!profile) return null;
   return { user, profile, supabase };

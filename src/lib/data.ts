@@ -75,9 +75,13 @@ async function allReviews(sb: SupabaseClient) {
   return fetchAll<ReviewRow>((a, b) => sb.from('reviews').select('*').order('user_id').order('question_id').range(a, b));
 }
 
+async function myReviews(sb: SupabaseClient, userId: string) {
+  return fetchAll<ReviewRow>((a, b) => sb.from('reviews').select('*').eq('user_id', userId).order('question_id').range(a, b));
+}
+
 export async function myTopicStats(sb: SupabaseClient, userId: string, questions?: QuestionLite[], reviews?: ReviewRow[]) {
-  const qs = questions ?? (await allActiveLite(sb));
-  const rs = (reviews ?? (await allReviews(sb))).filter((r) => r.user_id === userId);
+  const [qs, all] = await Promise.all([questions ?? allActiveLite(sb), reviews ?? myReviews(sb, userId)]);
+  const rs = all.filter((r) => r.user_id === userId);
   const qt = new Map(qs.map((q) => [q.id, q.topics]));
   return topicStats(TOPICS, qt, rs);
 }
