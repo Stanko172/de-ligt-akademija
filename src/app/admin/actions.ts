@@ -301,6 +301,13 @@ export async function deleteReference(id: number) {
 
 // ───────────────────────── Prijave ─────────────────────────
 
+/** Admin je pogledao što je AI napravio i slaže se: prijava nestaje s popisa. */
+export async function markFlagsReviewed(questionId: number) {
+  const me = await requireAdmin();
+  await me.supabase.from('question_flags').update({ reviewed_at: new Date().toISOString() }).eq('question_id', questionId).not('ai_action', 'is', null).is('reviewed_at', null);
+  revalidatePath('/admin/prijave');
+}
+
 /** Admin zatvara prijave: pitanje se vraća u trening ili ide u arhivu. */
 export async function resolveFlags(questionId: number, action: 'restore' | 'archive') {
   const me = await requireAdmin();

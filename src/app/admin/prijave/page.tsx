@@ -4,7 +4,7 @@ import { QualityBadge } from '@/components/QualityBadge';
 import { requireAdmin } from '@/lib/auth';
 import { FLAG_LABELS, type FlagReason } from '@/lib/flags';
 import { QuestionActions } from '../_components/QuestionActions';
-import { ResolveButtons, SendToAi } from './ResolveButtons';
+import { MarkReviewed, ResolveButtons, SendToAi } from './ResolveButtons';
 
 // AI obrada prijava ide kroz server akcije ove stranice
 export const maxDuration = 120;
@@ -14,7 +14,7 @@ type Row = { id: number; prompt: string; answer: string; status: string; quality
 
 const PER = 10;
 const ACTION = { rewrite: 'AI je preformulirao', archive: 'AI je maknuo iz treninga', keep: 'AI je ostavio kako je' } as const;
-const FIELDS = 'id,prompt,answer,status,quality,previous_version,question_flags!inner(reason,note,created_at,resolved_at,ai_action,profiles(display_name))';
+const FIELDS = 'id,prompt,answer,status,quality,previous_version,question_flags!inner(reason,note,created_at,resolved_at,reviewed_at,ai_action,profiles(display_name))';
 
 function Flags({ flags }: { flags: Flag[] }) {
   return (
@@ -38,6 +38,7 @@ export default async function Prijave({ searchParams }: { searchParams: Promise<
       .from('questions')
       .select(FIELDS, { count: 'exact' })
       .not('question_flags.ai_action', 'is', null)
+      .is('question_flags.reviewed_at', null)
       .order('id', { ascending: false })
       .range(page * PER, page * PER + PER - 1)
       .returns<Row[]>(),
@@ -48,7 +49,7 @@ export default async function Prijave({ searchParams }: { searchParams: Promise<
       <div>
         <h1 className="h-display text-[28px]">Prijave</h1>
         <p className="mt-1 text-[15px] text-muted">
-          AI sam rješava prijavljena pitanja. Ovdje vidiš što je napravio i možeš vratiti staru verziju.
+          AI sam rješava prijavljena pitanja. Ovdje vidiš što je napravio; ako je u redu, klikni Pregledano i nestaje s popisa.
         </p>
       </div>
 
@@ -74,7 +75,7 @@ export default async function Prijave({ searchParams }: { searchParams: Promise<
 
       <section className="flex flex-col gap-3">
         <h2 className="text-[17px] font-semibold">AI je riješio</h2>
-        {!done?.length && <p className="text-[15px] text-text-soft">Još ništa.</p>}
+        {!done?.length && <p className="text-[15px] text-text-soft">Sve je pregledano.</p>}
         <ul className="flex flex-col">
           {(done ?? []).map((q) => {
             const handled = q.question_flags.filter((f) => f.ai_action);
@@ -92,6 +93,9 @@ export default async function Prijave({ searchParams }: { searchParams: Promise<
                 <Flags flags={handled} />
                 <QualityBadge quality={q.quality} withNote={q.quality?.verdict !== 'ok'} />
                 <p className="text-[13px] text-muted">{q.status === 'active' ? 'U treningu' : q.status === 'archived' ? 'Maknuto' : q.status} · #{q.id} · <Link href={`/admin/pitanja/${q.id}?back=/admin/prijave`}>detalji</Link></p>
+                <div className="flex flex-wrap items-start gap-2">
+                  <MarkReviewed id={q.id} />
+                </div>
                 <QuestionActions id={q.id} status={q.status} hasPrevious={!!q.previous_version} back="/admin/prijave" />
               </li>
             );

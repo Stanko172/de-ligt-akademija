@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { resolveFlags, sendFlagsToAi } from '../actions';
+import { markFlagsReviewed, resolveFlags, sendFlagsToAi } from '../actions';
 
 export function ResolveButtons({ id }: { id: number }) {
   const [pending, start] = useTransition();
@@ -33,5 +33,14 @@ export function SendToAi({ id }: { id: number }) {
       </button>
       {failed && <span className="self-center text-[13px] text-warn">AI nije uspio, probaj opet ili riješi ručno.</span>}
     </>
+  );
+}
+
+export function MarkReviewed({ id }: { id: number }) {
+  const [pending, start] = useTransition();
+  return (
+    <button type="button" disabled={pending} onClick={() => start(() => markFlagsReviewed(id))} className="btn-primary btn-sm">
+      {pending ? '…' : '✓ Pregledano'}
+    </button>
   );
 }
