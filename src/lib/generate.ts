@@ -202,7 +202,37 @@ async function wikiImage(title: string): Promise<{ url: string } | { why: string
       whys.push(`${lang}: ${e instanceof Error ? e.message : 'greška'}`);
     }
   }
+  // Wikipedija često nema slobodan grb u članku (moderni grbovi su zaštićeni), ali Wikimedia Commons ima starije
+  // i jednostavne verzije grbova (javno dobro) – Commons drži samo slobodne slike
+  try {
+    const c = await commonsImage(title);
+    if (c) return { url: c };
+    whys.push('commons: nema grba');
+  } catch (e) {
+    whys.push(`commons: ${e instanceof Error ? e.message : 'greška'}`);
+  }
   return { why: whys.join(' · ') || 'nema slobodne slike' };
+}
+
+/** Pretraži Wikimedia Commons ("<klub> logo/crest") i vrati sličicu prvog grba čiji naziv odgovara klubu. */
+async function commonsImage(title: string): Promise<string | null> {
+  const name = title.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\b(F\.?C\.?|A\.?S\.?|U\.?S\.?|S\.?S\.?|A\.?C\.?|Calcio|S\.?p\.?A\.?|\d{4})\b/gi, ' ').replace(/\s+/g, ' ').trim();
+  if (!name) return null;
+  const words = normalize(name).split(' ').filter((w) => w.length > 2);
+  const headers = { 'user-agent': 'DeLigtAkademija/1.0 (https://de-ligt-akademija.vercel.app; kviz trening)', 'api-user-agent': 'DeLigtAkademija/1.0' };
+  for (const q of [`${name} logo`, `${name} crest`, `${name} badge`]) {
+    const url = `https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=${encodeURIComponent(`${q} filetype:bitmap|drawing`)}&prop=imageinfo&iiprop=url|mime&iiurlwidth=1200`;
+    const res = await fetch(url, { headers, signal: AbortSignal.timeout(8000) });
+    if (!res.ok) continue;
+    const j = (await res.json()) as { query?: { pages?: { title: string; index?: number; imageinfo?: { thumburl?: string; mime?: string }[] }[] } };
+    const pages = (j.query?.pages ?? []).sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+    const hit = pages.find((p) => {
+      const t = normalize(p.title);
+      return words.every((w) => t.includes(w)) && /logo|crest|badge|stemma|wappen|escudo|grb|emblem/i.test(p.title) && p.imageinfo?.[0]?.thumburl;
+    });
+    if (hit) return hit.imageinfo![0].thumburl!.split('?')[0];
+  }
+  return null;
 }
 
 /** Sličnost dva teksta (trigrami, 0–1) – za duplikate unutar istog kruga. */
