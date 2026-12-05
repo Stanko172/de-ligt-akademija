@@ -29,7 +29,7 @@ export async function judge(question: string, expected: string, accepted: string
       model: MODELS.judge,
       system: SYSTEM,
       schema: SCHEMA,
-      maxTokens: 200,
+      maxTokens: 1000,
       content: `Pitanje: ${question}\nTočan odgovor: ${expected}${accepted.length ? `\nPrihvaćene varijante: ${accepted.join(', ')}` : ''}\nUpisano: ${typed}`,
     });
   } catch (e) {
