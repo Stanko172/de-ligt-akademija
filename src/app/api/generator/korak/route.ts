@@ -13,8 +13,13 @@ export async function POST(req: Request) {
   const { runId } = (await req.json()) as { runId: number };
   const origin = new URL(req.url).origin;
   after(async () => {
-    const more = await runStage(runId);
-    if (more) await kickStage(origin, runId);
+    try {
+      const more = await runStage(runId);
+      if (more) await kickStage(origin, runId);
+    } catch (e) {
+      // ako se sljedeći korak ne pokrene, admin stranica ga nastavi (resumeIfStalled)
+      console.error('Generator korak', runId, e);
+    }
   });
   return NextResponse.json({ ok: true }, { status: 202 });
 }

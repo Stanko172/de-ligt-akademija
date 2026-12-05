@@ -230,15 +230,15 @@ async function styleExamples(topic?: string): Promise<string> {
 /** Zapiši novo pokretanje. Vraća null ako jedno već radi. */
 export async function startRun(trigger: 'cron' | 'manual', onlyTopic?: string): Promise<number | null> {
   const admin = createAdminClient();
-  // pokretanje koje se 6 min nije javilo je umrlo (npr. Vercel ga je prekinuo)
+  // pokretanje koje se 20 min nije javilo i nitko ga nije nastavio smatra se mrtvim
   const { data: dead } = await admin
     .from('generation_runs')
     .update({ status: 'failed', finished_at: new Date().toISOString() })
     .eq('status', 'running')
-    .lt('heartbeat_at', new Date(Date.now() - 6 * 60_000).toISOString())
+    .lt('heartbeat_at', new Date(Date.now() - 20 * 60_000).toISOString())
     .select('id,log');
   for (const d of dead ?? []) {
-    await admin.from('generation_runs').update({ log: `${d.log ?? ''}\nPrekinuto: korak se nije javio 6 minuta.` }).eq('id', d.id);
+    await admin.from('generation_runs').update({ log: `${d.log ?? ''}\nPrekinuto: korak se nije javio 20 minuta.` }).eq('id', d.id);
   }
   const { count } = await admin.from('generation_runs').select('id', { count: 'exact', head: true }).eq('status', 'running');
   if (count) return null;
@@ -280,6 +280,7 @@ export async function runStage(runId: number): Promise<boolean> {
     log.add('Zaustavljeno na tvoj zahtjev.');
     return finish('cancelled');
   }
+  await admin.from('generation_runs').update({ heartbeat_at: new Date().toISOString() }).eq('id', runId);
   log.start();
 
   try {
@@ -409,9 +410,44 @@ export async function runStage(runId: number): Promise<boolean> {
 export async function kickStage(origin: string, runId: number) {
   const secret = process.env.CRON_SECRET;
   if (!secret) throw new Error('Nedostaje CRON_SECRET');
-  await fetch(`${origin}/api/generator/korak`, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ runId }),
-  });
+  let last = '';
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await fetch(`${origin}/api/generator/korak`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ runId }),
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (res.ok) return;
+      last = `HTTP ${res.status}`;
+    } catch (e) {
+      last = e instanceof Error ? e.message : String(e);
+    }
+    await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+  }
+  console.error(`Generator: sljedeći korak nije pokrenut (${last})`);
+  throw new Error(`Sljedeći korak nije pokrenut (${last})`);
+}
+
+/**
+ * Ako se korak nije javio 2 minute (npr. Vercel je izgubio poziv između koraka), nastavi od zadnjeg spremljenog koraka.
+ * Poziva ga admin stranica dok prati generator, pa zaglavljeni krug sam krene dalje.
+ */
+export async function resumeIfStalled(runId: number, origin: string): Promise<boolean> {
+  const admin = createAdminClient();
+  const cutoff = new Date(Date.now() - 120_000).toISOString();
+  // "zauzmi" krug pomicanjem otkucaja, da ga dva preglednika ne nastave dvaput
+  const { data } = await admin
+    .from('generation_runs')
+    .update({ heartbeat_at: new Date().toISOString() })
+    .eq('id', runId)
+    .eq('status', 'running')
+    .lt('heartbeat_at', cutoff)
+    .select('id,log');
+  if (!data?.length) return false;
+  const t = new Date().toLocaleTimeString('hr-HR', { timeZone: 'Europe/Sarajevo', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  await admin.from('generation_runs').update({ log: `${data[0].log ?? ''}\n${t}  Korak je zapeo – nastavljam od zadnjeg spremljenog.` }).eq('id', runId);
+  await kickStage(origin, runId);
+  return true;
 }

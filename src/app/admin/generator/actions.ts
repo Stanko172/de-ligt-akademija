@@ -2,7 +2,7 @@
 
 import { headers } from 'next/headers';
 import { requireAdmin } from '@/lib/auth';
-import { kickStage, startRun } from '@/lib/generate';
+import { kickStage, resumeIfStalled, startRun } from '@/lib/generate';
 
 export type RunView = {
   id: number;
@@ -21,17 +21,29 @@ export async function generateNow(topic?: string): Promise<{ id: number | null }
   await requireAdmin();
   const id = await startRun('manual', topic || undefined);
   if (id) {
-    const h = await headers();
-    const host = h.get('x-forwarded-host') ?? h.get('host');
-    const proto = h.get('x-forwarded-proto') ?? 'https';
-    await kickStage(`${proto}://${host}`, id);
+    await kickStage(await origin(), id);
   }
   return { id };
+}
+
+async function origin() {
+  const h = await headers();
+  const host = h.get('x-forwarded-host') ?? h.get('host');
+  const proto = h.get('x-forwarded-proto') ?? 'https';
+  return `${proto}://${host}`;
 }
 
 export async function getRun(id: number): Promise<RunView | null> {
   const { supabase } = await requireAdmin();
   const { data } = await supabase.from('generation_runs').select('*').eq('id', id).single<RunView>();
+  // dok admin gleda: zaglavljeni korak se sam nastavi
+  if (data?.status === 'running') {
+    try {
+      await resumeIfStalled(id, await origin());
+    } catch (e) {
+      console.error('Nastavak generatora nije uspio', e);
+    }
+  }
   return data;
 }
 

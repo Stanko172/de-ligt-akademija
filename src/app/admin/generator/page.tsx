@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { Pager, pageParam } from '@/components/Pager';
 import { requireAdmin } from '@/lib/auth';
-import { weeklyPlan } from '@/lib/generate';
+import { resumeIfStalled, weeklyPlan } from '@/lib/generate';
+import { headers } from 'next/headers';
 import type { RunView } from './actions';
 import { GeneratorPanel } from './GeneratorPanel';
 import { LogDialog } from './LogDialog';
@@ -25,6 +26,15 @@ export default async function Generator({ searchParams }: { searchParams: Promis
     weeklyPlan(),
   ]);
   const rows = (runs ?? []) as RunView[];
+  // zaglavljeni krug (Vercel izgubio poziv između koraka) nastavi se čim otvoriš stranicu
+  if (running) {
+    const h = await headers();
+    try {
+      await resumeIfStalled(running.id, `${h.get('x-forwarded-proto') ?? 'https'}://${h.get('x-forwarded-host') ?? h.get('host')}`);
+    } catch (e) {
+      console.error('Nastavak generatora nije uspio', e);
+    }
+  }
 
   return (
     <div className="flex flex-col gap-8">
