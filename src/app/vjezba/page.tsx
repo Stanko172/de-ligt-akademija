@@ -1,6 +1,7 @@
 import { TrainingFlow } from '@/components/TrainingFlow';
 import { requireMember } from '@/lib/auth';
-import { buildTraining } from '@/lib/data';
+import { buildTraining, QUESTION_FIELDS, type Question } from '@/lib/data';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { TOPICS } from '@/lib/topics';
 
 // Prijava pitanja pokreće AI obradu u pozadini (after), pa funkcija smije trajati duže
@@ -8,9 +9,14 @@ export const maxDuration = 120;
 
 export const dynamic = 'force-dynamic';
 
-export default async function Vjezba({ searchParams }: { searchParams: Promise<{ mod?: string; tema?: string }> }) {
-  const { mod, tema } = await searchParams;
+export default async function Vjezba({ searchParams }: { searchParams: Promise<{ mod?: string; tema?: string; pitanje?: string }> }) {
+  const { mod, tema, pitanje } = await searchParams;
   const { supabase, profile } = await requireMember();
+  // admin: isprobaj jedno pitanje (i nacrt) točno kako ga ekipa vidi u treningu
+  if (pitanje && profile.role === 'admin') {
+    const { data } = await createAdminClient().from('questions').select(QUESTION_FIELDS).eq('id', Number(pitanje)).single();
+    if (data) return <TrainingFlow key={`p-${pitanje}`} questions={[data as unknown as Question]} moreHref="/admin/pitanja" />;
+  }
   const topic = tema && (TOPICS as readonly string[]).includes(tema) ? tema : undefined;
   const extra = mod === 'jos';
   const { questions } = await buildTraining(supabase, profile, { extra, topic });

@@ -37,6 +37,7 @@ export function QuestionActions({ id, status, hasPrevious, back }: { id: number;
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" disabled={pending} onClick={() => setAiOpen((o) => !o)} className="btn-ghost btn-xs">✦ Reci AI-ju</button>
         <Link href={`/admin/pitanja/${id}?back=${encodeURIComponent(back)}`} className="btn-ghost btn-xs">Uredi</Link>
+        <Link href={`/vjezba?pitanje=${id}`} target="_blank" className="btn-ghost btn-xs">Isprobaj ↗</Link>
         {status !== 'active' ? (
           <button type="button" disabled={pending} onClick={() => run(() => setStatusFromList(id, 'active'))} className="btn-primary btn-xs">U trening</button>
         ) : (
