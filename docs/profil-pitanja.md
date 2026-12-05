@@ -57,6 +57,13 @@ Sažetak tri kruga ocjenjivanja (probni set, Set 2, Set 3). Ovo je recept za dob
 - Bez te činjenice o igraču pitanje je "suho" i preteško (Basler, McAllister, Xabi Alonso u Setu 8).
 - Uljez je dvaput zaredom bio prelagan; bolje ABC s mamcem.
 
+## Kakva mora biti pomoćna činjenica (Set 9: 11 od 15 Taman)
+
+- **Prepoznatljiva osobina ili priča**, ne statistika koju nitko ne pamti. "S 36 godina zabio s 44 jarde" ne pomaže (McAllister).
+- **Ne smije imenovati klub uz koji se igrač odmah veže.** "Za Liverpool dvaput s vlastite polovice" odmah otkriva Xabija.
+- Prelagani su asistenti i strijelci koje svi znaju (Fàbregas, Marcelo).
+- Dobri primjeri: Thuramova jedina dva gola, Trezeguetova prečka i zlatni gol, Navasova nostalgija, Baslerova afera u pizzeriji.
+
 ## Asocijacija
 
 - Konačno rješenje mora biti **manje poznat igrač**. Prosinečki je prelagan.

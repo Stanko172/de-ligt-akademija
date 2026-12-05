@@ -17,4 +17,6 @@ export const PROFILE = `Profil ekipe (iz njihovih ocjena):
 - Ne pitaj očitu stranu priče (npr. koja reprezentacija je štrajkala zbog Anelke); pitaj manje poznatog sudionika iste priče.
 - Glavna formula: poznati trenutak + manje poznat sudionik + jedna činjenica o njemu koja se pamti.
 - Uljez je često prelagan; radije ABC s mamcem.
+- Pomoćna činjenica mora biti prepoznatljiva osobina ili priča, ne opskurna statistika (godine, jarde), i ne smije imenovati klub uz koji se igrač odmah veže.
+- Prelagani: sudionici koje svi znaju (Fàbregas kod Iniestina gola, Marcelo).
 - Navijačka scena rijetko.`;
