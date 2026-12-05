@@ -111,8 +111,8 @@ export function TrainingFlow({ questions, moreHref }: { questions: Q[]; moreHref
   const missed = answered.filter((o) => o.verdict === 'wrong').length;
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-[640px] flex-col gap-6 px-6 pb-8 pt-6">
-      <header className="flex flex-col gap-3">
+    <div className="mx-auto flex min-h-dvh max-w-[640px] flex-col gap-6 px-6 pb-8 pt-4">
+      <header className="sticky top-0 z-10 -mx-6 flex flex-col gap-3 bg-bg/95 px-6 pb-3 pt-2 backdrop-blur">
         <div className="flex items-center justify-between">
           <span className="h-display text-[18px]">
             {phase === 'done' ? 'Gotovo' : <>Pitanje {i + 1} <span className="text-muted">/ {total}</span></>}

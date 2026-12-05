@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: 'De Ligt Akademija',
   description: 'Trening za kviz ekipu Ctrl Alt De Ligt',
   manifest: '/manifest.webmanifest',
-  appleWebApp: { capable: true, title: 'De Ligt', statusBarStyle: 'black-translucent' },
+  appleWebApp: { capable: true, title: 'De Ligt', statusBarStyle: 'black' },
 };
 
 export const viewport: Viewport = {
