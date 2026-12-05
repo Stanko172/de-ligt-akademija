@@ -51,7 +51,7 @@ export async function rateQuestions(qs: RateInput[]): Promise<(Quality | null)[]
       model: MODELS.extract,
       system: SYSTEM,
       schema: SCHEMA,
-      maxTokens: 4000 + qs.length * 300,
+      maxTokens: 2000 + qs.length * 300,
       content: `Ocijeni ova pitanja:\n\n${list}`,
     });
     const now = new Date().toISOString();

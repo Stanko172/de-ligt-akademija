@@ -155,7 +155,8 @@ export async function extractFromSlides(slides: Slide[], from: number, to: numbe
     model: MODELS.extract,
     system: SYSTEM,
     schema: SCHEMA,
-    maxTokens: 16000,
+    maxTokens: 32000,
+    thinking: 'on',
     content: `Cijela prezentacija (za kontekst i odgovore):\n${all}\n\nVrati SAMO pitanja čiji je slajd s pitanjem između ${from} i ${to} (uključivo).`,
   });
   return res.questions.filter((q) => q.slide >= from && q.slide <= to);
@@ -166,7 +167,8 @@ export async function extractFromPdf(pdfBase64: string, from: number, to: number
     model: MODELS.extract,
     system: SYSTEM,
     schema: SCHEMA,
-    maxTokens: 16000,
+    maxTokens: 32000,
+    thinking: 'on',
     content: [
       { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: pdfBase64 } },
       { type: 'text', text: `Vrati SAMO pitanja čija je stranica s pitanjem između ${from} i ${to} (uključivo). "slide" = broj stranice.` },

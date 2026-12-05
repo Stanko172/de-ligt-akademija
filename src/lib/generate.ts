@@ -89,26 +89,34 @@ Na kraju odgovori SAMO JSON nizom između <kandidati> i </kandidati>, ovako:
   ];
 
   let text = '';
+  let stop = '';
   for (let turn = 0; turn < 5; turn++) {
-    const res = await ai().messages.create({
-      model: MODELS.extract,
-      max_tokens: 16000,
-      messages,
-      tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 10 }],
-    });
+    const res = await ai()
+      .messages.stream({
+        model: MODELS.extract,
+        max_tokens: 32000,
+        messages,
+        thinking: { type: 'adaptive' },
+        output_config: { effort: 'medium' },
+        tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 10 }],
+      })
+      .finalMessage();
     text = res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
+    stop = res.stop_reason ?? '';
     if (res.stop_reason !== 'pause_turn') break;
     // Dugo pretraživanje: API pauzira, a mi nastavljamo isti potez
     messages.push({ role: 'assistant', content: res.content });
   }
 
-  const m = text.match(/<kandidati>([\s\S]*?)<\/kandidati>/);
-  if (!m) {
-    log.push('Istraživanje nije vratilo kandidate.');
+  // Kandidati između oznaka; ako ih model zaboravi, uzmi zadnji JSON niz iz teksta
+  const tagged = text.match(/<kandidati>([\s\S]*?)<\/kandidati>/)?.[1];
+  const raw = tagged ?? text.match(/\[\s*\{[\s\S]*\}\s*\]/)?.[0];
+  if (!raw) {
+    log.push(`Istraživanje nije vratilo kandidate (stop_reason: ${stop}). Kraj odgovora: ${text.slice(-300) || '(prazno)'}`);
     return [];
   }
   try {
-    const list = JSON.parse(m[1]) as Candidate[];
+    const list = JSON.parse(raw) as Candidate[];
     log.push(`Istraživanje: ${list.length} kandidata.`);
     return list.filter((c) => c && c.facts);
   } catch {
@@ -123,7 +131,8 @@ async function form(candidates: Candidate[], examples: string, avoid: string[]):
     model: MODELS.extract,
     system: `Ti pišeš pitanja za nogometni pub kviz ekipe iz Hrvatske/BiH. Strogo se drži recepta.\n\n${RECIPE}`,
     schema: GEN_SCHEMA,
-    maxTokens: 16000,
+    maxTokens: 32000,
+    thinking: 'on',
     content: `Primjeri pitanja koja ekipi odgovaraju (stil i težina):
 ${examples}
 

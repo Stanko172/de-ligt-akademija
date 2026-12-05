@@ -20,21 +20,29 @@ export function hasAi() {
   return !!process.env.ANTHROPIC_API_KEY;
 }
 
-/** Pozovi model i vrati JSON prema shemi. */
+/** Pozovi model i vrati JSON prema shemi.
+ * thinking: 'off' za kratke odluke (sudac, ocjena) – inače razmišljanje pojede limit tokena i odgovor ostane prazan;
+ * 'on' za teže zadatke (čitanje prezentacija, pisanje pitanja) uz velik limit. */
 export async function askJson<T>(opts: {
   model: string;
   system: string;
   content: Anthropic.MessageParam['content'];
   schema: Record<string, unknown>;
   maxTokens?: number;
+  thinking?: 'off' | 'on';
 }): Promise<T> {
-  const res = await ai().messages.create({
-    model: opts.model,
-    max_tokens: opts.maxTokens ?? 1024,
-    system: opts.system,
-    messages: [{ role: 'user', content: opts.content }],
-    output_config: { format: { type: 'json_schema', schema: opts.schema } },
-  });
+  const thinking = opts.thinking ?? 'off';
+  // Stream: SDK ne dopušta velike limite bez streama, a ovako nema ni timeouta na dugim odgovorima
+  const res = await ai()
+    .messages.stream({
+      model: opts.model,
+      max_tokens: opts.maxTokens ?? (thinking === 'on' ? 32000 : 4000),
+      system: opts.system,
+      messages: [{ role: 'user', content: opts.content }],
+      thinking: thinking === 'on' ? { type: 'adaptive' } : { type: 'disabled' },
+      output_config: { format: { type: 'json_schema', schema: opts.schema }, ...(thinking === 'on' ? { effort: 'medium' as const } : {}) },
+    })
+    .finalMessage();
   const text = res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
   if (!text) throw new Error(`AI je vratio prazan odgovor (stop_reason: ${res.stop_reason})`);
   if (res.stop_reason === 'max_tokens') throw new Error('AI odgovor je odrezan (max_tokens premalen)');
