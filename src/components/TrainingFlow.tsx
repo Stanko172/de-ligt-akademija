@@ -216,7 +216,7 @@ export function TrainingFlow({ questions, moreHref }: { questions: Q[]; moreHref
       )}
 
       {phase === 'done' && (
-        <div className="flex flex-1 flex-col justify-center gap-6 text-center">
+        <div className="flex flex-col justify-center gap-6 pt-6 text-center">
           {total === 0 ? (
             <>
               <span className="eyebrow">Sve čisto</span>
@@ -238,6 +238,33 @@ export function TrainingFlow({ questions, moreHref }: { questions: Q[]; moreHref
             {moreHref && <Link href={moreHref} className="btn min-h-12 text-[15px] font-semibold text-red-text">Još 10 pitanja</Link>}
           </div>
         </div>
+      )}
+
+      {phase === 'done' && answered.length > 0 && (
+        <section aria-label="Pregled pitanja" className="flex flex-col gap-3 pt-4">
+          <h2 className="text-[17px] font-semibold">Pregled pitanja</h2>
+          <ol className="flex flex-col gap-2.5">
+            {questions.map((question, idx) => {
+              const o = outcomes[idx];
+              if (!o) return null;
+              const ui = VERDICT_UI[o.verdict];
+              return (
+                <li key={question.id} className="card flex gap-3 p-4">
+                  <span aria-hidden className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[14px] font-bold text-bg ${ui.seg}`}>{ui.icon}</span>
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <span className="sr-only">{o.skipped ? 'Preskočeno' : ui.label}:</span>
+                    <p className="line-clamp-3 whitespace-pre-line text-[14px] leading-snug text-text-soft">{question.prompt}</p>
+                    <p className="text-[15px] font-semibold text-text">{question.answer}</p>
+                    {o.typed && o.verdict !== 'correct' && question.format !== 'ABC' && (
+                      <p className="text-[13px] text-muted">Ti: {o.typed}</p>
+                    )}
+                    {o.skipped && <p className="text-[13px] text-muted">Ne znam</p>}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
       )}
     </div>
   );
