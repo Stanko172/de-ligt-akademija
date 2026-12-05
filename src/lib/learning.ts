@@ -106,6 +106,7 @@ export async function learnFromFeedback(): Promise<{ learned: number; summary: s
 Iz novih povratnih informacija izvuci opće pouke (ne pojedinačne ispravke činjenica). Spoji slična pravila, izbaci zastarjela ako ih nova opovrgavaju, ne ponavljaj ono što recept već kaže.
 Svako pravilo: jedna kratka rečenica na hrvatskom, konkretna, po mogućnosti s primjerom u zagradi.
 Bilješke s oznakom "Generator – …" su automatske (vlastite greške i prerade generatora). One vrijede manje od ekipe i admina: iz njih izvuci pravilo samo kad se obrazac ponavlja (npr. ista vrsta činjenične greške ili isti razlog zašto je pitanje prelagano), i piši ga kao uputu piscu pitanja (npr. "Kod pitanja o stadionima provjeri gdje se utakmica igrala").
+Ne donosi pravila koja ukidaju ili sužavaju formate koje recept izričito traži (npr. grbove srednje poznatih klubova uz samo "Čiji je ovo grb?") – to je odluka admina.
 Ako nove informacije ne donose ništa novo, vrati postojeća pravila nepromijenjena.
 
 ${RECIPE}`,

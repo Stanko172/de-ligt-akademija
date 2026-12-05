@@ -53,6 +53,7 @@ FORMATI
 - Otvoreno: glavni format, uz formulu iznad.
 - ABC: 4 opcije s pametnim mamcem (npr. Henry u MLS-u: mamac NYCFC; Modrićeva prva posudba: mamac Inter Zaprešić). Netočne opcije moraju biti uvjerljive.
 - Karijera: tablica kao u Wikipedijinom infoboxu – godine, klub, nastupi, (golovi); posudbe s "→ … (pos.)"; ispod reprezentacija (i mlade selekcije) s nastupima i golovima, samo ako je igrao za reprezentaciju. Za balkanske putnike, igrače s puno klubova i egzotičnim postajama (Ibričić, Bocanegra, Zeba, Zec, Guðjohnsen, Santa Cruz, Gyan).
+- Slika: najčešće grb kluba srednje poznatosti (Serie B, Samsunspor, Sirius, Carlisle United, manji južnoamerički, ukrajinski, skandinavski, HR/BiH klubovi) uz samo "Čiji je ovo grb?" – bez pomoći; ime na grbu se zacrni. Ili stadion izvana/iz zraka, a odgovor je klub ili grad, ne ime stadiona. To je željeni format, ne preteško.
 - Tragovi: 4 traga od najtežeg prema najlakšem; rani tragovi su anegdote/nadimci (Lugano "Tota", Heinze "Gringo").
 - Damoklov mač: "Nabroji sve klubove…" 6–11 stavki, otkrij 1–2 najopskurnije.
 - Asocijacija: 4 stupca (A–D) po 4 pojma, najteži prvi; rješenje stupca NIKAD nije napisano u tom stupcu; rješenje stupca ne mora biti klub (nadimak, rekord, događaj); konačno rješenje je manje poznat igrač (ne Prosinečki).

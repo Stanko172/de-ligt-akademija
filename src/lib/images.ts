@@ -46,23 +46,28 @@ export async function hideAnswerInImage(url: string, answer: string, key: string
   if (!first.gives_away) return { url, masked: false };
   if (!first.boxes.length) return null;
 
-  const img = sharp(base);
-  const { width = 0, height = 0 } = await img.metadata();
+  const { width = 0, height = 0 } = await sharp(base).metadata();
   if (!width || !height) return null;
-  const pad = 0.02;
-  const rects = first.boxes.map((b) => {
-    const x = Math.max(0, Math.floor((b.x - pad) * width));
-    const y = Math.max(0, Math.floor((b.y - pad) * height));
-    const w = Math.min(width - x, Math.ceil((b.w + 2 * pad) * width));
-    const h = Math.min(height - y, Math.ceil((b.h + 2 * pad) * height));
-    return { x, y, w: Math.max(1, w), h: Math.max(1, h) };
-  });
-  const svg = `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">${rects.map((r) => `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="${Math.round(Math.min(r.w, r.h) * 0.15)}" fill="#111"/>`).join('')}</svg>`;
-  const out = await img.composite([{ input: Buffer.from(svg), top: 0, left: 0 }]).png().toBuffer();
-
-  // provjera: vidi li se ime i nakon zacrnjivanja?
-  const second = await look({ base64: out.toString('base64'), media: 'image/png' }, answer);
-  if (second.gives_away) return null;
+  // zacrni natpise; ako se ime i dalje čita, dodaj nove pravokutnike (s većim rubom) i probaj opet – najviše 3 puta
+  let boxes = first.boxes;
+  let out: Buffer | null = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const pad = 0.02 + attempt * 0.02;
+    const rects = boxes.map((b) => {
+      const x = Math.max(0, Math.floor((b.x - pad) * width));
+      const y = Math.max(0, Math.floor((b.y - pad) * height));
+      const w = Math.min(width - x, Math.ceil((b.w + 2 * pad) * width));
+      const h = Math.min(height - y, Math.ceil((b.h + 2 * pad) * height));
+      return { x, y, w: Math.max(1, w), h: Math.max(1, h) };
+    });
+    const svg = `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">${rects.map((r) => `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="${Math.round(Math.min(r.w, r.h) * 0.15)}" fill="#111"/>`).join('')}</svg>`;
+    out = await sharp(base).composite([{ input: Buffer.from(svg), top: 0, left: 0 }]).png().toBuffer();
+    const check = await look({ base64: out.toString('base64'), media: 'image/png' }, answer);
+    if (!check.gives_away) break;
+    if (attempt === 2 || !check.boxes.length) return null;
+    boxes = [...boxes, ...check.boxes];
+  }
+  if (!out) return null;
 
   const path = `${key}-${Date.now()}.png`;
   const { error } = await createAdminClient().storage.from('slike').upload(path, out, { contentType: 'image/png', upsert: true });

@@ -540,7 +540,9 @@ export async function runStage(runId: number): Promise<boolean> {
         let inRun = 0;
         for (const q of all) {
           const g = trigrams(q.prompt);
+          // slikovna pitanja imaju isti kratki tekst ("Čiji je ovo grb?") – za njih je duplikat samo isti odgovor
           const dup = kept.some((k) => {
+            if (q.format === 'Slika' || k.q.format === 'Slika') return q.format === k.q.format && normalize(k.q.answer) === normalize(q.answer);
             const sim = similarity(g, k.g);
             return sim > 0.5 || (sim > 0.25 && normalize(k.q.answer) === normalize(q.answer));
           });
@@ -555,7 +557,8 @@ export async function runStage(runId: number): Promise<boolean> {
           const checks = await Promise.all(batch.map(({ q }) => admin.rpc('similar_questions', { p_prompt: q.prompt, p_answer: q.answer })));
           batch.forEach(({ q }, j) => {
             const rows = (checks[j].data ?? []) as { id: number; sim: number; same_answer: boolean; answer: string }[];
-            const hit = rows.find((r) => r.sim > 0.5 || (r.same_answer && r.sim > 0.25));
+            // slike: duplikat je samo isti odgovor (isti klub/stadion već postoji kao slika)
+            const hit = q.format === 'Slika' ? rows.find((r) => r.same_answer && r.sim > 0.6) : rows.find((r) => r.sim > 0.5 || (r.same_answer && r.sim > 0.25));
             if (hit) {
               inDb++;
               log.add(`   ✕ duplikat #${hit.id} (${Math.round(hit.sim * 100)} %): ${q.answer}`);
@@ -642,7 +645,10 @@ export async function runStage(runId: number): Promise<boolean> {
         const rows = fresh.map((q, i) => {
           // u trening samo ako je prošlo provjeru činjenica i stil je u redu; Haikuovo "sumnjivo" ne poništava jaču provjeru činjenica
           const v = ratings[i]?.verdict;
-          const ok = verified.has(q) && (v === 'ok' || v === 'sumnjivo');
+          // kad je admin dao uputu, on je odlučio što želi (npr. grbove Serie B) – stil/težina tada ne zaustavlja pitanje, samo činjenice
+          const adminAsked = !!state.custom?.prompt;
+          const ok = verified.has(q) && (v === 'ok' || v === 'sumnjivo' || (adminAsked && !!v));
+          if (adminAsked && v && v !== 'ok' && ratings[i]) ratings[i] = { ...ratings[i]!, verdict: 'ok', note: `Po uputi admina (AI ocjena bila: ${v}).` };
           if (v === 'sumnjivo' && ratings[i]) ratings[i] = { ...ratings[i]!, verdict: 'ok', note: 'Činjenice potvrdila jača provjera.' };
           let host = 'Izvor';
           try {
