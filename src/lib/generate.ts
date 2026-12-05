@@ -158,18 +158,31 @@ function clean(raw: Partial<Generated>, topic: string): Generated | null {
   };
 }
 
-/** Slobodna slika (Wikimedia Commons) za članak na Wikipediji – samo slobodne licence. */
-async function wikiImage(title: string): Promise<string | null> {
+/** Slobodna slika (Wikimedia Commons) za članak na Wikipediji – samo slobodne licence. Vraća URL ili razlog zašto nema. */
+async function wikiImage(title: string): Promise<{ url: string } | { why: string }> {
+  let why = 'nema slobodne slike';
   for (const lang of ['en', 'hr']) {
     try {
-      const url = `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&redirects=1&prop=pageimages&piprop=original&pilicense=free&titles=${encodeURIComponent(title)}`;
-      const res = await fetch(url, { headers: { 'user-agent': 'DeLigtAkademija/1.0 (kviz trening)' }, signal: AbortSignal.timeout(8000) });
-      const j = (await res.json()) as { query?: { pages?: Record<string, { original?: { source?: string } }> } };
-      const src = Object.values(j.query?.pages ?? {})[0]?.original?.source;
-      if (src && /\.(jpe?g|png|webp)$/i.test(src)) return src;
-    } catch {}
+      const url = `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1&prop=pageimages&piprop=original|name&pilicense=free&titles=${encodeURIComponent(title)}`;
+      const res = await fetch(url, { headers: { 'user-agent': 'DeLigtAkademija/1.0 (https://de-ligt-akademija.vercel.app; kviz trening)', 'api-user-agent': 'DeLigtAkademija/1.0' }, signal: AbortSignal.timeout(8000) });
+      if (!res.ok) {
+        why = `${lang}: HTTP ${res.status}`;
+        continue;
+      }
+      const j = (await res.json()) as { query?: { pages?: { missing?: boolean; original?: { source?: string } }[] } };
+      const page = j.query?.pages?.[0];
+      if (!page || page.missing) {
+        why = `${lang}: nema članka`;
+        continue;
+      }
+      const src = page.original?.source;
+      if (src && /\.(jpe?g|png|webp)$/i.test(src)) return { url: src };
+      why = src ? `${lang}: format slike` : `${lang}: članak nema slobodnu glavnu sliku`;
+    } catch (e) {
+      why = `${lang}: ${e instanceof Error ? e.message : 'greška'}`;
+    }
   }
-  return null;
+  return { why };
 }
 
 /** Sličnost dva teksta (trigrami, 0–1) – za duplikate unutar istog kruga. */
@@ -498,7 +511,13 @@ export async function runStage(runId: number): Promise<boolean> {
         // slike: samo slobodne slike s Wikimedia Commonsa; bez slike pitanje otpada
         const pics = fresh.filter((q) => q.format === 'Slika');
         if (pics.length) {
-          await Promise.all(pics.map(async (q) => (q.image_url = (await wikiImage(q.image_wiki ?? '')) ?? undefined)));
+          await Promise.all(
+            pics.map(async (q) => {
+              const r = await wikiImage(q.image_wiki ?? '');
+              if ('url' in r) q.image_url = r.url;
+              else log.add(`   ✕ slika „${q.image_wiki}”: ${r.why}`);
+            }),
+          );
           const missing = pics.filter((q) => !q.image_url);
           for (const q of missing) fresh.splice(fresh.indexOf(q), 1);
           log.add(`Slike: ${pics.length - missing.length} pronađeno${missing.length ? `, ${missing.length} bez slobodne slike (izbačeno)` : ''}.`);
