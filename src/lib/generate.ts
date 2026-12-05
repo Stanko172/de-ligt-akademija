@@ -282,7 +282,10 @@ ${avoid}`,
     return [];
   }
   try {
-    const list = (JSON.parse(raw) as Partial<Generated>[]).map((q) => clean({ ...q, kind: mode }, topic)).filter((q): q is Generated => !!q);
+    const all = JSON.parse(raw) as Partial<Generated>[];
+    const list = all.map((q) => clean({ ...q, kind: mode }, topic)).filter((q): q is Generated => !!q);
+    const bad = all.filter((q) => !clean({ ...q, kind: mode }, topic)).map((q) => q.format ?? '?');
+    if (bad.length) log.add(`   ${mode}: ${bad.length} neispravno složeno (${bad.join(', ')}) – izbačeno.`);
     return list;
   } catch {
     log.add(`   ${mode}: odgovor nije ispravan JSON.`);
