@@ -40,7 +40,7 @@ export default async function Generator({ searchParams }: { searchParams: Promis
     <div className="flex flex-col gap-8">
       <PageHeader
         title="AI generator"
-        description={<>Jednom tjedno AI napiše oko 50 pitanja, ravnomjerno po temama (više tamo gdje ih fali). Oko 14 nastaje istraživanjem na webu (vijesti, intervjui, priče o igračima), ostalo iz njegova znanja – uključujući karijere, transfer-puteve, postave i slike. Duplikati se izbacuju, a jači model provjerava svaku činjenicu prije spremanja. Drži se recepta i <Link href="/admin/pamcenje">naučenih pravila</Link>; taman pitanja idu ravno u trening, ostala u nacrte.</>}
+        description={<>Jednom tjedno AI napiše oko 50 pitanja, ravnomjerno po temama (više tamo gdje ih fali). Oko 14 nastaje istraživanjem na webu (vijesti, intervjui, priče o igračima), ostalo iz njegova znanja – uključujući karijere, postave i slike. Duplikati se izbacuju, jači model provjerava svaku činjenicu, a AI urednik na kraju preradi ili makne ono što nije taman. Drži se recepta i <Link href="/admin/pamcenje">naučenih pravila</Link>. Ručno možeš zadati svoju uputu, vrste pitanja i temu.</>}
       />
 
       <GeneratorPanel initial={running ?? null} />
