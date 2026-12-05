@@ -227,7 +227,7 @@ async function writeChunk(
 
 Gdje tražiti:
 ${SOURCES}`
-      : `Napiši ${n} pitanja iz svog znanja o nogometu (najčešće 1994.–2015.): poznati trenuci, kultni igrači, transferi, rekordi, priče. Piši samo činjenice u koje si potpuno siguran; ako nisi siguran, odaberi drugu priču. "kind": "znanje".
+      : `Napiši ${n} pitanja iz svog znanja o nogometu (najčešće 1994.–2015.): poznati trenuci, kultni igrači, transferi, rekordi, priče. Točnost je najvažnija: prije nego zapišeš pitanje, u razmišljanju provjeri svaku činjenicu (klubovi, godine, brojke, tko je zabio). Ako za bilo koju nisi potpuno siguran, makni je ili odaberi drugu priču – bolje manje činjenica nego jedna kriva. Kod Karijere i Transfer puta navedi samo klubove za koje si siguran, redom. "kind": "znanje".
 ${focus}`;
   const messages: Anthropic.MessageParam[] = [
     {
@@ -257,7 +257,7 @@ ${avoid}`,
         messages,
         ...(mode === 'vijest'
           ? { thinking: { type: 'adaptive' as const }, output_config: { effort: 'low' as const }, tools: [{ type: 'web_search_20250305' as const, name: 'web_search' as const, max_uses: 3 }] }
-          : { thinking: { type: 'between_tools' as const } }),
+          : { thinking: { type: 'adaptive' as const }, output_config: { effort: 'medium' as const } }),
       },
       { signal: log.signal() },
     );
