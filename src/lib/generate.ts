@@ -5,6 +5,7 @@ import { normalize } from './answers';
 import { fullRecipe, learnFromFeedback, recordFeedback } from './learning';
 import { editOne, pendingForEditor, pendingUpgrades, upgradeOne } from './editor';
 import { factCheck } from './factcheck';
+import { hideAnswerInImage } from './images';
 import { careerPrompt, wikiCareer } from './wiki';
 import { rateQuestions } from './quality';
 import { createAdminClient } from './supabase/admin';
@@ -229,7 +230,10 @@ FORMATI (kako točno napisati svaki):
 - Tragovi: 3–4 traga u prompt, od težeg prema lakšem, svaki u svom redu.
 - Karijera (tablica kao infobox na Wikipediji): izaberi igrača sa zanimljivim putem (puno klubova, egzotične postaje, balkanski putnik). "career_wiki": točan naslov njegovog članka na engleskoj Wikipediji; "prompt": "Karijera:" (tablicu s klubovima, nastupima, golovima i reprezentacijom aplikacija sama preuzme s Wikipedije, pa brojke ne pišeš ti).
 - Postava: poznata utakmica (finale, polufinale, kultna utakmica). "lineup": {"title": "Hrvatska – Francuska, polufinale SP 1998.", "formation": "3-5-2", "players": 11 igrača {"name", "number" (broj na dresu u toj utakmici, obavezno za svih 11), "hidden"}: vratar prvi, pa obrana, vezni red, napad (svaki red slijeva nadesno), 3–4 manje poznata ali pamtljiva igrača s "hidden": true}. Prompt npr. "Hrvatska u polufinalu SP-a 1998. protiv Francuske. Tko nedostaje u postavi?". answer i list_items popuni skrivenim igračima.
-- Slika: "image_wiki": točan naslov članka na engleskoj Wikipediji čija je glavna slika predmet pitanja – SAMO stadioni, trofeji, lopte, grbovi starih klubova, gradovi domaćini; NIKAD osobe. Prompt pita što je na slici uz pomoćnu činjenicu, npr. "Na ovom stadionu Hrvatska je 1998. … Koji je ovo stadion?" (ime ne smije biti u promptu).
+- Slika (kao na pub kvizu), dvije vrste; "image_wiki": točan naslov članka na engleskoj Wikipediji čija je glavna slika ono što se pokazuje. NIKAD fotografije osoba.
+  · Grb kluba (najčešće): klub "srednje poznatosti" – ni velikan ni potpuni anonimac (npr. Samsunspor, Sirius, Carlisle United, sjevernoamerički/južnoamerički klubovi srednjeg ranga, manji klubovi iz HR/BiH, Ukrajine, Skandinavije). "image_wiki" = članak o klubu. Prompt kratko: "Čiji je ovo grb?" (smije jedna mala pomoćna činjenica). Odgovor = klub.
+  · Stadion snimljen izvana/iz zraka: "image_wiki" = članak o stadionu. Odgovor NIJE ime stadiona nego klub koji tu igra ili grad ("Čiji je ovo stadion?" / "U kojem je gradu ovaj stadion?").
+  Ime u promptu nikad ne smije otkriti odgovor; ako je ime napisano na samoj slici (npr. u grbu), aplikacija ga sama zacrni.
 - Damoklov mač / Nabrajanje: "list_items": sve točne stavke; kod Damoklovog mača "revealed_item" je jedna otkrivena.
 - Asocijacija (kao na pub kvizu): "columns": točno 4 stupca, svaki {"terms": [4 pojma, najteži prvi], "solution": "rješenje stupca", "accepted": []}; 4 rješenja stupaca zajedno vode do konačnog rješenja, koje je "answer" (manje poznat igrač). Rješenje stupca nikad nije napisano među njegovim pojmovima. "prompt": "Asocijacija".
 
@@ -395,7 +399,7 @@ export async function startRun(trigger: 'cron' | 'manual', onlyTopic?: string, c
   if (count) return null;
   const topicOk = !!onlyTopic && (TOPICS as readonly string[]).includes(onlyTopic);
   const isCustom = !!custom.prompt?.trim() || !!custom.formats?.length;
-  const howMany = Math.min(50, Math.max(1, custom.count ?? (topicOk ? SINGLE_TOPIC : 16)));
+  const howMany = Math.min(60, Math.max(1, custom.count ?? (topicOk ? SINGLE_TOPIC : 16)));
   // uputa admina / samo neke vrste pitanja: jedan zadatak (AI sam bira teme), osim ako je izabrana tema
   const plan: PlanItem[] = topicOk ? [{ topic: onlyTopic!, n: howMany }] : isCustom ? splitPlan(howMany) : await weeklyPlan();
   const state = { plan, index: 0, generated: [], custom: isCustom ? { prompt: custom.prompt?.trim() || undefined, formats: custom.formats?.length ? custom.formats : undefined } : undefined };
@@ -561,14 +565,21 @@ export async function runStage(runId: number): Promise<boolean> {
         log.add(`Duplikata: ${inRun} unutar kruga, ${inDb} već u bazi. Ostaje ${fresh.length}.`);
         if (!fresh.length) return next('cleanup', { generated: [] });
 
-        // slike: samo slobodne slike s Wikimedia Commonsa; bez slike pitanje otpada
+        // slike: samo slobodne slike s Wikimedia Commonsa; ako se na slici čita odgovor (ime u grbu), zacrni ga; bez slike pitanje otpada
         const pics = fresh.filter((q) => q.format === 'Slika');
         if (pics.length) {
           await Promise.all(
-            pics.map(async (q) => {
+            pics.map(async (q, k) => {
               const r = await wikiImage(q.image_wiki ?? '');
-              if ('url' in r) q.image_url = r.url;
-              else log.add(`   ✕ slika „${q.image_wiki}”: ${r.why}`);
+              if (!('url' in r)) return log.add(`   ✕ slika „${q.image_wiki}”: ${r.why}`);
+              try {
+                const h = await hideAnswerInImage(r.url, q.answer, `run${runId}-${k}`);
+                if (!h) return log.add(`   ✕ slika „${q.image_wiki}”: na slici se čita odgovor, a ne da se sakriti`);
+                q.image_url = h.url;
+                if (h.masked) log.add(`   ▮ slika „${q.image_wiki}”: ime na slici zacrnjeno`);
+              } catch (e) {
+                log.add(`   ✕ slika „${q.image_wiki}”: provjera slike nije uspjela (${e instanceof Error ? e.message : 'greška'})`);
+              }
             }),
           );
           const missing = pics.filter((q) => !q.image_url);

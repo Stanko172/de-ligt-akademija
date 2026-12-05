@@ -45,7 +45,7 @@ export function GeneratorPanel({ initial }: { initial: RunView | null }) {
     setStarting(true);
     setNotice(null);
     setFinished(null);
-    const { id } = await generateNow(topic, custom ? { prompt, formats, count } : {});
+    const { id } = await generateNow(topic, custom ? { prompt, formats, count: Math.max(1, count) } : {});
     if (!id) setNotice('Generator već radi.');
     else setRun(await getRun(id));
     setStarting(false);
@@ -130,9 +130,16 @@ export function GeneratorPanel({ initial }: { initial: RunView | null }) {
             {custom && (
               <label className="flex flex-col gap-2">
                 <span className="text-[13px] font-semibold text-text-soft">Koliko pitanja</span>
-                <select value={count} onChange={(e) => setCount(Number(e.target.value))} className="min-h-10 rounded-[10px] border border-line-strong bg-bg px-3 text-[14px]">
-                  {[8, 16, 24, 32, 50].map((n) => <option key={n} value={n}>{n}</option>)}
-                </select>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={60}
+                  value={count || ''}
+                  onChange={(e) => setCount(Math.min(60, Math.max(0, Math.floor(Number(e.target.value) || 0))))}
+                  onBlur={() => setCount((c) => Math.max(1, c))}
+                  className="min-h-10 w-24 rounded-[10px] border border-line-strong bg-bg px-3 text-[14px] tabular-nums"
+                />
               </label>
             )}
             {custom && (
