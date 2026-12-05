@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { addRule, learnNow, rejectRule } from './actions';
+import { addRule, learnNow, polishRule, rejectRule } from './actions';
 
 export function LearnNow({ pending }: { pending: number }) {
   const [busy, start] = useTransition();
@@ -32,6 +32,9 @@ export function RejectRule({ id }: { id: number }) {
 export function AddRule() {
   const [text, setText] = useState('');
   const [busy, start] = useTransition();
+  const [polishing, startPolish] = useTransition();
+  const [err, setErr] = useState<string | null>(null);
+  const [polished, setPolished] = useState(false);
   return (
     <form
       onSubmit={(e) => {
@@ -39,12 +42,45 @@ export function AddRule() {
         start(async () => {
           await addRule(text);
           setText('');
+          setPolished(false);
         });
       }}
-      className="flex gap-2 border-t border-line p-3"
+      className="flex flex-col gap-2 border-t border-line p-3"
     >
-      <input value={text} onChange={(e) => setText(e.target.value)} maxLength={300} placeholder='Dodaj svoje pravilo, npr. "Više pitanja o BiH ligi"' className="min-h-11 flex-1 rounded-[10px] border border-line-strong bg-bg px-3 text-[15px] placeholder:text-muted focus:border-red-text focus:outline-none" aria-label="Novo pravilo" />
-      <button type="submit" disabled={busy || !text.trim()} className="btn-ghost btn-sm">Dodaj</button>
+      <textarea
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          setPolished(false);
+        }}
+        rows={2}
+        maxLength={500}
+        placeholder='Dodaj svoje pravilo, npr. "manje pitanja o sucima, ekipa to ne voli"'
+        className="w-full resize-none rounded-[10px] border border-line-strong bg-bg px-3 py-2.5 text-[15px] placeholder:text-muted focus:border-red-text focus:outline-none"
+        aria-label="Novo pravilo"
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          disabled={polishing || busy || !text.trim()}
+          onClick={() =>
+            startPolish(async () => {
+              setErr(null);
+              const r = await polishRule(text);
+              if (r.rule) {
+                setText(r.rule);
+                setPolished(true);
+              } else setErr(r.error ?? 'AI nije uspio.');
+            })
+          }
+          className="btn-ghost btn-xs"
+        >
+          {polishing ? 'AI piše…' : '✦ Uredi s AI'}
+        </button>
+        <button type="submit" disabled={busy || polishing || !text.trim()} className="btn-primary btn-xs">{busy ? 'Dodajem…' : 'Dodaj pravilo'}</button>
+        {polished && !polishing && <span className="text-[12px] text-muted">AI je preoblikovao – provjeri i dodaj.</span>}
+        {err && <span role="alert" className="text-[12px] text-warn">{err}</span>}
+      </div>
     </form>
   );
 }
