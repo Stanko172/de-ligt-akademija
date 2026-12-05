@@ -264,7 +264,7 @@ ${focus}`;
           ? `Tema: bilo koja od ovih – ${TOPICS.join(', ')}. U "topics" stavi onu (ili one) kojoj pitanje pripada.`
           : `Tema: „${topic}” (${TOPIC_SCOPE[topic] ?? topic}). "topics": ["${topic}"].`
       }
-${custom.prompt ? `\nUPUTA ADMINA – najvažnije, vodi izbor priča, igrača i pretraga (recept i dalje vrijedi za stil i težinu):\n${custom.prompt}\n` : ''}${custom.formats?.length ? `\nPiši SAMO ove vrste pitanja: ${custom.formats.join(', ')}.\n` : ''}
+${custom.prompt ? `\nUPUTA ADMINA – najvažnije, vodi izbor priča, igrača i pretraga (recept i dalje vrijedi za stil i težinu). SVAKO pitanje mora odgovarati uputi; pitanje koje joj ne odgovara ne piši:\n${custom.prompt}\n` : ''}${custom.formats?.length ? `\nPiši SAMO ove vrste pitanja: ${custom.formats.join(', ')}.\n` : ''}
 ${task}
 
 Primjeri pitanja koja ekipi odgovaraju (stil i težina):
@@ -397,9 +397,9 @@ export async function startRun(trigger: 'cron' | 'manual', onlyTopic?: string, c
 type Stage = 'learn' | 'topic' | 'finish' | 'cleanup';
 type State = { plan?: PlanItem[]; index?: number; generated?: Generated[]; cleaned?: number[]; custom?: Custom };
 
-/** Uputa bez teme: komadi po najviše 16 pitanja pod "Sve teme" (svaki komad svoj korak). */
+/** Uputa bez teme: komadi po najviše 12 pitanja pod "Sve teme" (svaki komad svoj korak). */
 function splitPlan(count: number): PlanItem[] {
-  const parts = Math.ceil(count / 16);
+  const parts = Math.ceil(count / 12);
   return Array.from({ length: parts }, (_, k) => ({ topic: ANY, n: Math.floor(count / parts) + (k < count % parts ? 1 : 0) }));
 }
 
@@ -486,15 +486,25 @@ export async function runStage(runId: number): Promise<boolean> {
           'Fokus: Otvoreno, Asocijacija, Nabrajanje, Karijera. Manje poznate, ali pamtljive priče, bilo koje razdoblje do danas.',
         ];
         const know = item.n - news;
-        const parts = Math.max(1, Math.ceil(know / CHUNK));
-        const jobs: Promise<Generated[]>[] = [];
-        if (news > 0) jobs.push(writeChunk(item.topic, news, 'vijest', '', avoid, recipe, examples, log, custom));
-        for (let k = 0; k < parts && know > 0; k++) {
-          const size = Math.floor(know / parts) + (k < know % parts ? 1 : 0);
-          jobs.push(writeChunk(item.topic, size, 'znanje', FOCUS[k % FOCUS.length], avoid, recipe, examples, log, custom));
-        }
         usage.reset();
-        const results = await Promise.allSettled(jobs);
+        let results: PromiseSettledResult<Generated[]>[];
+        if (custom.prompt) {
+          // uska uputa: paralelni komadi bi pisali iste priče – web pa znanje jedno za drugim, drugi zna što je prvi napisao
+          results = [];
+          const web = news > 0 ? await Promise.allSettled([writeChunk(item.topic, news, 'vijest', '', avoid, recipe, examples, log, custom)]) : [];
+          results.push(...web);
+          const taken = web.flatMap((r) => (r.status === 'fulfilled' ? r.value : [])).map((q) => `- ${q.answer} — ${q.prompt.replace(/\s+/g, ' ').slice(0, 60)}`);
+          if (know > 0) results.push(...(await Promise.allSettled([writeChunk(item.topic, know, 'znanje', '', [avoid, ...taken].join('\n'), recipe, examples, log, custom)])));
+        } else {
+          const parts = Math.max(1, Math.ceil(know / CHUNK));
+          const jobs: Promise<Generated[]>[] = [];
+          if (news > 0) jobs.push(writeChunk(item.topic, news, 'vijest', '', avoid, recipe, examples, log, custom));
+          for (let k = 0; k < parts && know > 0; k++) {
+            const size = Math.floor(know / parts) + (k < know % parts ? 1 : 0);
+            jobs.push(writeChunk(item.topic, size, 'znanje', FOCUS[k % FOCUS.length], avoid, recipe, examples, log, custom));
+          }
+          results = await Promise.allSettled(jobs);
+        }
         log.check();
         const got: Generated[] = [];
         for (const r of results) {
