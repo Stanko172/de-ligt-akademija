@@ -1,8 +1,8 @@
+// Domaći nogomet = Hrvatska i BiH (klubovi, lige, i reprezentacija BiH).
+// Reprezentacije = samo reprezentacija Hrvatske.
 export const TOPICS = [
   'Domaći nogomet',
-  'Domaći nogomet (BiH)',
   'Reprezentacije',
-  'Reprezentacije (BiH)',
   'SP/EP',
   'Europska natjecanja',
   'Europske lige',

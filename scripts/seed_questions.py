@@ -22,8 +22,8 @@ q("Tragovi:\n1) U sezoni 2025./26. bio je drugi strijelac HNL-a sa 17 golova.\n2
 q("Tko je najbolji strijelac u povijesti HNL-a?", "Davor Vugrinec", ABC, ["Domaći nogomet", "Povijest"], "Rekordi", 3, "hr.wikipedia.org",
   options=["A) Marko Livaja", "B) Davor Vugrinec", "C) Ardian Kozniku", "D) Ivica Olić"], correct=1, explanation="145 golova (zaključno s 2024./25.).")
 q("Tko je bio najbolji strijelac prve sezone samostalne HNL (1992.)?", "Ardian Kozniku", "Otvoreno", ["Domaći nogomet", "Povijest"], "Prvi u povijesti", 4, "rsssf.org", explanation="Hajduk, 12 golova.")
-q("Od kojeg je islandskog kluba Zrinjski ispao u 2. pretkolu Konferencijske lige 2026./27.?", "Valur", "Otvoreno", ["Domaći nogomet (BiH)", "Europska natjecanja"], "Ostale lige / iznenađenje", 4, "uefa.com", explanation="Valur iz Reykjavíka.")
-q("Koji BiH klub igra ligašku fazu Konferencijske lige 2026./27.?", "Borac Banja Luka", "Otvoreno", ["Domaći nogomet (BiH)", "Europska natjecanja"], "Aktualno", 3, "sky.de", accepted=["Borac"])
+q("Od kojeg je islandskog kluba Zrinjski ispao u 2. pretkolu Konferencijske lige 2026./27.?", "Valur", "Otvoreno", ["Domaći nogomet", "Europska natjecanja"], "Ostale lige / iznenađenje", 4, "uefa.com", explanation="Valur iz Reykjavíka.")
+q("Koji BiH klub igra ligašku fazu Konferencijske lige 2026./27.?", "Borac Banja Luka", "Otvoreno", ["Domaći nogomet", "Europska natjecanja"], "Aktualno", 3, "sky.de", accepted=["Borac"])
 q("Koji je norveški klub izbacio Dinamo u play-offu Lige prvaka 2026. (ukupno 5:3)?", "Viking", "Otvoreno", ["Europska natjecanja", "Domaći nogomet"], "Aktualno", 3, "espn.com", explanation="Viking iz Stavangera.", accepted=["Viking Stavanger"])
 q("Dinamo je u kvalifikacijama LP 2026. nakon produžetaka izbacio švicarskog prvaka koji je naslov osvojio kao veliko iznenađenje. Koji je to klub?", "Thun", "Otvoreno", ["Europska natjecanja", "Ostale lige"], "Ostale lige / iznenađenje", 4, "blick.ch", explanation="3:2 nakon produžetaka u Zagrebu, 1:1 u prvoj utakmici.", accepted=["FC Thun"])
 q("Nabroji svih 8 protivnika Dinama u ligaškoj fazi Europske lige 2026./27.", "Hapoel Beer Sheva, Anderlecht, NEC, Sunderland, Leverkusen, Rennes, AZ, Sturm Graz", "Nabrajanje", ["Europska natjecanja"], "Aktualno", 4, "uefa.com",
@@ -47,10 +47,10 @@ q("Najveća pobjeda Hrvatske u povijesti je 10:0 protiv San Marina 2016. Koja su
 q("Tko je zabio jedini gol Hrvatske u porazu 1:2 od Portugala u šesnaestini finala SP 2026. (Toronto)?", "Ivan Perišić", "Otvoreno", ["SP/EP", "Reprezentacije"], "Aktualno", 2, "skysports.com")
 q("Zašto je VAR poništio Gvardiolov gol za 2:2 protiv Portugala na SP 2026.?", "Zaleđe Pašalića", "Otvoreno", ["SP/EP", "Reprezentacije"], "Aktualno / kontroverza", 3, "goal.com, si.com", explanation="Senzor (čip) u lopti zabilježio je da ju je prije toga kosom dotaknuo Matanović, pa je Pašalić bio u zaleđu.", accepted=["zaleđe", "offside"])
 q("Na koliko je Svjetskih prvenstava nastupio Luka Modrić?", "5", "Otvoreno", ["SP/EP", "Reprezentacije"], "Rekordi", 2, "obozrevatel.com", explanation="2006., 2014., 2018., 2022., 2026.", accepted=["pet"])
-q("Koju je reprezentaciju BiH izbacila u finalu doigravanja za SP 2026.?", "Italiju", "Otvoreno", ["SP/EP", "Reprezentacije (BiH)"], "Aktualno", 2, "espn.com", explanation="1:1, pobjeda na penale.", accepted=["Italija"])
-q("Koji je 18-godišnjak zabio prvi gol BiH u pobjedi 3:1 nad Katarom na SP 2026.?", "Kerim Alajbegović", "Otvoreno", ["SP/EP", "Reprezentacije (BiH)"], "Aktualno / mladi igrač", 3, "novilist.hr")
-q("Tko je zabio prvi gol BiH u povijesti Svjetskih prvenstava (2014.)?", "Vedad Ibišević", "Otvoreno", ["SP/EP", "Reprezentacije (BiH)", "Povijest"], "Prvi u povijesti", 3, "AI znanje", explanation="Protiv Argentine na Maracani.")
-q("Od koga je BiH ispala u šesnaestini finala SP 2026.?", "SAD", "Otvoreno", ["SP/EP", "Reprezentacije (BiH)"], "Aktualno", 3, "espn.com", explanation="0:2.", accepted=["Amerika", "USA", "Sjedinjene Države"])
+q("Koju je reprezentaciju BiH izbacila u finalu doigravanja za SP 2026.?", "Italiju", "Otvoreno", ["SP/EP", "Domaći nogomet"], "Aktualno", 2, "espn.com", explanation="1:1, pobjeda na penale.", accepted=["Italija"])
+q("Koji je 18-godišnjak zabio prvi gol BiH u pobjedi 3:1 nad Katarom na SP 2026.?", "Kerim Alajbegović", "Otvoreno", ["SP/EP", "Domaći nogomet"], "Aktualno / mladi igrač", 3, "novilist.hr")
+q("Tko je zabio prvi gol BiH u povijesti Svjetskih prvenstava (2014.)?", "Vedad Ibišević", "Otvoreno", ["SP/EP", "Domaći nogomet", "Povijest"], "Prvi u povijesti", 3, "AI znanje", explanation="Protiv Argentine na Maracani.")
+q("Od koga je BiH ispala u šesnaestini finala SP 2026.?", "SAD", "Otvoreno", ["SP/EP", "Domaći nogomet"], "Aktualno", 3, "espn.com", explanation="0:2.", accepted=["Amerika", "USA", "Sjedinjene Države"])
 q("Tko je zabio jedini gol u finalu SP 2026. (Španjolska – Argentina 1:0 nakon produžetaka)?", "Ferran Torres", "Otvoreno", ["SP/EP"], "Aktualno", 2, "fifa.com, npr.org")
 q("Koja je reprezentacija osvojila treće mjesto na SP 2026. i s kojim rezultatom?", "Engleska, 6:4 protiv Francuske", "Otvoreno", ["SP/EP"], "Aktualno / neobičan rezultat", 3, "BBC na srpskom")
 q("Koji je igrač prvi u povijesti dvaput osvojio Zlatnu kopačku SP-a?", "Kylian Mbappé", "Otvoreno", ["SP/EP"], "Rekordi", 2, "espn.com", explanation="2022. i 2026.; na SP 2026. zabio je 10 golova.")
@@ -77,7 +77,7 @@ q("Nabroji sve trenere Manchester Uniteda nakon Fergusona (stalne i privremene),
   explanation="Privremeni: Giggs, Carrick (2021.), Rangnick, van Nistelrooy, Fletcher. Carrick je od siječnja 2026. privremeni, a od svibnja stalni.")
 q("Tragovi:\n1) Prvi klub bila mu je Marsonia.\n2) S ruskim klubom osvojio je Kup UEFA 2005.\n3) Zabio je hat-trick Lyonu u polufinalu Lige prvaka 2010.\n4) Zabio je Engleskoj na Wembleyju 2007.", "Ivica Olić", "Tragovi", ["Reprezentacije", "Europske lige"], "Karijera", 3, "AI znanje")
 q("Transfer-put: Marsonia → NK Zagreb → Dinamo → Wolfsburg → Bayern → Atlético Madrid → Juventus → Al-Duhail → Milan. O kome je riječ?", "Mario Mandžukić", "Transfer put", ["Reprezentacije", "Europske lige"], "Karijera", 2, "AI znanje")
-q("Transfer-put: PSG → Alemannia Aachen → Hoffenheim → Stuttgart → Hertha → Schalke. O kome je riječ?", "Vedad Ibišević", "Transfer put", ["Reprezentacije (BiH)", "Europske lige"], "Karijera", 4, "AI znanje")
+q("Transfer-put: PSG → Alemannia Aachen → Hoffenheim → Stuttgart → Hertha → Schalke. O kome je riječ?", "Vedad Ibišević", "Transfer put", ["Domaći nogomet", "Europske lige"], "Karijera", 4, "AI znanje")
 q("Asocijacija:\nA: Golf, Polo, Passat, Tiguan\nB: Grafite, Misimović, Džeko, Magath\nC: čopor, zavijanje, pun Mjesec, Crvenkapica\nD: dvorac, utvrda, zidine, njemački „grad”", "Wolfsburg", "Asocijacija", ["Europske lige"], "Hrvatska veza (Olić, Perišić, Mandžukić igrali ondje)", 3, "AI znanje",
   explanation="A: Volkswagen, B: prvak Bundeslige 2009., C: Vuk, D: Burg.")
 q("Koji je broj dresa Manchester City umirovio u čast Marc-Viviena Foéa?", "23", "Otvoreno", ["Europske lige", "Povijest"], "Preminuli igrači / brojevi dresova", 4, "AI znanje")
@@ -87,14 +87,14 @@ q("U kojem je filmu Elijah Wood glumio američkog studenta koji upada u huligans
 q("Koja je utakmica 13. svibnja 1990. prekinuta neredima na Maksimiru, a pamti se po Bobanovu udarcu policajcu?", "Dinamo – Crvena zvezda", "Otvoreno", ["Navijačka scena", "Povijest"], "Poznati događaji", 1, "AI znanje", accepted=["Dinamo Zvezda", "Dinamo - Crvena Zvezda"])
 q("Koje je godine osnovana Torcida, najstarija organizirana navijačka skupina u Europi?", "1950.", ABC, ["Navijačka scena", "Povijest"], "", 2, "AI znanje", options=["A) 1946.", "B) 1950.", "C) 1961.", "D) 1986."], correct=1, explanation="28. listopada 1950.")
 q("Stadion kojem je jedna strana uklesana u stijenu kamenoloma, a iza golova nema tribina. Koji je to stadion?", "Estádio Municipal de Braga", "Otvoreno", ["Europske lige"], "Specifični stadioni", 3, "Wikimedia Commons", accepted=["Braga", "stadion Brage", "Municipal de Braga"])
-q("Na stadionu Pecara igra koji klub?", "NK Široki Brijeg", "Otvoreno", ["Domaći nogomet (BiH)"], "Stadioni blizu nas", 2, "Wikimedia Commons", accepted=["Široki Brijeg", "Široki"])
+q("Na stadionu Pecara igra koji klub?", "NK Široki Brijeg", "Otvoreno", ["Domaći nogomet"], "Stadioni blizu nas", 2, "Wikimedia Commons", accepted=["Široki Brijeg", "Široki"])
 q("Tko je sudio utakmicu Argentina – Engleska 1986. u kojoj je Maradona zabio „Božjom rukom”?", "Ali Bin Nasser", "Otvoreno", ["SP/EP", "Povijest"], "", 5, "AI znanje", explanation="Sudac iz Tunisa.", accepted=["Bin Nasser", "Ali Bennaceur", "Bennaceur"])
 
 # ───────────── Set 2 ─────────────
-q("BiH je u Zenici izbacila Italiju 4:1 na penale. Koji je jedini Talijan zabio svoj penal u raspucavanju?", "Sandro Tonali", "Otvoreno", ["Reprezentacije (BiH)", "SP/EP"], "Aktualni povod → sloj dublje", 3, "nbcsports.com, b92.net", explanation="Promašili su Pio Esposito i Bryan Cristante.")
-q("Koji je talijanski stoper u Zenici dobio izravni crveni karton jer je srušio Memića?", "Alessandro Bastoni", ABC, ["Reprezentacije (BiH)", "SP/EP"], "Aktualni povod → sloj dublje", 3, "b92.net, espn.com",
+q("BiH je u Zenici izbacila Italiju 4:1 na penale. Koji je jedini Talijan zabio svoj penal u raspucavanju?", "Sandro Tonali", "Otvoreno", ["Domaći nogomet", "SP/EP"], "Aktualni povod → sloj dublje", 3, "nbcsports.com, b92.net", explanation="Promašili su Pio Esposito i Bryan Cristante.")
+q("Koji je talijanski stoper u Zenici dobio izravni crveni karton jer je srušio Memića?", "Alessandro Bastoni", ABC, ["Domaći nogomet", "SP/EP"], "Aktualni povod → sloj dublje", 3, "b92.net, espn.com",
   options=["A) Bastoni", "B) Barella", "C) Cristante", "D) Di Lorenzo"], correct=0)
-q("Tko je zabio za BiH za 1:1 protiv Italije u Zenici (79. minuta)?", "Haris Tabaković", "Otvoreno", ["Reprezentacije (BiH)", "SP/EP"], "Aktualni povod → sloj dublje", 3, "uefa.com, espn.com", explanation="Italija je vodila golom Moisea Keana nakon Vasiljeve pogreške.")
+q("Tko je zabio za BiH za 1:1 protiv Italije u Zenici (79. minuta)?", "Haris Tabaković", "Otvoreno", ["Domaći nogomet", "SP/EP"], "Aktualni povod → sloj dublje", 3, "uefa.com, espn.com", explanation="Italija je vodila golom Moisea Keana nakon Vasiljeve pogreške.")
 q("Norveška je na SP 2026. izbacila Brazil s 2:1. Na kojem su se SP-u prije toga sreli i kako je završilo?", "SP 1998., opet 2:1 za Norvešku", "Otvoreno", ["SP/EP", "Povijest"], "Povezivanje – prijašnji susret", 4, "heraldcorp.com", explanation="Susret u skupini. Norveška nikad nije izgubila od Brazila na SP-u.")
 q("Protiv Norveške Brazil je imao penal, ali ga Vinícius nije pucao. Koji ga je veznjak promašio?", "Bruno Guimarães", "Otvoreno", ["SP/EP"], "Aktualni povod → sloj dublje", 3, "nbcnewyork.com, beinsports.com", explanation="Obranio je Ørjan Nyland.")
 q("Tko je nakon SP 2026. najbolji strijelac u povijesti Svjetskih prvenstava?", "Kylian Mbappé", "Otvoreno", ["SP/EP"], "Rekordi", 3, "foxsports.com", explanation="Prestigao je Messija golovima u utakmici za 3. mjesto.")
@@ -108,7 +108,7 @@ q("Nabroji svih 8 hrvatskih strijelaca na SP 2018.", "Modrić, Rebić, Rakitić,
 q("Unai Emery je 2026. osvojio petu Europa ligu. S kojim je klubovima osvojio tih pet naslova?", "Sevilla, Villarreal, Aston Villa", "Nabrajanje", ["Europska natjecanja"], "Aktualni povod → sloj dublje", 3, "uefa.com",
   items=[("Sevilla", []), ("Villarreal", []), ("Aston Villa", ["Villa"])], explanation="Sevilla 2014., 2015., 2016.; Villarreal 2021.; Aston Villa 2026.")
 q("Luis Enrique je 2026. postao trener s tri naslova Lige prvaka. S kojim klubovima i kojih godina?", "Barcelona 2015., PSG 2025. i 2026.", "Otvoreno", ["Europska natjecanja"], "Aktualni povod → sloj dublje", 3, "AP, thescore.com")
-q("Asocijacija:\nA: Grbavica, plavi, Željo, Sarajevo\nB: Teplice, Ústí nad Labem, posudba, Prag\nC: Magath, Grafite, Misimović, 2009.\nD: QPR, 93:20, Agüero, Mancini", "Edin Džeko", "Asocijacija", ["Europske lige", "Reprezentacije (BiH)"], "Završava igračem", 3, "AI znanje",
+q("Asocijacija:\nA: Grbavica, plavi, Željo, Sarajevo\nB: Teplice, Ústí nad Labem, posudba, Prag\nC: Magath, Grafite, Misimović, 2009.\nD: QPR, 93:20, Agüero, Mancini", "Edin Džeko", "Asocijacija", ["Europske lige", "Domaći nogomet"], "Završava igračem", 3, "AI znanje",
   explanation="A: Željezničar, B: Češka, C: Wolfsburg, D: Manchester City.")
 q("Asocijacija:\nA: Rheinfelden, Švicarska U-21, dvojno državljanstvo, St. Jakob-Park\nB: Gelsenkirchen, rudari, Veltins-Arena, plavo-bijeli\nC: Sánchez-Pizjuán, Emery, EL 2014., kapetan\nD: Berlin 2015., Juventus, MSN, Camp Nou", "Ivan Rakitić", "Asocijacija", ["Europske lige", "Reprezentacije"], "Završava igračem", 3, "AI znanje",
   explanation="A: Basel, B: Schalke, C: Sevilla, D: Barcelona.")
@@ -139,7 +139,7 @@ for x in Q:
         "(" + ", ".join([
             sql_str(x["prompt"]), sql_str(x["answer"]), sql_arr(x.get("accepted", [])), sql_str(x.get("explanation")),
             sql_str(x["format"]), f"{sql_str(options)}::jsonb" if options else "null", str(x["correct"]) if "correct" in x else "null",
-            f"{sql_str(list_items)}::jsonb" if list_items else "null", sql_str(x.get("revealed")), sql_arr(x["topics"]),
+            f"{sql_str(list_items)}::jsonb" if list_items else "null", sql_str(x.get("revealed")), sql_arr(list(dict.fromkeys(x["topics"]))),
             sql_str(x["trick"] or None), str(x["difficulty"]), sql_str(src), "true" if verified else "false",
             "'active'", "'seed'", "now() - interval '60 days'",
         ]) + ")"
