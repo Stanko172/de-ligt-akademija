@@ -3,7 +3,8 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { ai, MODELS } from './ai';
 import { normalize } from './answers';
 import { fullRecipe, learnFromFeedback } from './learning';
-import { factCheck, verifySuspect } from './factcheck';
+import { editOne, pendingForEditor } from './editor';
+import { factCheck } from './factcheck';
 import { rateQuestions } from './quality';
 import { createAdminClient } from './supabase/admin';
 import { FORMATS, TOPICS } from './topics';
@@ -377,8 +378,8 @@ export async function startRun(trigger: 'cron' | 'manual', onlyTopic?: string): 
   return data?.id ?? null;
 }
 
-type Stage = 'learn' | 'topic' | 'finish';
-type State = { plan?: PlanItem[]; index?: number; generated?: Generated[] };
+type Stage = 'learn' | 'topic' | 'finish' | 'cleanup';
+type State = { plan?: PlanItem[]; index?: number; generated?: Generated[]; cleaned?: number[] };
 
 /**
  * Jedan korak generatora (svaki u svom pozivu funkcije jer Vercel jedan poziv prekida nakon 5 min):
@@ -439,17 +440,6 @@ export async function runStage(runId: number): Promise<boolean> {
             n++;
           }
           if (n) log.add(`   Usput ocijenjeno ${n} starijih pitanja bez AI ocjene.`);
-        }
-        // pitanja označena "provjeri točnost" prolaze jaču provjeru činjenica (bez ručnog posla)
-        try {
-          const v = await verifySuspect(36, log.signal());
-          if (v.checked) {
-            log.add(`   Provjereno ${v.checked} sumnjivih pitanja: ${v.ok} točno, ${v.fixed} ispravljeno, ${v.removed} maknuto.`);
-            for (const n of v.notes) log.add(`      ${n}`);
-          }
-        } catch (e) {
-          if (e instanceof Cancelled || log.abort.signal.aborted) throw e;
-          log.add(`   Provjera sumnjivih preskočena (${e instanceof Error ? e.message : 'greška'}).`);
         }
         return next('topic', { index: 0 });
       }
@@ -522,7 +512,7 @@ export async function runStage(runId: number): Promise<boolean> {
           });
         }
         log.add(`Duplikata: ${inRun} unutar kruga, ${inDb} već u bazi. Ostaje ${fresh.length}.`);
-        if (!fresh.length) return finish('done');
+        if (!fresh.length) return next('cleanup', { generated: [] });
 
         // slike: samo slobodne slike s Wikimedia Commonsa; bez slike pitanje otpada
         const pics = fresh.filter((q) => q.format === 'Slika');
@@ -560,7 +550,7 @@ export async function runStage(runId: number): Promise<boolean> {
         }
         const unchecked = facts.filter((f) => !f).length;
         log.add(`   Točno: ${facts.filter((f) => f?.verdict === 'tocno').length}, ispravljeno: ${facts.filter((f) => f?.verdict === 'ispravljeno').length}, izbačeno: ${facts.filter((f) => f?.verdict === 'netocno').length}${unchecked ? `, neprovjereno: ${unchecked}` : ''}.`);
-        if (!fresh.length) return finish('done');
+        if (!fresh.length) return next('cleanup', { generated: [] });
 
         log.add('AI provjera kvalitete (stil i težina)…');
         await log.flush();
@@ -612,7 +602,26 @@ export async function runStage(runId: number): Promise<boolean> {
         }
         const active = rows.filter((r) => r.status === 'active').length;
         log.add(`Gotovo: ${active} u trening, ${rows.length - active} u nacrte.`);
-        return finish('done', active, rows.length - active);
+        log.add(`Spremljeno: ${active} u trening, ${rows.length - active} ide AI uredniku.`);
+        return next('cleanup', { generated: [] });
+      }
+      case 'cleanup': {
+        // AI urednik: sva pitanja s oznakom (nova i stara) preradi, provjeri ili makni – po 8 u koraku dok ih ima
+        const cleaned = state.cleaned ?? [];
+        const batch = await pendingForEditor(cleaned, 8);
+        if (batch.length) {
+          if (!cleaned.length) log.add('AI urednik: pitanja s oznakom (prelagano, preteško, suho, provjeri točnost)…');
+          await log.flush();
+          const res = await Promise.allSettled(batch.map((q) => editOne(q)));
+          log.check();
+          res.forEach((r, k) => log.add(`   ${r.status === 'fulfilled' ? r.value : `? #${batch[k].id}: ${r.reason instanceof Error ? r.reason.message : 'greška'}`}`));
+          return next('cleanup', { cleaned: [...cleaned, ...batch.map((q) => q.id)] });
+        }
+        const { data: mine } = await admin.from('questions').select('status').eq('generation_run_id', runId);
+        const active = (mine ?? []).filter((r) => r.status === 'active').length;
+        const left = (mine ?? []).filter((r) => r.status === 'draft').length;
+        log.add(`Gotovo: ${active} novih pitanja u treningu${cleaned.length ? `, urednik obradio ${cleaned.length} pitanja s oznakom` : ''}.`);
+        return finish('done', active, left);
       }
       default:
         return finish('failed');

@@ -1,6 +1,5 @@
 import 'server-only';
 import { askJson, hasAi, MODELS } from './ai';
-import { createAdminClient } from './supabase/admin';
 
 export type FactInput = {
   prompt: string;
@@ -112,47 +111,5 @@ export async function factCheck(qs: FactInput[], signal?: AbortSignal): Promise<
       }
     }),
   );
-  return out;
-}
-
-/**
- * Pitanja s oznakom "AI: provjeri točnost" (stara, ili ih je brzi model označio) prolaze jaču provjeru:
- * točno → oznaka nestaje, sitna greška → ispravi, netočno → makni iz treninga (stara verzija ostaje za "Vrati").
- */
-export async function verifySuspect(limit = 36, signal?: AbortSignal) {
-  const admin = createAdminClient();
-  const { data } = await admin
-    .from('questions')
-    .select('id,prompt,answer,accepted,explanation,format,options,correct_option,list_items,lineup,status,quality')
-    .in('status', ['active', 'draft'])
-    .eq('quality->>verdict', 'sumnjivo')
-    .order('status', { ascending: true }) // active prije draft
-    .limit(limit);
-  const rows = data ?? [];
-  const results = await factCheck(rows as FactInput[], signal);
-  const now = new Date().toISOString();
-  const out = { checked: 0, ok: 0, fixed: 0, removed: 0, notes: [] as string[] };
-  for (let i = 0; i < rows.length; i++) {
-    const q = rows[i];
-    const r = results[i];
-    if (!r) continue;
-    out.checked++;
-    const previous_version = { prompt: q.prompt, answer: q.answer, accepted: q.accepted, explanation: q.explanation, options: q.options, correct_option: q.correct_option, status: q.status, quality: q.quality };
-    if (r.verdict === 'tocno') {
-      await admin.from('questions').update({ quality: { verdict: 'ok', note: 'Činjenice potvrdila jača provjera.', checked_at: now } }).eq('id', q.id);
-      out.ok++;
-    } else if (r.verdict === 'ispravljeno') {
-      await admin
-        .from('questions')
-        .update({ prompt: r.prompt || q.prompt, answer: r.answer || q.answer, explanation: r.explanation || q.explanation, previous_version, quality: { verdict: 'ok', note: `Ispravljeno: ${r.problem}`, checked_at: now } })
-        .eq('id', q.id);
-      out.fixed++;
-      out.notes.push(`✎ #${q.id} ${q.answer}: ${r.problem}`);
-    } else {
-      await admin.from('questions').update({ status: 'archived', previous_version, quality: { verdict: 'sumnjivo', note: `Netočno: ${r.problem}`, checked_at: now } }).eq('id', q.id);
-      out.removed++;
-      out.notes.push(`✕ #${q.id} ${q.answer}: ${r.problem}`);
-    }
-  }
   return out;
 }
