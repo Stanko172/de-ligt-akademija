@@ -44,7 +44,11 @@ export function TrainingFlow({ questions, moreHref }: { questions: Q[]; moreHref
   const current = outcomes[i];
 
   useEffect(() => {
-    if (phase === 'ask') inputRef.current?.focus();
+    // Na mobitelu ne otvaramo tipkovnicu sami – prvo se pročita pitanje. Na računalu fokus štedi klik.
+    if (phase === 'ask') {
+      window.scrollTo({ top: 0 });
+      if (window.matchMedia('(pointer: fine)').matches) inputRef.current?.focus();
+    }
     if (phase === 'answer') nextRef.current?.focus();
   }, [phase, i]);
 
