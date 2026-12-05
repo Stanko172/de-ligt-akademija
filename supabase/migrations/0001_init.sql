@@ -1,7 +1,7 @@
 -- De Ligt Akademija – početna shema
 -- Pokreni u Supabase → SQL Editor (ili `supabase db push`).
 
-create extension if not exists pg_trgm;
+create extension if not exists pg_trgm with schema extensions;
 
 -- ───────────────────────── Članovi ─────────────────────────
 create table public.profiles (
@@ -66,7 +66,7 @@ create table public.questions (
 );
 create index questions_status_idx on public.questions (status);
 create index questions_topics_idx on public.questions using gin (topics);
-create index questions_prompt_trgm on public.questions using gin (prompt gin_trgm_ops);
+create index questions_prompt_trgm on public.questions using gin (prompt extensions.gin_trgm_ops);
 
 -- ───────────────────────── Ponavljanje (po članu i pitanju) ─────────────────────────
 create table public.reviews (
@@ -170,7 +170,10 @@ language sql security definer set search_path = public
 as $$
   update public.profiles set must_change_password = false where id = auth.uid();
 $$;
+revoke execute on function public.password_changed() from public, anon;
 grant execute on function public.password_changed() to authenticated;
+revoke execute on function public.is_admin() from public, anon;
+grant execute on function public.is_admin() to authenticated;
 
 -- ───────────────────────── Spremište za prezentacije ─────────────────────────
 insert into storage.buckets (id, name, public) values ('prezentacije', 'prezentacije', false)
