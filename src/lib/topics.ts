@@ -8,7 +8,6 @@ export const TOPICS = [
   'Europske lige',
   'Ostale lige',
   'Povijest',
-  'Navijačka scena',
 ] as const;
 
 export type Topic = (typeof TOPICS)[number];

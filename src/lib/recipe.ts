@@ -61,7 +61,7 @@ FORMATI
 
 TEME
 - "Domaći nogomet" = hrvatski i bh. klubovi, lige i reprezentacija BiH. "Reprezentacije" = samo reprezentacija Hrvatske.
-- Ostale: SP/EP, Europska natjecanja, Europske lige, Ostale lige, Povijest, Navijačka scena (rijetko i općenito).
+- Ostale: SP/EP, Europska natjecanja, Europske lige, Ostale lige, Povijest. Navijačka scena NIJE tema – ne piši pitanja o navijačima i navijačkim skupinama.
 - Balkanska veza gdje je prirodna (igrač iz regije u stranom klubu, Stojković u Nagoyi).
 
 STIL PISANJA

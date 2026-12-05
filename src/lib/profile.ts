@@ -19,4 +19,4 @@ export const PROFILE = `Profil ekipe (iz njihovih ocjena):
 - Uljez je često prelagan; radije ABC s mamcem.
 - Pomoćna činjenica mora biti prepoznatljiva osobina ili priča, ne opskurna statistika (godine, jarde), i ne smije imenovati klub uz koji se igrač odmah veže.
 - Prelagani: sudionici koje svi znaju (Fàbregas kod Iniestina gola, Marcelo).
-- Navijačka scena rijetko.`;
+- Navijačka scena nije tema: ne piši pitanja o navijačima i navijačkim skupinama.`;

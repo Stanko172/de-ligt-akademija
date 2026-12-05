@@ -24,7 +24,6 @@ const TOPIC_SCOPE: Record<string, string> = {
   'Europske lige': 'Premier liga, La Liga, Serie A, Bundesliga, Ligue 1 i ostale europske lige',
   'Ostale lige': 'lige izvan Europe: MLS, Saudijska liga, Kina, Japan, Južna Amerika, Australija…',
   Povijest: 'nogometna povijest, rekordi, legende, Zlatna lopta, prekretnice; sve što nije vezano uz jednu ligu',
-  'Navijačka scena': 'navijačke skupine, stadioni, derbiji i atmosfera – općenito i bez nasilja',
 };
 
 export class Cancelled extends Error {}
@@ -105,14 +104,12 @@ export async function weeklyPlan(total = WEEKLY_TOTAL): Promise<PlanItem[]> {
   const { data } = await createAdminClient().from('questions').select('topics').eq('status', 'active');
   const count = new Map<string, number>(TOPICS.map((t) => [t, 0]));
   for (const q of data ?? []) for (const t of q.topics as string[]) count.set(t, (count.get(t) ?? 0) + 1);
-  // navijačka scena je po receptu rijetka
-  const fixed: PlanItem[] = [{ topic: 'Navijačka scena', n: 2 }];
-  const rest = TOPICS.filter((t) => t !== 'Navijačka scena');
-  const budget = total - 2;
+  const rest = [...TOPICS];
+  const budget = total;
   const w = rest.map((t) => 1 / Math.sqrt((count.get(t) ?? 0) + 10));
   const sum = w.reduce((a, b) => a + b, 0);
   const plan = rest.map((t, i) => ({ topic: t as string, n: Math.max(3, Math.min(10, Math.round((budget * w[i]) / sum))) }));
-  return [...plan, ...fixed];
+  return plan;
 }
 
 function clean(raw: Partial<Generated>, topic: string): Generated | null {

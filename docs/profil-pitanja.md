@@ -19,7 +19,7 @@ Sažetak tri kruga ocjenjivanja (probni set, Set 2, Set 3). Ovo je recept za dob
   ("tko je pobijedio", "tko je zabio u finalu"), popisi koje svi znaju (svjetski prvaci).
 - **Preteško**: suci, previše stavki u nabrajanju (10+), opskurni detalji bez traga.
 - **Goli brojevi** (broj dresa, bodovi): pitaj za osobu ili događaj, broj ide u objašnjenje.
-- **Navijačka scena**: rijetko i općenito.
+- **Navijačka scena**: izbačena iz aplikacije, nema pitanja o navijačima.
 
 ## Stil (Set 4)
 
