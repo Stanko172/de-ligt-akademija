@@ -58,6 +58,12 @@ export async function editOne(q: Row): Promise<string> {
     return `✕ #${q.id} ${q.answer}: ${f.problem}`;
   }
 
+  // karijera i postava su tablica/igralište s točnim podacima – ne prerađuju se tekstom; ako nisu taman, maknu se
+  if (q.format === 'Karijera' || q.format === 'Postava') {
+    await remove(`${verdict}: ${q.quality?.note ?? ''}`);
+    return `✕ #${q.id} ${q.answer}: ${verdict} (${q.format.toLowerCase()} se ne prerađuje)`;
+  }
+
   // prelagano / preteško / suho: AI urednik preradi prema napomeni
   const r = await aiEditQuestion(q.id, `Automatska ocjena: ${verdict}. ${q.quality?.note ?? ''}\nPreradi pitanje da bude taman za ekipu (prema receptu). Ako se ne da spasiti, arhiviraj.`);
   if (r.action === 'archive') return `✕ #${q.id} ${q.answer}: ${r.note}`;

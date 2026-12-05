@@ -26,9 +26,23 @@ function clean(v: string) {
     .trim();
 }
 
+function rawField(text: string, name: string) {
+  // vrijednost ide do sljedećeg "|" ili kraja reda, ali [[a|b]] i {{x|y}} čita u cijelosti
+  const m = text.match(new RegExp(`\\|\\s*${name}\\s*=((?:\\[\\[[^\\]]*\\]\\]|\\{\\{[^}]*\\}\\}|[^\\n|\\[{]|[\\[{](?![\\[{]))*)`));
+  return m ? m[1].trim() : '';
+}
+
 function field(text: string, name: string) {
-  const m = text.match(new RegExp(`\\|\\s*${name}\\s*=([^\\n]*)`));
-  return m ? clean(m[1]) : '';
+  return clean(rawField(text, name));
+}
+
+/** Predlošci kao {{fbu|21|CRO}} ili {{fb|NGA}} → "Croatia U21" / "Nigeria" (Wikipedija ih sama raspiše). */
+async function expand(values: string[]): Promise<string[]> {
+  if (!values.some((v) => v.includes('{{'))) return values.map(clean);
+  const j = await api({ action: 'parse', text: values.map((v) => `<div>${v || '-'}</div>`).join('\n'), prop: 'text', contentmodel: 'wikitext', disablelimitreport: '1' });
+  const html: string = j.parse?.text ?? '';
+  const parts = [...html.matchAll(/<div>([\s\S]*?)<\/div>/g)].map((m) => m[1].replace(/<[^>]+>/g, '').replace(/&#160;|&nbsp;/g, ' ').replace(/\s+/g, ' ').trim());
+  return values.map((v, i) => (parts[i] && parts[i] !== '-' ? parts[i] : clean(v)));
 }
 
 export type CareerRow = { years: string; club: string; apps: string; goals: string; loan: boolean };
@@ -49,14 +63,18 @@ export async function wikiCareer(name: string): Promise<{ title: string; clubs: 
     const j = await api({ action: 'parse', page: title, prop: 'wikitext', section: '0', redirects: '1' });
     const text: string = j.parse?.wikitext ?? '';
     if (!/\{\{\s*Infobox football biography/i.test(text)) continue;
-    const rows = (prefix: '' | 'national') => {
+    const rows = async (prefix: '' | 'national') => {
       const out: CareerRow[] = [];
+      const raw: string[] = [];
       for (let i = 1; i <= 40; i++) {
-        const club = field(text, prefix ? `nationalteam${i}` : `clubs${i}`);
-        if (!club) {
-          if (i > 1) break;
-          continue;
-        }
+        const v = rawField(text, prefix ? `nationalteam${i}` : `clubs${i}`);
+        if (!v) break;
+        raw.push(v);
+      }
+      const names = await expand(raw);
+      for (let i = 1; i <= raw.length; i++) {
+        const club = names[i - 1];
+        if (!club) continue;
         const years = field(text, `${prefix}years${i}`).replace(/\s/g, '');
         const apps = field(text, `${prefix}caps${i}`) || '–';
         const goals = field(text, `${prefix}goals${i}`).replace(/[()]/g, '') || '–';
@@ -65,8 +83,8 @@ export async function wikiCareer(name: string): Promise<{ title: string; clubs: 
       }
       return out;
     };
-    const clubs = rows('');
-    if (clubs.length >= 3) return { title: j.parse?.title ?? title, clubs, national: rows('national') };
+    const clubs = await rows('');
+    if (clubs.length >= 3) return { title: j.parse?.title ?? title, clubs, national: await rows('national') };
   }
   return null;
 }
