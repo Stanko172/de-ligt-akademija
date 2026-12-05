@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { TOPICS } from '@/lib/topics';
 import { generateNow, getRun, stopRun, type RunView } from './actions';
 
 /** Pokretanje generatora + uživo dnevnik. Posao radi na serveru, pa osvježavanje ili izlazak ništa ne prekida. */
@@ -12,6 +13,7 @@ export function GeneratorPanel({ initial }: { initial: RunView | null }) {
   const [starting, setStarting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [finished, setFinished] = useState<RunView | null>(null);
+  const [topic, setTopic] = useState('');
   const logRef = useRef<HTMLPreElement>(null);
   const running = run?.status === 'running';
 
@@ -39,7 +41,7 @@ export function GeneratorPanel({ initial }: { initial: RunView | null }) {
     setStarting(true);
     setNotice(null);
     setFinished(null);
-    const { id } = await generateNow();
+    const { id } = await generateNow(topic);
     if (!id) setNotice('Generator već radi.');
     else setRun(await getRun(id));
     setStarting(false);
@@ -51,8 +53,11 @@ export function GeneratorPanel({ initial }: { initial: RunView | null }) {
     setRun({ ...run, cancel_requested: true });
   }
 
-  // aktivni korak iz zadnjeg reda dnevnika ("1/3 …", "2/3 …", "3/3 …")
-  const step = running ? (run?.log?.match(/(\d)\/3 [^\n]*/g)?.at(-1) ?? 'Pripremam…') : null;
+  // aktivni korak iz dnevnika: "[3/8] Tema – pišem…", ili završna provjera
+  const lines = run?.log?.split('\n') ?? [];
+  const topicLine = [...lines].reverse().find((l) => /\[\d+\/\d+\]/.test(l));
+  const checking = lines.some((l) => l.includes('AI provjera kvalitete'));
+  const step = running ? (checking ? 'Provjera kvalitete i spremanje…' : topicLine ? topicLine.replace(/^\S+\s+/, '') : 'Učim iz prijava i pripremam plan…') : null;
 
   return (
     <section className="flex flex-col gap-3">
@@ -60,7 +65,7 @@ export function GeneratorPanel({ initial }: { initial: RunView | null }) {
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="text-[15px] font-semibold">{running ? 'Generator radi' : 'Ručno pokretanje'}</span>
           <span className="text-[13px] text-muted">
-            {running ? step?.replace(/^\d\/3 /, '') : 'Automatski se pokreće svako jutro u 6:00. Traje 5–8 minuta.'}
+            {running ? step : 'Automatski svakog ponedjeljka u 5:00 (oko 40 pitanja kroz sve teme). Cijeli krug traje 20–40 min.'}
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -68,6 +73,12 @@ export function GeneratorPanel({ initial }: { initial: RunView | null }) {
             <button type="button" onClick={stop} disabled={run?.cancel_requested} className="btn-ghost btn-sm">
               {run?.cancel_requested ? 'Zaustavljam…' : 'Zaustavi'}
             </button>
+          )}
+          {!running && (
+            <select value={topic} onChange={(e) => setTopic(e.target.value)} aria-label="Što generirati" className="min-h-10 rounded-[10px] border border-line-strong bg-bg px-3 text-[14px]">
+              <option value="">Sve teme (tjedni krug)</option>
+              {TOPICS.map((t) => <option key={t} value={t}>Samo: {t}</option>)}
+            </select>
           )}
           <button type="button" onClick={start} disabled={starting || running} className="btn-primary btn-sm">
             {running ? (<><span aria-hidden className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />Radi…</>) : starting ? 'Pokrećem…' : '✦ Generiraj sad'}

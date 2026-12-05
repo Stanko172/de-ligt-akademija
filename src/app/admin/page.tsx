@@ -79,7 +79,7 @@ export default async function Pregled() {
           ) : (
             <p className="text-[15px] text-text-soft">Još se nije pokrenuo.</p>
           )}
-          <p className="text-[13px] text-muted">Automatski svako jutro u 6:00.</p>
+          <p className="text-[13px] text-muted">Automatski svakog ponedjeljka u 5:00.</p>
           <Link href="/admin/generator" className="mt-auto w-fit text-[14px] font-semibold">Otvori generator →</Link>
         </div>
 

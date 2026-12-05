@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Pager, pageParam } from '@/components/Pager';
 import { requireAdmin } from '@/lib/auth';
+import { weeklyPlan } from '@/lib/generate';
 import type { RunView } from './actions';
 import { GeneratorPanel } from './GeneratorPanel';
 import { LogDialog } from './LogDialog';
@@ -17,11 +18,11 @@ const when = (d: string) => new Date(d).toLocaleString('hr-HR', { timeZone: 'Eur
 export default async function Generator({ searchParams }: { searchParams: Promise<{ str?: string }> }) {
   const page = pageParam((await searchParams).str);
   const { supabase } = await requireAdmin();
-  const [{ data: running }, { data: runs, count }, { count: drafts }, { count: refs }] = await Promise.all([
+  const [{ data: running }, { data: runs, count }, { count: drafts }, plan] = await Promise.all([
     supabase.from('generation_runs').select('*').eq('status', 'running').order('started_at', { ascending: false }).limit(1).maybeSingle<RunView>(),
     supabase.from('generation_runs').select('*', { count: 'exact' }).neq('status', 'running').order('started_at', { ascending: false }).range(page * PER, page * PER + PER - 1),
     supabase.from('questions').select('id', { count: 'exact', head: true }).eq('origin', 'generated').eq('status', 'draft'),
-    supabase.from('reference_questions').select('id', { count: 'exact', head: true }),
+    weeklyPlan(),
   ]);
   const rows = (runs ?? []) as RunView[];
 
@@ -29,10 +30,22 @@ export default async function Generator({ searchParams }: { searchParams: Promis
     <div className="flex flex-col gap-8">
       <PageHeader
         title="AI generator"
-        description={<>AI pretraži domaće i strane portale te Wikipediju i napiše pitanja po receptu i <Link href="/admin/pamcenje">naučenim pravilima</Link>. Taman pitanja idu ravno u trening, ostala u nacrte. Uzor stila: {refs ?? 0} pitanja s odigranih kvizova.</>}
+        description={<>Jednom tjedno AI napiše oko 40 pitanja, ravnomjerno po temama (više tamo gdje ih fali). Trećina kreće od svježih vijesti s portala, ostalo iz njegova znanja o nogometu uz provjeru izvora. Drži se recepta i <Link href="/admin/pamcenje">naučenih pravila</Link>; taman pitanja idu ravno u trening, ostala u nacrte.</>}
       />
 
       <GeneratorPanel initial={running ?? null} />
+
+      <section className="flex flex-col gap-3">
+        <SectionTitle count={plan.reduce((a, p) => a + p.n, 0)}>Plan sljedećeg tjednog kruga</SectionTitle>
+        <div className="flex flex-wrap gap-2">
+          {plan.map((p) => (
+            <span key={p.topic} className="inline-flex items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-[13px]">
+              {p.topic} <strong className="text-red-text">{p.n}</strong>
+            </span>
+          ))}
+        </div>
+        <p className="text-[12px] text-muted">Teme s manje pitanja u bazi dobiju više. Plan se računa iznova prije svakog kruga.</p>
+      </section>
 
       {(drafts ?? 0) > 0 && (
         <Link href="/admin/pitanja?status=draft" className="card card-link flex items-center justify-between text-text">

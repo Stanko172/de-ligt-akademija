@@ -17,9 +17,9 @@ export type RunView = {
 };
 
 /** Pokreni generator u pozadini: odgovor stiže odmah, a posao teče i kad zatvoriš stranicu. */
-export async function generateNow(): Promise<{ id: number | null }> {
+export async function generateNow(topic?: string): Promise<{ id: number | null }> {
   await requireAdmin();
-  const id = await startRun('manual');
+  const id = await startRun('manual', topic || undefined);
   if (id) {
     const h = await headers();
     const host = h.get('x-forwarded-host') ?? h.get('host');

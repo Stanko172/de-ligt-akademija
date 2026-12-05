@@ -3,7 +3,7 @@ import { kickStage, startRun } from '@/lib/generate';
 
 export const dynamic = 'force-dynamic';
 
-/** Vercel Cron svako jutro zove ovu adresu s tajnim ključem (CRON_SECRET) i pokreće prvi korak generatora. */
+/** Vercel Cron svakog ponedjeljka u 5:00 zove ovu adresu s tajnim ključem (CRON_SECRET) i pokreće prvi korak generatora. */
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get('authorization') !== `Bearer ${secret}`) {

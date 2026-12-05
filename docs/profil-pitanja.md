@@ -84,7 +84,7 @@ Sažetak tri kruga ocjenjivanja (probni set, Set 2, Set 3). Ovo je recept za dob
 
 ## Gdje AI čita ovaj recept
 
-- **AI generator** (svako jutro u 6:00 i gumb "Generiraj sad" u adminu) koristi `src/lib/recipe.ts`:
+- **AI generator** (svakog ponedjeljka u 5:00, oko 40 pitanja ravnomjerno po temama, i gumb "Generiraj sad" u adminu) koristi `src/lib/recipe.ts`:
   isti recept, napisan kao upute za AI, s primjerima iz ocjenjivanja.
 - **AI provjera kvalitete** i **čitanje prezentacija** koriste sažetak u `src/lib/profile.ts`.
 - Kad ekipa nauči nešto novo, pouku treba dopisati na sva tri mjesta (ovaj dokument, `recipe.ts`, `profile.ts`).
