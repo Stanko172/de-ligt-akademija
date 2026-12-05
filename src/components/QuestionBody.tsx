@@ -207,6 +207,10 @@ function Association({ prompt, solutions, reveal }: { prompt: string; solutions:
   return (
     <div className="flex flex-col gap-4">
       <h1 className="h-display text-[22px] leading-snug md:text-[26px]">Asocijacija</h1>
+      {(() => {
+        const hint = prompt.split('\n').map((l) => l.trim()).filter((l) => l && !/^[A-D]\s*[:)]/.test(l) && !/^asocijacija:?$/i.test(l)).join(' ');
+        return hint ? <p className="-mt-2 text-[14.5px] leading-snug text-text-soft">{hint}</p> : null;
+      })()}
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
         {cols.map((c, k) => (
           <div key={c.label} className="flex flex-col gap-1.5">
