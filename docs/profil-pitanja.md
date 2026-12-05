@@ -81,3 +81,11 @@ Sažetak tri kruga ocjenjivanja (probni set, Set 2, Set 3). Ovo je recept za dob
 
 - "Domaći nogomet" = Hrvatska i BiH (klubovi, lige, reprezentacija BiH).
 - "Reprezentacije" = samo reprezentacija Hrvatske.
+
+## Gdje AI čita ovaj recept
+
+- **AI generator** (svako jutro u 6:00 i gumb "Generiraj sad" u adminu) koristi `src/lib/recipe.ts`:
+  isti recept, napisan kao upute za AI, s primjerima iz ocjenjivanja.
+- **AI provjera kvalitete** i **čitanje prezentacija** koriste sažetak u `src/lib/profile.ts`.
+- Kad ekipa nauči nešto novo, pouku treba dopisati na sva tri mjesta (ovaj dokument, `recipe.ts`, `profile.ts`).
+- Prezentacije s odigranih kvizova ne idu u trening: AI ih koristi kao primjere stila i tema.

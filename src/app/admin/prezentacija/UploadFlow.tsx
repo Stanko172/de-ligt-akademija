@@ -71,7 +71,7 @@ export function UploadFlow({ hasAi }: { hasAi: boolean }) {
         {error && <p role="alert" className="text-[14px] text-red-text">{error}</p>}
       </div>
       <p className="text-[13px] leading-relaxed text-muted md:col-span-2">
-        Pitanja idu u bazu za trening tek kad ih provjeriš. Ne bilježi se tko je što znao na kvizu, ni plasman.
+        Pitanja ne idu u trening, nego u materijal za AI generator. Ne bilježi se tko je što znao na kvizu, ni plasman.
       </p>
     </form>
   );

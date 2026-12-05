@@ -262,34 +262,10 @@ export async function extractBatch(uploadId: number, from: number, to: number) {
     throw new Error('AI nije uspio pročitati ovaj dio prezentacije.');
   }
 
-  const rows = found.map((q) => {
-    const slide = slides.find((s) => s.n === q.slide);
-    return {
-      prompt: q.prompt,
-      answer: q.answer,
-      accepted: q.accepted.filter((a) => normalize(a) !== normalize(q.answer)),
-      explanation: q.explanation || null,
-      format: q.format,
-      options: q.format === 'ABC' && q.options.length ? q.options : null,
-      correct_option: q.format === 'ABC' && q.correct_option >= 0 ? q.correct_option : null,
-      list_items: q.list_items.length ? q.list_items : null,
-      revealed_item: q.revealed_item || null,
-      needs_full_name: q.needs_full_name,
-      image_url: q.format === 'Slika' || q.format === 'Postava' ? slide?.images[0] ?? null : null,
-      topics: q.topics,
-      trick: q.trick || null,
-      difficulty: Math.min(5, Math.max(1, q.difficulty)),
-      source_label: up.venue ? `Kviz ${up.venue}${up.quiz_date ? `, ${up.quiz_date}` : ''}` : 'Kviz',
-      status: 'draft',
-      origin: 'upload',
-      upload_id: uploadId,
-    };
-  });
-  // AI provjera po profilu ekipe: admin vidi ocjenu prije objave
-  const ratings = await rateQuestions(rows);
-  rows.forEach((r, i) => Object.assign(r, { quality: ratings[i] }));
+  // Pitanja s odigranog kviza ne idu u trening: AI generator ih koristi kao primjere stila i tema
+  const rows = found.map((q) => ({ upload_id: uploadId, prompt: q.prompt, answer: q.answer, format: q.format, topics: q.topics }));
   if (rows.length) {
-    const { error } = await admin.from('questions').insert(rows);
+    const { error } = await admin.from('reference_questions').insert(rows);
     if (error) throw new Error(error.message);
   }
   return { added: rows.length };
@@ -297,7 +273,7 @@ export async function extractBatch(uploadId: number, from: number, to: number) {
 
 export async function finishExtraction(uploadId: number) {
   await requireAdmin();
-  await createAdminClient().from('uploads').update({ status: 'review' }).eq('id', uploadId);
+  await createAdminClient().from('uploads').update({ status: 'done' }).eq('id', uploadId);
 }
 
 export async function publishUpload(uploadId: number) {
@@ -337,6 +313,12 @@ export async function rateUnrated(): Promise<{ rated: number; left: number; erro
   revalidatePath('/admin/pitanja');
   if (qs.length && !rated) return { rated, left: count ?? 0, error: 'AI nije odgovorio. Provjeri Anthropic API ključ i stanje kredita (Plans & Billing).' };
   return { rated, left: count ?? 0 };
+}
+
+export async function deleteReference(id: number) {
+  const me = await requireAdmin();
+  await me.supabase.from('reference_questions').delete().eq('id', id);
+  revalidatePath('/admin/prezentacija');
 }
 
 // ───────────────────────── Prijave ─────────────────────────

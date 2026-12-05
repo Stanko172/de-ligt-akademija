@@ -6,7 +6,8 @@ import { usePathname } from 'next/navigation';
 const ITEMS = [
   { href: '/admin', label: 'Pregled' },
   { href: '/admin/kviz', label: 'Zakaži kviz' },
-  { href: '/admin/prezentacija', label: 'Unesi odigrani kviz' },
+  { href: '/admin/generator', label: 'AI generator' },
+  { href: '/admin/prezentacija', label: 'Materijal za AI' },
   { href: '/admin/pitanja', label: 'Baza pitanja' },
   { href: '/admin/prijave', label: 'Prijave' },
   { href: '/admin/clanovi', label: 'Članovi' },
