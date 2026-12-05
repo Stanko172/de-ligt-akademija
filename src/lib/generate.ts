@@ -182,7 +182,7 @@ async function wikiImage(title: string): Promise<{ url: string } | { why: string
         continue;
       }
       const src = page.thumbnail?.source; // sličica u 1200 px je uvijek jpg/png, i kad je izvornik svg ili tif
-      if (src && /\.(jpe?g|png|webp)$/i.test(src)) return { url: src };
+      if (src) return { url: src.split('?')[0] };
       whys.push(src ? `${lang}: format slike` : `${lang}: članak nema slobodnu glavnu sliku`);
     } catch (e) {
       whys.push(`${lang}: ${e instanceof Error ? e.message : 'greška'}`);

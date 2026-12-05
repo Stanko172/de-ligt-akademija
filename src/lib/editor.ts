@@ -7,8 +7,8 @@ import { aiEditQuestion } from './rewrite';
 import { createAdminClient } from './supabase/admin';
 
 const BAD = ['prelagano', 'pretesko', 'suho', 'sumnjivo'];
-const COLS = 'id,prompt,answer,accepted,explanation,format,options,correct_option,list_items,lineup,status,quality,previous_version';
-type Row = Pick<Question, 'id' | 'prompt' | 'answer' | 'accepted' | 'explanation' | 'format' | 'options' | 'correct_option' | 'list_items' | 'lineup' | 'status' | 'quality'> & { previous_version: unknown };
+const COLS = 'id,prompt,answer,accepted,explanation,format,options,correct_option,list_items,lineup,status,quality,previous_version,source_label';
+type Row = Pick<Question, 'source_label' | 'id' | 'prompt' | 'answer' | 'accepted' | 'explanation' | 'format' | 'options' | 'correct_option' | 'list_items' | 'lineup' | 'status' | 'quality'> & { previous_version: unknown };
 
 /** Pitanja koja još čekaju urednika (bilo koja AI oznaka osim "ok"), bez onih već obrađenih u ovom krugu. */
 export async function pendingForEditor(skip: number[], limit: number) {
@@ -91,10 +91,16 @@ export async function editOne(q: Row): Promise<string> {
 
 /** Pitanja u starim formatima: Transfer put (prelazi u Karijeru) i Postava bez brojeva dresova. */
 export async function pendingUpgrades(skip: number[], limit: number) {
-  const { data } = await createAdminClient().from('questions').select(COLS).in('status', ['active', 'draft']).in('format', ['Transfer put', 'Postava']).limit(200);
+  const { data } = await createAdminClient().from('questions').select(COLS).in('status', ['active', 'draft']).in('format', ['Transfer put', 'Postava', 'Karijera']).limit(200);
   return ((data ?? []) as unknown as Row[])
     .filter((q) => !skip.includes(q.id))
-    .filter((q) => q.format === 'Transfer put' || (q.format === 'Postava' && (q.lineup?.players ?? []).some((p) => !Number.isInteger(p.number))))
+    .filter(
+      (q) =>
+        q.format === 'Transfer put' ||
+        // karijera s Wikipedije bez reprezentacije (prva verzija je nije čitala) – osvježi, ne troši AI tokene
+        (q.format === 'Karijera' && q.source_label === 'Wikipedia' && !/Reprezentacij/i.test(q.prompt)) ||
+        (q.format === 'Postava' && (q.lineup?.players ?? []).some((p) => !Number.isInteger(p.number))),
+    )
     .slice(0, limit);
 }
 
@@ -145,5 +151,5 @@ export async function upgradeOne(q: Row): Promise<string> {
     .from('questions')
     .update({ format: 'Karijera', prompt: careerPrompt(c), source_url: `https://en.wikipedia.org/wiki/${encodeURIComponent(c.title.replace(/ /g, '_'))}`, source_label: 'Wikipedia', previous_version: snap(q) })
     .eq('id', q.id);
-  return `✎ #${q.id} ${q.answer}: transfer-put pretvoren u karijeru (Wikipedia)`;
+  return `✎ #${q.id} ${q.answer}: karijera s Wikipedije${c.national.length ? ' (s reprezentacijom)' : ''}`;
 }

@@ -63,13 +63,15 @@ export async function wikiCareer(name: string): Promise<{ title: string; clubs: 
     const j = await api({ action: 'parse', page: title, prop: 'wikitext', section: '0', redirects: '1' });
     const text: string = j.parse?.wikitext ?? '';
     if (!/\{\{\s*Infobox football biography/i.test(text)) continue;
-    const rows = async (prefix: '' | 'national') => {
+    // reprezentacija: polja su "national_team1" (novije) ili "nationalteam1" (starije)
+    const np = /\|\s*national_team1\s*=/.test(text) ? 'national_' : 'national';
+    const rows = async (prefix: '' | 'national_' | 'national') => {
       const out: CareerRow[] = [];
       const raw: string[] = [];
       for (let i = 1; i <= 40; i++) {
-        const v = rawField(text, prefix ? `nationalteam${i}` : `clubs${i}`);
+        const v = rawField(text, prefix ? `${prefix}team${i}` : `clubs${i}`);
         if (!v) break;
-        raw.push(v);
+        raw.push(v.replace(/<ref[\s\S]*?<\/ref>|<ref[^>]*\/>/g, ''));
       }
       const names = await expand(raw);
       for (let i = 1; i <= raw.length; i++) {
@@ -84,7 +86,7 @@ export async function wikiCareer(name: string): Promise<{ title: string; clubs: 
       return out;
     };
     const clubs = await rows('');
-    if (clubs.length >= 3) return { title: j.parse?.title ?? title, clubs, national: await rows('national') };
+    if (clubs.length >= 3) return { title: j.parse?.title ?? title, clubs, national: await rows(np) };
   }
   return null;
 }
