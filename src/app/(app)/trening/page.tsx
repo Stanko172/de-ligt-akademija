@@ -6,6 +6,19 @@ import { FORMAT_LABELS } from '@/lib/topics';
 
 export const dynamic = 'force-dynamic';
 
+/** Mala oznaka za svaku vrstu pitanja. */
+const FORMAT_ICON: Record<string, string> = {
+  Otvoreno: '?',
+  ABC: 'A',
+  Karijera: '↗',
+  Postava: '11',
+  Slika: '◐',
+  Tragovi: '1·2',
+  Asocijacija: '4×4',
+  Nabrajanje: '≡',
+  'Damoklov mač': '⚔',
+};
+
 export default async function Trening() {
   const { supabase, profile } = await requireMember();
   const [done, stats, formats] = await Promise.all([attemptsToday(supabase, profile.id), myTopicStats(supabase, profile.id), activeFormatCounts(supabase)]);
@@ -50,23 +63,25 @@ export default async function Trening() {
 
       <section className="flex flex-col gap-3">
         <SectionTitle>Ciljano po vrsti pitanja · 10 pitanja</SectionTitle>
-        <ul className="flex flex-wrap gap-2">
+        <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
           {Object.entries(FORMAT_LABELS)
             .filter(([f]) => (formats.get(f) ?? 0) > 0)
             .map(([f, label]) => (
               <li key={f}>
-                <Link href={`/vjezba?format=${encodeURIComponent(f)}`} className="card card-link flex items-center gap-2 px-4 py-2.5 text-[14px] font-semibold text-text">
-                  {label}
-                  <span className="text-[12px] font-normal tabular-nums text-muted">{formats.get(f)}</span>
+                <Link href={`/vjezba?format=${encodeURIComponent(f)}`} className="card card-link flex h-full items-center gap-3 p-3.5 text-text">
+                  <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-red/15 text-[16px] font-bold text-red-text">
+                    {FORMAT_ICON[f] ?? '?'}
+                  </span>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate text-[14.5px] font-semibold leading-tight">{label.replace(/ \(.*\)$/, '')}</span>
+                    <span className="text-[12px] text-muted">{formats.get(f)} pitanja</span>
+                  </span>
                 </Link>
               </li>
             ))}
         </ul>
       </section>
 
-      <p className="rounded-[16px] border border-dashed border-line-strong px-4 py-3 text-[14px] leading-relaxed text-muted">
-        Stiže uskoro: simulacija kviza, preživljavanje, brza runda, duel i pitanje dana.
-      </p>
     </div>
   );
 }
