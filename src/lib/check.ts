@@ -30,10 +30,17 @@ export type LocalCheck = {
 
 export const verdictToResult = (v: Verdict): Result => (v === 'correct' ? 'znao' : v === 'partial' ? 'napola' : 'nisam');
 
+/** Otkrivene stavke Damoklova mača; može ih biti više, odvojenih zarezom. */
+export function revealedSet(q: Pick<CheckableQuestion, 'revealed_item'>) {
+  return new Set((q.revealed_item ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean));
+}
+
 export function listVerdict(q: CheckableQuestion, hits: number[]): { verdict: Verdict; reason: string } {
   const items = q.list_items ?? [];
-  const needed = items.length - (q.revealed_item ? 1 : 0);
-  const got = hits.filter((i) => items[i]?.answer !== q.revealed_item).length;
+  const revealed = revealedSet(q);
+  const isRevealed = (i: number) => revealed.has((items[i]?.answer ?? '').toLowerCase());
+  const needed = items.filter((_, i) => !isRevealed(i)).length;
+  const got = hits.filter((i) => !isRevealed(i)).length;
   const ratio = needed ? got / needed : 0;
   return { verdict: ratio >= 0.999 ? 'correct' : ratio >= 0.5 ? 'partial' : 'wrong', reason: `${got} od ${needed}` };
 }

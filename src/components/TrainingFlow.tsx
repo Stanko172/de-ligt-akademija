@@ -146,7 +146,7 @@ export function TrainingFlow({ questions, moreHref }: { questions: Q[]; moreHref
           </div>
 
           <h1 className="h-display whitespace-pre-line text-[24px] leading-snug text-pretty md:text-[28px]">{q.prompt}</h1>
-          {q.revealed_item && <p className="text-[15px] text-text-soft">Otkrivamo jednog: <strong className="text-text">{q.revealed_item}</strong></p>}
+          {q.revealed_item && <p className="text-[15px] text-text-soft">{q.revealed_item.includes(',') ? 'Otkrivamo' : 'Otkrivamo jednog'}: <strong className="text-text">{q.revealed_item}</strong></p>}
           {q.image_url && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={q.image_url} alt="Slika uz pitanje" className="max-h-[320px] w-full rounded-[18px] bg-surface object-cover" />
