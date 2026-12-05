@@ -252,7 +252,7 @@ ${avoid}`,
     const stream = ai().messages.stream(
       {
         model: MODELS.extract,
-        max_tokens: 16000,
+        max_tokens: mode === 'znanje' ? 48000 : 24000,
         system,
         messages,
         ...(mode === 'vijest'
