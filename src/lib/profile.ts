@@ -1,0 +1,9 @@
+// Sažetak profila pitanja (docs/profil-pitanja.md) za AI – koristi se kod čitanja prezentacija i provjere kvalitete.
+export const PROFILE = `Profil ekipe (iz njihovih ocjena):
+- Dobro: kultni igrači koje fan zna ali se mora potruditi (balkanski putnici, solidni reprezentativci), karijera kao puna tablica, transfer-put s 8+ klubova, tragovi od najtežeg, vijest samo kao povod pa sloj dublje, balkanska veza.
+- Prelagano: zvijezde, čiste vijesti (tko je pobijedio / zabio u finalu), popisi koje svi znaju.
+- Preteško: suci, nabrajanja s 10+ stavki, opskurni detalji bez traga.
+- Bez golih brojeva (broj dresa, bodovi) – pitaj za osobu ili događaj.
+- Asocijacija: konačno rješenje je igrač; rješenje stupca nikad nije napisano u tom stupcu; rješenje stupca ne mora biti klub (nadimak, rekord, događaj); najteži pojmovi prvi.
+- Damoklov mač: 6–11 stavki, otkrivena je najopskurnija.
+- Navijačka scena rijetko.`;

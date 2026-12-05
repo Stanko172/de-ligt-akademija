@@ -2,6 +2,7 @@ import 'server-only';
 import JSZip from 'jszip';
 import { askJson, MODELS } from './ai';
 import { FORMATS, TOPICS } from './topics';
+import { PROFILE } from './profile';
 
 export type Slide = { n: number; text: string; notes: string; images: string[] };
 
@@ -141,7 +142,10 @@ Pravila:
 - Format: ABC ako ima ponuđene odgovore; Nabrajanje ili Damoklov mač (kad je jedna stavka otkrivena) za popise; Karijera za tablicu klubova; Transfer put za niz klubova; Asocijacija za polja A–D s konačnim rješenjem; Tragovi za postupne tragove; Slika ako se pitanje oslanja na sliku na slajdu (npr. "tko je na slici", "koji je ovo stadion"); Postava za postavu sa zacrnjenim igračima; inače Otvoreno.
 - accepted: realne varijante koje bi netko upisao (npr. "Man Utd", "Bayern", ime bez kvačica). Ne ponavljaj odgovor.
 - needs_full_name = true samo kad je prezime dvosmisleno (braća, isti prezimenjaci).
-- topics: 1–3 teme iz popisa. "Domaći nogomet" = hrvatski i bh. klubovi i lige te reprezentacija BiH. "Reprezentacije" = samo reprezentacija Hrvatske.`;
+- topics: 1–3 teme iz popisa. "Domaći nogomet" = hrvatski i bh. klubovi i lige te reprezentacija BiH. "Reprezentacije" = samo reprezentacija Hrvatske.
+- difficulty za ovu ekipu: zvijezde i čiste vijesti su 1–2; kultni igrači i putnici (Ibričić, Mornar, Kyrgiakos, Behrami, Lugano, Bocanegra) su 4; suci i opskurni detalji 5.
+
+${PROFILE}`;
 
 export async function extractFromSlides(slides: Slide[], from: number, to: number) {
   const all = slides
