@@ -15,7 +15,7 @@ Za svako pitanje vrati jednu ocjenu:
 - "prelagano": zvijezda, čista vijest, očita strana priče, pomoćna činjenica odmah otkriva odgovor (npr. imenuje klub uz koji se igrač veže).
 - "pretesko": predaleko (prije ~1994.), previše nepoznat igrač, opskurni detalj bez traga, sudac, statistika koju nitko ne pamti.
 - "suho": "tko je zabio/tko je bio" bez ijedne dodatne činjenice o odgovoru koja pomaže.
-- "sumnjivo": sumnjaš da odgovor ili neka činjenica u pitanju nije točna, ili je pitanje dvosmisleno (više točnih odgovora).
+- "sumnjivo": ZNAŠ da je odgovor ili neka činjenica netočna (napiši koja i koja je točna), ili je pitanje dvosmisleno (više točnih odgovora). Ne označavaj "sumnjivo" samo zato što nešto ne možeš sam provjeriti – tada ocjenjuj ostalo kao da je točno.
 "note": jedna kratka rečenica na hrvatskom: zašto, i ako nije "ok", kako popraviti. Budi strog, ali ne cjepidlači: ako je dovoljno dobro, "ok".
 
 ${PROFILE}`;
