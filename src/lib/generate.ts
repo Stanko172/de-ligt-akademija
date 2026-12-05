@@ -2,7 +2,7 @@ import 'server-only';
 import type Anthropic from '@anthropic-ai/sdk';
 import { ai, MODELS } from './ai';
 import { normalize } from './answers';
-import { fullRecipe, learnFromFeedback } from './learning';
+import { fullRecipe, learnFromFeedback, recordFeedback } from './learning';
 import { editOne, pendingForEditor, pendingUpgrades, upgradeOne } from './editor';
 import { factCheck } from './factcheck';
 import { careerPrompt, wikiCareer } from './wiki';
@@ -562,6 +562,7 @@ export async function runStage(runId: number): Promise<boolean> {
           const f = facts[k];
           const q = fresh[k];
           if (!f) continue;
+          if (f.verdict !== 'tocno') void recordFeedback({ source: 'ai_factcheck', note: f.problem, before: { prompt: q.prompt, answer: q.answer, format: q.format }, after: f.verdict === 'ispravljeno' ? { prompt: f.prompt, answer: f.answer, format: q.format } : null, aiAction: f.verdict === 'netocno' ? 'izbačeno' : 'ispravljeno' });
           if (f.verdict === 'netocno') {
             log.add(`   ✕ netočno, izbačeno: ${q.answer} – ${f.problem}`);
             fresh.splice(k, 1);

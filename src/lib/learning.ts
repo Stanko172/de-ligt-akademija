@@ -4,14 +4,14 @@ import { FLAG_LABELS, type FlagReason } from './flags';
 import { RECIPE } from './recipe';
 import { createAdminClient } from './supabase/admin';
 
-export type FeedbackSource = 'flag' | 'admin_ai' | 'admin_edit' | 'admin_remove';
+export type FeedbackSource = 'flag' | 'admin_ai' | 'admin_edit' | 'admin_remove' | 'ai_factcheck' | 'ai_editor';
 
 type Snap = { prompt?: string; answer?: string; format?: string } | null;
 
 /** Zapamti jednu povratnu informaciju o pitanju. Nikad ne ruši glavnu radnju. */
 export async function recordFeedback(f: {
   source: FeedbackSource;
-  questionId: number;
+  questionId?: number | null;
   userId?: string | null;
   reason?: string | null;
   note?: string | null;
@@ -22,7 +22,7 @@ export async function recordFeedback(f: {
   try {
     await createAdminClient().from('ai_feedback').insert({
       source: f.source,
-      question_id: f.questionId,
+      question_id: f.questionId ?? null,
       user_id: f.userId ?? null,
       reason: f.reason ?? null,
       note: f.note ?? null,
@@ -56,6 +56,8 @@ const SOURCE_LABEL: Record<FeedbackSource, string> = {
   admin_ai: 'Admin je tražio od AI-ja',
   admin_edit: 'Admin je ručno izmijenio',
   admin_remove: 'Admin je maknuo/izbrisao pitanje',
+  ai_factcheck: 'Generator – provjera činjenica',
+  ai_editor: 'Generator – AI urednik',
 };
 
 function describe(f: { source: FeedbackSource; reason: string | null; note: string | null; before: Snap; after: Snap; ai_action: string | null }) {
@@ -87,7 +89,7 @@ export async function learnFromFeedback(): Promise<{ learned: number; summary: s
     .select('id,source,reason,note,before,after,ai_action')
     .is('processed_at', null)
     .order('created_at')
-    .limit(60);
+    .limit(120);
   if (!fresh?.length) return { learned: 0, summary: 'Nema novih povratnih informacija.' };
 
   const [{ data: active }, { data: rejected }] = await Promise.all([
@@ -103,6 +105,7 @@ export async function learnFromFeedback(): Promise<{ learned: number; summary: s
     system: `Ti održavaš popis pravila o tome kakva pitanja za nogometni pub kviz ova ekipa voli. Osnovni recept je ispod i on ostaje; ti vodiš DODATNA naučena pravila.
 Iz novih povratnih informacija izvuci opće pouke (ne pojedinačne ispravke činjenica). Spoji slična pravila, izbaci zastarjela ako ih nova opovrgavaju, ne ponavljaj ono što recept već kaže.
 Svako pravilo: jedna kratka rečenica na hrvatskom, konkretna, po mogućnosti s primjerom u zagradi.
+Bilješke s oznakom "Generator – …" su automatske (vlastite greške i prerade generatora). One vrijede manje od ekipe i admina: iz njih izvuci pravilo samo kad se obrazac ponavlja (npr. ista vrsta činjenične greške ili isti razlog zašto je pitanje prelagano), i piši ga kao uputu piscu pitanja (npr. "Kod pitanja o stadionima provjeri gdje se utakmica igrala").
 Ako nove informacije ne donose ništa novo, vrati postojeća pravila nepromijenjena.
 
 ${RECIPE}`,

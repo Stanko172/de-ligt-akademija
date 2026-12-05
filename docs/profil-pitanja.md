@@ -93,6 +93,7 @@ Sažetak tri kruga ocjenjivanja (probni set, Set 2, Set 3). Ovo je recept za dob
 ## AI pamćenje (automatsko učenje)
 
 - Svaka prijava iz treninga, svaka uputa adminova AI-ju, svaka ručna izmjena i svako maknuto/izbrisano pitanje sprema se kao povratna informacija.
+- Generator bilježi i vlastite ishode: što je provjera činjenica izbacila ili ispravila i što je AI urednik preradio ili maknuo. Te bilješke vrijede manje od ekipe; iz njih nastaju pravila samo kad se obrazac ponavlja.
 - Prije svakog pokretanja generatora (i na gumb "Nauči sad" u adminu → AI pamćenje) AI iz njih izvlači opća pravila.
 - Naučena pravila se dodaju uz ovaj recept u generatoru, AI provjeri kvalitete i AI uređivanju pitanja.
 - Admin može pravilo maknuti (AI ga više ne smije vratiti) ili dodati svoje.

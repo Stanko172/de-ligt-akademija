@@ -4,6 +4,7 @@ import { askJson, MODELS } from './ai';
 import { factCheck, type FactInput } from './factcheck';
 import { careerPrompt, wikiCareer } from './wiki';
 import { aiEditQuestion } from './rewrite';
+import { recordFeedback } from './learning';
 import { createAdminClient } from './supabase/admin';
 
 const BAD = ['prelagano', 'pretesko', 'suho', 'sumnjivo'];
@@ -26,7 +27,7 @@ function snap(q: Row) {
  * AI urednik za jedno pitanje s oznakom: sumnjivo → stroga provjera činjenica; prelagano/preteško/suho → AI ga preradi
  * pa preradu opet provjeri. Na kraju je pitanje ili "ok" (i u treningu) ili maknuto – bez oznaka koje netko mora ručno rješavati.
  */
-export async function editOne(q: Row): Promise<string> {
+async function editOneInner(q: Row): Promise<string> {
   const admin = createAdminClient();
   const now = new Date().toISOString();
   const verdict = q.quality?.verdict ?? '';
@@ -152,4 +153,23 @@ export async function upgradeOne(q: Row): Promise<string> {
     .update({ format: 'Karijera', prompt: careerPrompt(c), source_url: `https://en.wikipedia.org/wiki/${encodeURIComponent(c.title.replace(/ /g, '_'))}`, source_label: 'Wikipedia', previous_version: snap(q) })
     .eq('id', q.id);
   return `✎ #${q.id} ${q.answer}: karijera s Wikipedije${c.national.length ? ' (s reprezentacijom)' : ''}`;
+}
+
+/** AI urednik za jedno pitanje + bilješka za učenje (što je bilo krivo i što je napravljeno), da sljedeći krugovi ne ponavljaju iste greške. */
+export async function editOne(q: Row): Promise<string> {
+  const result = await editOneInner(q);
+  if (!result.startsWith('✓') || result.includes('zadržano')) {
+    const { data: after } = await createAdminClient().from('questions').select('prompt,answer,format,status').eq('id', q.id).single();
+    const verdict = q.quality?.verdict ?? '';
+    await recordFeedback({
+      source: verdict === 'sumnjivo' ? 'ai_factcheck' : 'ai_editor',
+      questionId: q.id,
+      reason: verdict,
+      note: q.quality?.note ?? null,
+      before: { prompt: q.prompt, answer: q.answer, format: q.format },
+      after: after && after.prompt !== q.prompt ? { prompt: after.prompt, answer: after.answer, format: after.format } : null,
+      aiAction: result.replace(/^\S+\s+#\d+\s+/, '').slice(0, 300),
+    });
+  }
+  return result;
 }
