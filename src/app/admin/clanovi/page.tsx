@@ -1,11 +1,15 @@
+import { Pager, pageParam } from '@/components/Pager';
 import { requireAdmin, type Profile } from '@/lib/auth';
 import { TOPICS } from '@/lib/topics';
 import { updateMember } from '../actions';
 import { AddMember, ResetPassword } from './MemberForms';
 
-export default async function Clanovi() {
+const PER = 10;
+
+export default async function Clanovi({ searchParams }: { searchParams: Promise<{ str?: string }> }) {
+  const page = pageParam((await searchParams).str);
   const { supabase, profile: me } = await requireAdmin();
-  const { data } = await supabase.from('profiles').select('*').order('display_name');
+  const { data, count } = await supabase.from('profiles').select('*', { count: 'exact' }).order('display_name').range(page * PER, page * PER + PER - 1);
   const members = (data ?? []) as Profile[];
 
   return (
@@ -45,6 +49,7 @@ export default async function Clanovi() {
           </li>
         ))}
       </ul>
+      <Pager page={page} total={count ?? 0} perPage={PER} href={(p) => `/admin/clanovi?str=${p}`} />
     </div>
   );
 }

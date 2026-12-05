@@ -11,7 +11,6 @@ const ITEMS = [
   { href: '/admin/pitanja', label: 'Baza pitanja' },
   { href: '/admin/prijave', label: 'Prijave' },
   { href: '/admin/clanovi', label: 'Članovi' },
-  { href: '/admin/odluke', label: 'AI odluke' },
 ];
 
 export function AdminNav() {

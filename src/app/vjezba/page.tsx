@@ -3,6 +3,9 @@ import { requireMember } from '@/lib/auth';
 import { buildTraining } from '@/lib/data';
 import { TOPICS } from '@/lib/topics';
 
+// Prijava pitanja pokreće AI obradu u pozadini (after), pa funkcija smije trajati duže
+export const maxDuration = 120;
+
 export const dynamic = 'force-dynamic';
 
 export default async function Vjezba({ searchParams }: { searchParams: Promise<{ mod?: string; tema?: string }> }) {

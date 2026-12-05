@@ -6,6 +6,7 @@ import { normalize } from '@/lib/answers';
 import { normalizeUsername, requireAdmin, usernameToEmail } from '@/lib/auth';
 import { countPdfPages, extractFromPdf, extractFromSlides, parsePptx, type ExtractedQuestion, type Slide } from '@/lib/extract';
 import { rateQuestions } from '@/lib/quality';
+import { aiEditQuestion, processOpenFlags, restorePrevious } from '@/lib/rewrite';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { FORMATS, TOPICS } from '@/lib/topics';
 
@@ -333,20 +334,49 @@ export async function resolveFlags(questionId: number, action: 'restore' | 'arch
   revalidatePath('/admin');
 }
 
-// ───────────────────────── AI odluke ─────────────────────────
+// ───────────────────────── Akcije nad pitanjem (generator, prijave) ─────────────────────────
 
-export async function overrideJudgement(id: number, verdict: 'correct' | 'wrong') {
+function revalidateQuestionViews() {
+  revalidatePath('/admin/generator', 'layout');
+  revalidatePath('/admin/prijave');
+  revalidatePath('/admin/pitanja');
+}
+
+/** Admin piše AI-ju što promijeniti; AI odmah primijeni izmjenu (stara verzija se pamti). */
+export async function aiRewriteQuestion(id: number, instruction: string): Promise<{ action: string; note: string } | { error: string }> {
   await requireAdmin();
-  const admin = createAdminClient();
-  const { data: j } = await admin.from('ai_judgements').select('*').eq('id', id).single();
-  if (!j) return;
-  await admin.from('ai_judgements').update({ admin_override: verdict }).eq('id', id);
-  const { data: q } = await admin.from('questions').select('accepted').eq('id', j.question_id).single();
-  if (q) {
-    const n = normalize(j.typed);
-    const has = (q.accepted as string[]).some((a) => normalize(a) === n);
-    if (verdict === 'correct' && !has) await admin.from('questions').update({ accepted: [...q.accepted, j.typed] }).eq('id', j.question_id);
-    if (verdict === 'wrong' && has) await admin.from('questions').update({ accepted: (q.accepted as string[]).filter((a) => normalize(a) !== n) }).eq('id', j.question_id);
+  const text = instruction.trim();
+  if (!text) return { error: 'Napiši što AI treba promijeniti.' };
+  try {
+    const r = await aiEditQuestion(id, `- Admin: ${text.slice(0, 1000)}`);
+    revalidateQuestionViews();
+    return r;
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : 'AI nije uspio.' };
   }
-  revalidatePath('/admin/odluke');
+}
+
+export async function restoreQuestionVersion(id: number) {
+  await requireAdmin();
+  await restorePrevious(id);
+  revalidateQuestionViews();
+}
+
+export async function deleteQuestion(id: number) {
+  const me = await requireAdmin();
+  await me.supabase.from('questions').delete().eq('id', id);
+  revalidateQuestionViews();
+}
+
+export async function setStatusFromList(id: number, status: 'active' | 'draft' | 'archived') {
+  await setQuestionStatus(id, status);
+  revalidateQuestionViews();
+}
+
+/** Admin ručno šalje otvorene prijave AI-ju (npr. kad je automatska obrada pala). */
+export async function sendFlagsToAi(questionId: number): Promise<{ ok: boolean }> {
+  await requireAdmin();
+  const r = await processOpenFlags(questionId);
+  revalidateQuestionViews();
+  return { ok: !!r };
 }

@@ -307,6 +307,7 @@ export async function runGeneration(runId: number) {
         status: ok ? 'active' : 'draft',
         published_at: ok ? now : null,
         origin: 'generated',
+        generation_run_id: runId,
         quality: ratings[i],
       };
     });

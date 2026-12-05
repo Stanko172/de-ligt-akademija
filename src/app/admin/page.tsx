@@ -10,7 +10,7 @@ export default async function Pregled() {
     supabase.from('profiles').select('id', { count: 'exact', head: true }),
     nextQuiz(supabase),
     supabase.from('uploads').select('id,venue,quiz_date,status').in('status', ['review', 'extracting']).order('created_at', { ascending: false }).limit(3),
-    supabase.from('ai_judgements').select('id', { count: 'exact', head: true }).is('admin_override', null).gte('created_at', new Date(Date.now() - 7 * 86400000).toISOString()),
+    supabase.from('questions').select('id', { count: 'exact', head: true }).eq('origin', 'generated').eq('status', 'draft'),
     supabase.from('question_flags').select('question_id', { count: 'exact', head: true }).is('resolved_at', null),
   ]);
 
@@ -28,7 +28,7 @@ export default async function Pregled() {
         {stat(active.count, 'aktivnih pitanja', '/admin/pitanja')}
         {stat(drafts.count, 'čeka provjeru', '/admin/pitanja?status=draft')}
         {stat(members.count, 'članova', '/admin/clanovi')}
-        {stat(judgements.count, 'AI odluka ovaj tjedan', '/admin/odluke')}
+        {stat(judgements.count, 'AI nacrta čeka', '/admin/generator')}
         {stat(flags.count, 'otvorenih prijava', '/admin/prijave')}
       </div>
 

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { requireAdmin } from '@/lib/auth';
+import { Pager } from '@/components/Pager';
 import { QualityBadge } from '@/components/QualityBadge';
 import { TOPICS } from '@/lib/topics';
 import { RateButton } from './RateButton';
@@ -56,10 +57,7 @@ export default async function Pitanja({ searchParams }: { searchParams: Promise<
           </li>
         ))}
       </ul>
-      <div className="flex gap-3">
-        {page > 0 && <Link href={params({ str: page - 1 })} className="btn-ghost btn-sm">← Novija</Link>}
-        {(count ?? 0) > (page + 1) * 50 && <Link href={params({ str: page + 1 })} className="btn-ghost btn-sm">Starija →</Link>}
-      </div>
+      <Pager page={page} total={count ?? 0} perPage={50} href={(p) => params({ str: p })} />
     </div>
   );
 }

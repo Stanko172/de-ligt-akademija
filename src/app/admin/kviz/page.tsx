@@ -1,3 +1,4 @@
+import { Pager, pageParam } from '@/components/Pager';
 import { requireAdmin } from '@/lib/auth';
 import { formatQuizDate } from '@/lib/data';
 import { DeleteQuiz } from './DeleteQuiz';
@@ -5,10 +6,13 @@ import { QuizForm } from './QuizForm';
 
 const STATUS = { dolazim: 'Dolazi', mozda: 'Možda', ne: 'Ne može' } as const;
 
-export default async function ZakaziKviz() {
+const PER = 5;
+
+export default async function ZakaziKviz({ searchParams }: { searchParams: Promise<{ str?: string }> }) {
+  const page = pageParam((await searchParams).str);
   const { supabase } = await requireAdmin();
-  const [{ data: quizzes }, { data: members }] = await Promise.all([
-    supabase.from('quizzes').select('id,starts_at,venue,note,rsvps(user_id,status,reason)').gte('starts_at', new Date(Date.now() - 86400000).toISOString()).order('starts_at'),
+  const [{ data: quizzes, count }, { data: members }] = await Promise.all([
+    supabase.from('quizzes').select('id,starts_at,venue,note,rsvps(user_id,status,reason)', { count: 'exact' }).gte('starts_at', new Date(Date.now() - 86400000).toISOString()).order('starts_at').range(page * PER, page * PER + PER - 1),
     supabase.from('profiles').select('id,display_name').order('display_name'),
   ]);
   const { data: last } = await supabase.from('quizzes').select('venue').order('created_at', { ascending: false }).limit(1).maybeSingle();
@@ -47,6 +51,7 @@ export default async function ZakaziKviz() {
           </section>
         );
       })}
+      <Pager page={page} total={count ?? 0} perPage={PER} href={(p) => `/admin/kviz?str=${p}`} />
     </div>
   );
 }

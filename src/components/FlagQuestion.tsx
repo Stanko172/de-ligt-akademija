@@ -10,14 +10,14 @@ export function FlagQuestion({ questionId }: { questionId: number }) {
   const [reason, setReason] = useState<FlagReason | null>(null);
   const [note, setNote] = useState('');
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
-  const [hidden, setHidden] = useState(false);
+  const [toAi, setToAi] = useState(false);
 
   async function send() {
     if (!reason) return;
     setState('sending');
     try {
       const r = await flagQuestion(questionId, reason, note);
-      setHidden(r.hidden);
+      setToAi(r.sentToAi);
       setState('sent');
     } catch {
       setState('error');
@@ -27,7 +27,7 @@ export function FlagQuestion({ questionId }: { questionId: number }) {
   if (state === 'sent') {
     return (
       <p role="status" className="animate-enter text-[13px] text-muted">
-        Hvala, javljeno.{hidden ? ' Pitanje je maknuto iz treninga dok ga admin ne pregleda.' : ''}
+        {toAi ? 'Poslano AI-ju. Popravit će, maknuti ili ostaviti pitanje; što je napravio vidiš u Upravljanje → Prijave.' : 'Hvala, javljeno.'}
       </p>
     );
   }
@@ -57,8 +57,8 @@ export function FlagQuestion({ questionId }: { questionId: number }) {
           </button>
         ))}
       </div>
-      {(reason === 'netocno' || reason === 'nejasno' || reason === 'drugo') && (
-        <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder={reason === 'netocno' ? 'Što je točno? (nije obavezno)' : 'Kratko objasni (nije obavezno)'} className="field min-h-11 bg-surface text-[15px]" aria-label="Bilješka" />
+      {reason && (
+        <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} placeholder={reason === 'netocno' ? 'Što je točno? Prijedlog za AI (nije obavezno)' : 'Prijedlog za AI, npr. "pitaj za vratara umjesto strijelca" (nije obavezno)'} className="field bg-surface text-[15px]" aria-label="Prijedlog" />
       )}
       <div className="flex gap-2">
         <button type="button" onClick={() => setOpen(false)} className="btn-ghost btn-sm">Odustani</button>

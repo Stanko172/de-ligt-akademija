@@ -1,13 +1,17 @@
 import Link from 'next/link';
 import { hasAi } from '@/lib/ai';
+import { Pager, pageParam } from '@/components/Pager';
 import { requireAdmin } from '@/lib/auth';
 import { UploadFlow } from './UploadFlow';
 
 const STATUS = { uploaded: 'Poslano', extracting: 'U obradi', review: 'Pročitano', done: 'Pročitano', failed: 'Nije uspjelo' } as const;
 
-export default async function Prezentacija() {
+const PER = 10;
+
+export default async function Prezentacija({ searchParams }: { searchParams: Promise<{ str?: string }> }) {
+  const page = pageParam((await searchParams).str);
   const { supabase } = await requireAdmin();
-  const { data: uploads } = await supabase.from('uploads').select('id,quiz_date,venue,status,file_kind,created_at,reference_questions(count)').order('created_at', { ascending: false }).limit(20);
+  const { data: uploads, count } = await supabase.from('uploads').select('id,quiz_date,venue,status,file_kind,created_at,reference_questions(count)', { count: 'exact' }).order('created_at', { ascending: false }).range(page * PER, page * PER + PER - 1);
 
   return (
     <div className="flex flex-col gap-8">
@@ -28,6 +32,7 @@ export default async function Prezentacija() {
               <span className="text-[14px] text-muted">{STATUS[u.status as keyof typeof STATUS]} · {(u.reference_questions as unknown as { count: number }[])[0]?.count ?? 0} pit.</span>
             </Link>
           ))}
+          <div className="pt-3"><Pager page={page} total={count ?? 0} perPage={PER} href={(p) => `/admin/prezentacija?str=${p}`} /></div>
         </section>
       )}
     </div>
