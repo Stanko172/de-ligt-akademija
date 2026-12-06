@@ -4,6 +4,9 @@ import { FLAG_LABELS, type FlagReason } from './flags';
 import { RECIPE } from './recipe';
 import { createAdminClient } from './supabase/admin';
 
+/** Najviše aktivnih naučenih pravila u AI pamćenju. */
+export const MAX_RULES = 70;
+
 export type FeedbackSource = 'flag' | 'admin_ai' | 'admin_edit' | 'admin_remove' | 'ai_factcheck' | 'ai_editor';
 
 type Snap = { prompt?: string; answer?: string; format?: string } | null;
@@ -72,7 +75,7 @@ const SCHEMA = {
   additionalProperties: false,
   required: ['rules', 'summary'],
   properties: {
-    rules: { type: 'array', items: { type: 'string' }, description: 'cijeli novi popis naučenih pravila, kratko i konkretno, najviše 50' },
+    rules: { type: 'array', items: { type: 'string' }, description: `cijeli novi popis naučenih pravila, kratko i konkretno, najviše ${MAX_RULES}` },
     summary: { type: 'string', description: 'jedna rečenica: što je novo naučeno' },
   },
 };
@@ -120,7 +123,7 @@ NOVE POVRATNE INFORMACIJE:
 ${fresh.map((f) => describe(f as never)).join('\n\n')}`,
   });
 
-  const rules = out.rules.map((r) => r.trim()).filter(Boolean).slice(0, 50);
+  const rules = out.rules.map((r) => r.trim()).filter(Boolean).slice(0, MAX_RULES);
   const oldSet = new Set((active ?? []).map((r) => r.rule));
   const changed = rules.length !== oldSet.size || rules.some((r) => !oldSet.has(r));
   if (changed) {

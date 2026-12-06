@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Pager, pageParam } from '@/components/Pager';
 import { requireAdmin } from '@/lib/auth';
 import { FLAG_LABELS, type FlagReason } from '@/lib/flags';
+import { MAX_RULES } from '@/lib/learning';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { AddRule, LearnNow, RulesList } from './RuleControls';
 import { Meter } from '@/components/ui';
@@ -11,7 +12,6 @@ import { EmptyState, PageHeader, Pill, SectionTitle } from '../_components/ui';
 export const maxDuration = 120;
 
 const PER = 15;
-const MAX_RULES = 50;
 
 const SOURCE: Record<string, { label: string; tone: 'warn' | 'info' | 'bad' | 'neutral' | 'ok' }> = {
   flag: { label: 'Prijava iz treninga', tone: 'warn' },
