@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState, useTransition } from 'react';
+import { MoreMenu } from '../_components/QuestionActions';
 import { aiRewriteQuestion, deleteQuestion, markFlagsReviewed, resolveFlags, restoreQuestionVersion, sendFlagsToAi } from '../actions';
 
 export type ReviewFlag = { reason: string; note: string | null; who: string };
@@ -30,7 +31,7 @@ function when(iso: string) {
 export function ReviewCard({ item }: { item: ReviewItem }) {
   const [pending, start] = useTransition();
   const [askOpen, setAskOpen] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const chip = 'inline-flex h-8 items-center gap-1 rounded-[9px] px-2.5 text-[13px] font-semibold text-text-soft transition-colors hover:bg-surface-2 hover:text-text disabled:opacity-50';
   const [text, setText] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [gone, setGone] = useState(false);
@@ -107,28 +108,25 @@ export function ReviewCard({ item }: { item: ReviewItem }) {
       {msg && <p role="status" className="text-[13px] text-text-soft">{msg}</p>}
 
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-        <div className="flex flex-wrap gap-1">
-          {waiting ? (
-            <>
-              <button type="button" disabled={pending} onClick={() => start(async () => { const r = await sendFlagsToAi(item.id); if (!r.ok) setMsg('AI nije uspio, probaj opet ili odluči sam.'); })} className="btn-ghost btn-xs">✦ Pošalji AI-ju</button>
-              <button type="button" disabled={pending} onClick={() => start(async () => { await resolveFlags(item.id, 'archive'); setGone(true); })} className="btn-ghost btn-xs">Arhiviraj</button>
-            </>
-          ) : (
-            <>
-              {item.prev && <button type="button" disabled={pending} onClick={() => start(() => restoreQuestionVersion(item.id))} className="btn-ghost btn-xs">↺ Vrati staro</button>}
-              {!askOpen && <button type="button" disabled={pending} onClick={() => setAskOpen(true)} className="btn-ghost btn-xs">✦ Reci AI-ju</button>}
-              <button type="button" disabled={pending} onClick={() => start(async () => { await resolveFlags(item.id, 'archive'); await markFlagsReviewed(item.id); setGone(true); })} className="btn-ghost btn-xs">Arhiviraj</button>
-            </>
-          )}
-          <Link href={`/admin/pitanja/${item.id}?back=/admin/prijave`} className="btn-ghost btn-xs">Uredi</Link>
-          {confirmDelete ? (
-            <span className="flex items-center gap-1">
-              <button type="button" disabled={pending} onClick={() => start(async () => { await deleteQuestion(item.id); setGone(true); })} className="btn btn-xs bg-red text-white">Da, izbriši</button>
-              <button type="button" disabled={pending} onClick={() => setConfirmDelete(false)} className="btn-ghost btn-xs">Odustani</button>
-            </span>
-          ) : (
-            <button type="button" disabled={pending} onClick={() => setConfirmDelete(true)} className="btn-xs inline-flex items-center rounded-[9px] px-3 font-semibold text-red-text hover:bg-red/10">Izbriši</button>
-          )}
+        <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-0.5 rounded-[11px] border border-line bg-surface/60 p-0.5">
+            {waiting ? (
+              <button type="button" disabled={pending} onClick={() => start(async () => { const r = await sendFlagsToAi(item.id); if (!r.ok) setMsg('AI nije uspio, probaj opet ili odluči sam.'); })} className={chip}>✦ Pošalji AI-ju</button>
+            ) : (
+              !askOpen && <button type="button" disabled={pending} onClick={() => setAskOpen(true)} className={chip}>✦ Reci AI-ju</button>
+            )}
+            <Link href={`/admin/pitanja/${item.id}?back=/admin/prijave`} className={chip}>Uredi</Link>
+            {!waiting && item.prev && <button type="button" disabled={pending} onClick={() => start(() => restoreQuestionVersion(item.id))} className={chip}>↺ Vrati staro</button>}
+          </div>
+          <MoreMenu
+            disabled={pending}
+            items={[
+              { label: 'Isprobaj ↗', href: `/vjezba?pitanje=${item.id}` },
+              { label: 'Arhiviraj', onClick: () => start(async () => { await resolveFlags(item.id, 'archive'); if (!waiting) await markFlagsReviewed(item.id); setGone(true); }) },
+            ]}
+            onDelete={() => start(async () => { await deleteQuestion(item.id); setGone(true); })}
+          />
+          {pending && <span className="ml-1 h-3.5 w-3.5 animate-spin rounded-full border-2 border-line-strong border-t-text-soft" aria-label="Radim…" />}
         </div>
         {waiting ? (
           <button type="button" disabled={pending} onClick={() => start(async () => { await resolveFlags(item.id, 'restore'); setGone(true); })} className="btn-primary btn-xs">Vrati u trening</button>
