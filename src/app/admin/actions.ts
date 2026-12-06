@@ -355,7 +355,7 @@ async function rememberRemoval(id: number, userId: string, note: string) {
 }
 
 /** Admin se ne slaže s AI ocjenom (npr. "preteško"): oznaka nestaje, pitanje ide u trening, a AI to zapamti kao pouku. */
-export async function approveQuality(id: number) {
+export async function approveQuality(id: number, why?: string) {
   const me = await requireAdmin();
   const admin = createAdminClient();
   const { data: q } = await admin.from('questions').select('prompt,answer,format,status,quality').eq('id', id).maybeSingle();
@@ -371,7 +371,7 @@ export async function approveQuality(id: number) {
       questionId: id,
       userId: me.profile.id,
       reason: was.verdict,
-      note: `Admin se ne slaže s AI ocjenom "${was.verdict}" – pitanje je dobro kakvo jest. (AI je napisao: ${was.note ?? '–'})`,
+      note: `Admin se ne slaže s AI ocjenom "${was.verdict}" – pitanje je dobro kakvo jest.${why?.trim() ? ` Zašto: ${why.trim().slice(0, 500)}` : ''} (AI je napisao: ${was.note ?? '–'})`,
       before: { prompt: q.prompt, answer: q.answer, format: q.format },
     });
   }

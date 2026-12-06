@@ -11,6 +11,8 @@ export function QuestionActions({ id, status, hasPrevious, back, verdict }: { id
   const [instruction, setInstruction] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [okOpen, setOkOpen] = useState(false);
+  const [why, setWhy] = useState('');
 
   function run(fn: () => Promise<unknown>) {
     setMsg(null);
@@ -36,8 +38,8 @@ export function QuestionActions({ id, status, hasPrevious, back, verdict }: { id
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" disabled={pending} onClick={() => setAiOpen((o) => !o)} className="btn-ghost btn-xs">✦ Reci AI-ju</button>
-        {verdict && verdict !== 'ok' && (
-          <button type="button" disabled={pending} onClick={() => run(() => approveQuality(id))} className="btn-ghost btn-xs" title="Ne slažeš se s AI ocjenom – oznaka nestaje, pitanje ide u trening, AI to zapamti">
+        {verdict && verdict !== 'ok' && !okOpen && (
+          <button type="button" disabled={pending} onClick={() => setOkOpen(true)} className="btn-ghost btn-xs" title="Ne slažeš se s AI ocjenom – oznaka nestaje, pitanje ide u trening, AI to zapamti">
             ✓ Dobro je
           </button>
         )}
@@ -68,6 +70,33 @@ export function QuestionActions({ id, status, hasPrevious, back, verdict }: { id
         </div>
       )}
       {pending && !aiOpen && <span className="text-[13px] text-muted">Radim…</span>}
+      {okOpen && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(async () => {
+              await approveQuality(id, why);
+              setOkOpen(false);
+              setWhy('');
+            });
+          }}
+          className="flex w-full flex-col gap-2 rounded-[12px] border border-line bg-surface-2/50 p-2.5"
+        >
+          <input
+            value={why}
+            onChange={(e) => setWhy(e.target.value)}
+            maxLength={500}
+            autoFocus
+            placeholder="Zašto je dobro? (nije obavezno) – npr. „Vukojević je ekipi poznat iz reprezentacije”"
+            className="min-h-9 rounded-[9px] border border-line-strong bg-bg px-3 text-[14px] outline-none focus:border-red-text"
+            aria-label="Razlog"
+          />
+          <div className="flex gap-1.5">
+            <button type="submit" disabled={pending} className="btn-primary btn-xs">{pending ? 'Spremam…' : '✓ Dobro je'}</button>
+            <button type="button" onClick={() => setOkOpen(false)} className="btn-ghost btn-xs">Odustani</button>
+          </div>
+        </form>
+      )}
       {msg && <p role="status" className="text-[13px] text-text-soft">{msg}</p>}
     </div>
   );
