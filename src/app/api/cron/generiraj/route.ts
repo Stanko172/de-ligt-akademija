@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { kickStage, startRun } from '@/lib/generate';
+import { isAutoGenerate } from '@/lib/settings';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,6 +10,8 @@ export async function GET(req: Request) {
   if (!secret || req.headers.get('authorization') !== `Bearer ${secret}`) {
     return NextResponse.json({ error: 'Nije dopušteno' }, { status: 401 });
   }
+  // admin može isključiti automatsko punjenje (prekidač u AI generatoru)
+  if (!(await isAutoGenerate())) return NextResponse.json({ status: 'disabled' });
   const id = await startRun('cron');
   if (!id) return NextResponse.json({ status: 'already-running' });
   await kickStage(new URL(req.url).origin, id);

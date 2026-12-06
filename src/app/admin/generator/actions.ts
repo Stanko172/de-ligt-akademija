@@ -52,3 +52,13 @@ export async function stopRun(id: number) {
   await supabase.from('generation_runs').update({ cancel_requested: true }).eq('id', id).eq('status', 'running');
 }
 
+
+/** Uključi/isključi automatsko tjedno pokretanje generatora. */
+export async function toggleAutoGenerate(on: boolean) {
+  await requireAdmin();
+  const { setAutoGenerate } = await import('@/lib/settings');
+  await setAutoGenerate(on);
+  const { revalidatePath } = await import('next/cache');
+  revalidatePath('/admin/generator');
+  return on;
+}
