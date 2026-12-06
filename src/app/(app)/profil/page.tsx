@@ -43,7 +43,7 @@ export default async function Profil() {
               <span className="text-[15px] font-semibold">Naučeno</span>
               <span className="text-[14px] text-text-soft"><strong className="h-display text-[20px] text-text">{week.learnedTotal}</strong>{week.learnedThisWeek > 0 ? ` (+${week.learnedThisWeek})` : ''} · na putu {week.onTheWay}</span>
             </div>
-            <p className="text-[13px] leading-relaxed text-muted">Pitanje je naučeno kad ga pogodiš tri puta zaredom: danas, za tjedan dana i za tri tjedna.</p>
+            <p className="text-[13px] leading-relaxed text-muted">Pitanje je naučeno kad ga pogodiš dva puta zaredom: danas i za tjedan dana. Naučeno se više ne vraća u trening.</p>
           </div>
         </section>
 

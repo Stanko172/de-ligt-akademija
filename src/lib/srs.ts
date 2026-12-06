@@ -1,8 +1,7 @@
 // Ponavljanje s razmakom – dogovorena pravila:
 //   Nisam  → sutra
 //   Napola → za 2 dana
-//   Znao   → 1. put 7 dana, 2. put 3 tjedna, 3. put "naučeno" (izlazi iz dnevnog treninga,
-//            osim rijetke provjere za ~2 mjeseca)
+//   Znao   → 1. put za 7 dana, 2. put zaredom "naučeno" – više se nikad ne prikazuje u treningu
 // "Naučeno" (learned_at) se nikad ne briše, pa brojka naučenih samo raste.
 
 export type Result = 'nisam' | 'napola' | 'znao';
@@ -23,11 +22,10 @@ const DAY = 24 * 60 * 60 * 1000;
 export const INTERVALS = {
   nisam: 1,
   napola: 2,
-  znao: [7, 21] as const,
-  learnedCheck: 60,
+  znao: [7] as const,
 };
 
-export const LEARNED_AFTER = 3;
+export const LEARNED_AFTER = 2;
 
 export function emptyReview(): ReviewState {
   return {
@@ -69,7 +67,7 @@ export function applyResult(prev: ReviewState | null, result: Result, now = new 
       ...withCorrect,
       learned: true,
       learned_at: s.learned_at ?? now.toISOString(),
-      due_at: addDays(now, INTERVALS.learnedCheck),
+      due_at: null,
     };
   }
   return { ...withCorrect, due_at: addDays(now, INTERVALS.znao[streak - 1]) };
