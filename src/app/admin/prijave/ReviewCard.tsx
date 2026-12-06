@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState, useTransition } from 'react';
-import { aiRewriteQuestion, markFlagsReviewed, resolveFlags, restoreQuestionVersion, sendFlagsToAi } from '../actions';
+import { aiRewriteQuestion, deleteQuestion, markFlagsReviewed, resolveFlags, restoreQuestionVersion, sendFlagsToAi } from '../actions';
 
 export type ReviewFlag = { reason: string; note: string | null; who: string };
 export type ReviewItem = {
@@ -30,6 +30,7 @@ function when(iso: string) {
 export function ReviewCard({ item }: { item: ReviewItem }) {
   const [pending, start] = useTransition();
   const [askOpen, setAskOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [text, setText] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [gone, setGone] = useState(false);
@@ -119,6 +120,14 @@ export function ReviewCard({ item }: { item: ReviewItem }) {
             </>
           )}
           <Link href={`/admin/pitanja/${item.id}?back=/admin/prijave`} className="btn-ghost btn-xs">Uredi</Link>
+          {confirmDelete ? (
+            <span className="flex items-center gap-1">
+              <button type="button" disabled={pending} onClick={() => start(async () => { await deleteQuestion(item.id); setGone(true); })} className="btn btn-xs bg-red text-white">Da, izbriši</button>
+              <button type="button" disabled={pending} onClick={() => setConfirmDelete(false)} className="btn-ghost btn-xs">Odustani</button>
+            </span>
+          ) : (
+            <button type="button" disabled={pending} onClick={() => setConfirmDelete(true)} className="btn-xs inline-flex items-center rounded-[9px] px-3 font-semibold text-red-text hover:bg-red/10">Izbriši</button>
+          )}
         </div>
         {waiting ? (
           <button type="button" disabled={pending} onClick={() => start(async () => { await resolveFlags(item.id, 'restore'); setGone(true); })} className="btn-primary btn-xs">Vrati u trening</button>
