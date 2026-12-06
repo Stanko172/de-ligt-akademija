@@ -23,6 +23,8 @@ type AiOut = {
   explanation: string;
   options: string[];
   correct_option: number;
+  /** asocijacija: rješenja stupaca A–D */
+  solutions?: string[];
 };
 
 const SCHEMA = {
@@ -51,7 +53,7 @@ Ne izmišljaj činjenice. Piši na hrvatskom.`;
 
 /** Ono što se pamti da se AI izmjena može vratiti. */
 function snapshot(q: Question) {
-  return { prompt: q.prompt, answer: q.answer, accepted: q.accepted, explanation: q.explanation, options: q.options, correct_option: q.correct_option, status: q.status, quality: q.quality ?? null };
+  return { prompt: q.prompt, answer: q.answer, accepted: q.accepted, explanation: q.explanation, options: q.options, correct_option: q.correct_option, list_items: q.list_items, status: q.status, quality: q.quality ?? null };
 }
 
 /**
@@ -83,6 +85,11 @@ export async function aiEditQuestion(questionId: number, feedback: string): Prom
     explanation: out.explanation.trim() || null,
     options: isAbc ? out.options : q.options,
     correct_option: isAbc && out.correct_option >= 0 ? out.correct_option : q.correct_option,
+    // asocijacija: ako je AI promijenio stupce, mijenja i njihova rješenja
+    list_items:
+      q.format === 'Asocijacija' && out.solutions?.filter((x) => x.trim()).length === (q.list_items?.length || 4)
+        ? out.solutions.map((a, k) => ({ answer: a.trim(), accepted: normalize(a) === normalize(q.list_items?.[k]?.answer ?? '') ? (q.list_items?.[k]?.accepted ?? []) : [] }))
+        : q.list_items,
   };
   // karijera: ako je AI promijenio igrača, tablicu (klubovi, nastupi, golovi, reprezentacija) uzmi s Wikipedije
   if (q.format === 'Karijera' && normalize(next.answer) !== normalize(q.answer)) {
@@ -91,7 +98,7 @@ export async function aiEditQuestion(questionId: number, feedback: string): Prom
     next.prompt = careerPrompt(c);
   }
   // nova verzija prolazi istu provjeru činjenica kao generator
-  const [f] = await factCheck([{ ...next, format: q.format, list_items: q.list_items, lineup: (q as Question & { lineup?: FactInput['lineup'] }).lineup ?? null }]);
+  const [f] = await factCheck([{ ...next, format: q.format, list_items: next.list_items, lineup: (q as Question & { lineup?: FactInput['lineup'] }).lineup ?? null }]);
   if (f?.verdict === 'netocno') return { action: 'keep', note: `Prerada nije prošla provjeru činjenica (${f.problem}) – pitanje je ostalo isto.`, before, after: before, rejected: true };
   if (f?.verdict === 'ispravljeno') {
     next.prompt = f.prompt || next.prompt;
@@ -163,12 +170,14 @@ export async function processOpenFlags(questionId: number): Promise<RewriteResul
  * Odgovor je JSON između <odluka> i </odluka>.
  */
 async function editWithWeb(q: Question, feedback: string, system: string): Promise<AiOut> {
+  // pretraga weba je najskuplji dio – samo kad uputa traži provjeru, izvor ili nešto aktualno
+  const web = /provjer|izvor|toč|netoč|kriv|vijest|pretra|web|aktualn|danas|ove godine|sezon|202[4-9]/i.test(feedback);
   const messages: Anthropic.MessageParam[] = [
     {
       role: 'user',
       content: `Pitanje [${q.format}]:
 ${q.prompt}
-${q.options?.length ? `Opcije: ${q.options.join(' | ')} (točna: ${q.correct_option})\n` : ''}Odgovor: ${q.answer}
+${q.options?.length ? `Opcije: ${q.options.join(' | ')} (točna: ${q.correct_option})\n` : ''}${q.format === 'Asocijacija' && q.list_items?.length ? `Rješenja stupaca A–D: ${q.list_items.map((x) => x.answer).join(' | ')}\n` : ''}Odgovor: ${q.answer}
 Varijante: ${q.accepted.join(', ') || '–'}
 Objašnjenje: ${q.explanation ?? '–'}
 Izvor: ${q.source_url ?? '–'}
@@ -176,9 +185,9 @@ Izvor: ${q.source_url ?? '–'}
 Povratna informacija:
 ${feedback}
 
-Ako trebaš provjeriti ili pronaći činjenicu (ili nešto novo za pitanje), pretraži web (najviše 3 pretrage). ${q.format === 'Karijera' ? 'Kod Karijere ne pišeš tablicu: ako mijenjaš igrača, samo promijeni "answer" (tablicu aplikacija uzme s Wikipedije).' : ''}
+${web ? 'Ako trebaš provjeriti ili pronaći činjenicu, pretraži web (najviše 2 pretrage).' : 'Radi iz svog znanja; ne izmišljaj činjenice.'} ${q.format === 'Asocijacija' ? 'Kod Asocijacije zadrži zapis "A: pojam · pojam · pojam · pojam" (4 stupca po 4 pojma) i u "solutions" vrati 4 rješenja stupaca A–D (i kad ih ne mijenjaš).' : ''} ${q.format === 'Karijera' ? 'Kod Karijere ne pišeš tablicu: ako mijenjaš igrača, samo promijeni "answer" (tablicu aplikacija uzme s Wikipedije).' : ''}
 Na kraju vrati SAMO JSON između <odluka> i </odluka>:
-{"action": "rewrite|archive|keep", "note": "jedna rečenica: što si napravio i zašto", "prompt": "...", "answer": "...", "accepted": [], "explanation": "...", "options": [], "correct_option": -1}
+{"action": "rewrite|archive|keep", "note": "jedna rečenica: što si napravio i zašto", "prompt": "...", "answer": "...", "accepted": [], "explanation": "...", "options": [], "correct_option": -1, "solutions": []}
 (kod keep/archive ponovi staro pitanje; options i correct_option samo za ABC)`,
     },
   ];
@@ -187,12 +196,12 @@ Na kraju vrati SAMO JSON između <odluka> i </odluka>:
     const res = await ai()
       .messages.stream({
         model: MODELS.extract,
-        max_tokens: 24000,
+        max_tokens: 16000,
         system,
         messages,
         thinking: { type: 'adaptive' },
-        output_config: { effort: 'medium' },
-        tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 3 }],
+        output_config: { effort: 'low' },
+        ...(web ? { tools: [{ type: 'web_search_20250305' as const, name: 'web_search' as const, max_uses: 2 }] } : {}),
       })
       .finalMessage();
     text = res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
@@ -211,5 +220,6 @@ Na kraju vrati SAMO JSON između <odluka> i </odluka>:
     explanation: String(o.explanation ?? q.explanation ?? ''),
     options: Array.isArray(o.options) ? o.options.map(String) : [],
     correct_option: typeof o.correct_option === 'number' ? o.correct_option : -1,
+    solutions: Array.isArray(o.solutions) ? o.solutions.map(String) : undefined,
   };
 }
