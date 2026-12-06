@@ -11,7 +11,7 @@ import { EmptyState, PageHeader, Pill, SectionTitle } from '../_components/ui';
 export const maxDuration = 120;
 
 const PER = 15;
-const MAX_RULES = 70;
+const MAX_RULES = 50;
 
 const SOURCE: Record<string, { label: string; tone: 'warn' | 'info' | 'bad' | 'neutral' | 'ok' }> = {
   flag: { label: 'Prijava iz treninga', tone: 'warn' },

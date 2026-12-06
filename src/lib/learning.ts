@@ -72,7 +72,7 @@ const SCHEMA = {
   additionalProperties: false,
   required: ['rules', 'summary'],
   properties: {
-    rules: { type: 'array', items: { type: 'string' }, description: 'cijeli novi popis naučenih pravila, kratko i konkretno, najviše 70' },
+    rules: { type: 'array', items: { type: 'string' }, description: 'cijeli novi popis naučenih pravila, kratko i konkretno, najviše 50' },
     summary: { type: 'string', description: 'jedna rečenica: što je novo naučeno' },
   },
 };
@@ -120,7 +120,7 @@ NOVE POVRATNE INFORMACIJE:
 ${fresh.map((f) => describe(f as never)).join('\n\n')}`,
   });
 
-  const rules = out.rules.map((r) => r.trim()).filter(Boolean).slice(0, 70);
+  const rules = out.rules.map((r) => r.trim()).filter(Boolean).slice(0, 50);
   const oldSet = new Set((active ?? []).map((r) => r.rule));
   const changed = rules.length !== oldSet.size || rules.some((r) => !oldSet.has(r));
   if (changed) {
