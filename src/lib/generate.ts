@@ -142,6 +142,8 @@ function clean(raw: Partial<Generated>, topic: string): Generated | null {
   if (format === 'Transfer put') return null;
   if (format === 'Postava' && !lineOk) return null;
   if (format === 'Slika' && !raw.image_wiki) return null;
+  // nabrajanje: 3–7 stavki (8+ je preteško)
+  if ((format === 'Nabrajanje' || format === 'Damoklov mač') && Array.isArray(raw.list_items) && (raw.list_items.length < 3 || raw.list_items.length > 7)) return null;
   const columns = Array.isArray(raw.columns) ? raw.columns.filter((c) => c?.solution && Array.isArray(c.terms) && c.terms.filter(Boolean).length === 4) : [];
   if (format === 'Asocijacija' && columns.length !== 4) return null;
   const topics = (raw.topics ?? []).filter((t) => (TOPICS as readonly string[]).includes(t));
@@ -268,7 +270,7 @@ FORMATI (kako točno napisati svaki):
   · Grb kluba (najčešće): klub "srednje poznatosti" – ni velikan ni potpuni anonimac (npr. Samsunspor, Sirius, Carlisle United, južnoamerički klubovi srednjeg ranga, manji klubovi iz HR/BiH, Ukrajine, Skandinavije). Klubovi poput Parme, Werdera, Kaiserslauterna ili Alavésa su PRELAGANI. "image_wiki" = članak o klubu. Prompt je samo "Čiji je ovo grb?" – bez pomoćne činjenice. Odgovor = klub.
   · Stadion snimljen izvana/iz zraka: "image_wiki" = članak o stadionu. Odgovor NIJE ime stadiona nego klub koji tu igra ili grad. Prompt samo "Čiji je ovo stadion?" ili "U kojem je gradu ovaj stadion?".
   Ime u promptu nikad ne smije otkriti odgovor; ako je ime napisano na samoj slici (npr. u grbu), aplikacija ga sama zacrni.
-- Damoklov mač / Nabrajanje: "list_items": sve točne stavke; kod Damoklovog mača "revealed_item" je jedna otkrivena.
+- Damoklov mač / Nabrajanje: "list_items": sve točne stavke – NAJVIŠE 7 (najbolje 4–6, najmanje 3); kod Damoklovog mača "revealed_item" je jedna otkrivena (najopskurnija). Igrač s 10 klubova nije za Damoklov mač – suzi (npr. "klubovi u Italiji") ili izaberi drugog.
 - Asocijacija (kao na pub kvizu): "columns": točno 4 stupca, svaki {"terms": [4 pojma, najteži prvi], "solution": "rješenje stupca", "accepted": []}; 4 rješenja stupaca zajedno vode do konačnog rješenja, koje je "answer" (manje poznat igrač). Rješenje stupca nikad nije napisano među njegovim pojmovima. "prompt": "Asocijacija".
 
 Na kraju vrati SAMO JSON niz između <pitanja> i </pitanja>. Svaki element:

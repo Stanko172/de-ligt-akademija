@@ -73,9 +73,9 @@ Sažetak tri kruga ocjenjivanja (probni set, Set 2, Set 3). Ovo je recept za dob
 - Rješenje stupca **ne mora biti klub**: može biti nadimak, događaj, rekord ili pojam (npr. "Najbrži gol", "Super Bosko").
 - Unutar stupca idu prvo najteži pojmovi.
 
-## Damoklov mač
+## Damoklov mač i Nabrajanje
 
-- 6–11 stavki, otkrivena stavka je najopskurnija.
+- 3–7 stavki, najbolje 4–6; s 8 i više je preteško. Otkrivena stavka je najopskurnija.
 
 ## Teme
 

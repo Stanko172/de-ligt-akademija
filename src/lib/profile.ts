@@ -5,7 +5,7 @@ export const PROFILE = `Profil ekipe (iz njihovih ocjena):
 - Preteško: suci, nabrajanja s 10+ stavki, opskurni detalji bez traga.
 - Bez golih brojeva (broj dresa, bodovi) – pitaj za osobu ili događaj.
 - Asocijacija: konačno rješenje je igrač; rješenje stupca nikad nije napisano u tom stupcu; rješenje stupca ne mora biti klub (nadimak, rekord, događaj); najteži pojmovi prvi.
-- Damoklov mač: 6–11 stavki, otkrivena je najopskurnija.
+- Damoklov mač i Nabrajanje: 3–7 stavki (najbolje 4–6), otkrivena je najopskurnija; 8+ je preteško.
 - Jedan jak trag je dovoljan; ne gomilaj tragove od kojih svaki sam otkriva odgovor.
 - Dobro: anegdote i rekordi s pričom, ABC s pametnim mamcem, "zadnji prije…". Uljez s legendama kluba je prelagan, uljez bez sidra pretežak.
 - Asocijacija završava manje poznatim igračem (ne Prosinečki, Džeko, Rakitić).
