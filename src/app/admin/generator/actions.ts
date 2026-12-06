@@ -88,8 +88,12 @@ export async function processPendingBadges(): Promise<{ done: number; failed: st
       const title = decodeURIComponent(q.source_url.split('/wiki/')[1] ?? '').replace(/_/g, ' ');
       const why: string[] = [];
       const r = await wikiImage(title);
-      if ('urls' in r) {
-        for (const [c, url] of r.urls.entries()) {
+      // moderni grbovi na Wikipediji uglavnom nisu slobodne licence – za ručno odabrane klubove uzmi i glavnu sliku članka
+      const any = await articleImage(title);
+      const urls = [...('urls' in r ? r.urls : []), ...(any && !('urls' in r && r.urls.includes(any)) ? [any] : [])];
+      if (!('urls' in r)) why.push(r.why);
+      if (urls.length) {
+        for (const [c, url] of urls.entries()) {
           try {
             const h = await hideAnswerInImage(url, q.answer, `grb-${q.id}-${c}`, 'grb');
             if ('rejected' in h) {
@@ -103,9 +107,22 @@ export async function processPendingBadges(): Promise<{ done: number; failed: st
             why.push(e instanceof Error ? e.message : 'greška');
           }
         }
-      } else why.push(r.why);
+      }
       failed.push(`${q.answer}: ${[...new Set(why)].join(' · ')}`);
     }),
   );
   return { done, failed };
+}
+
+/** Glavna slika članka na engleskoj Wikipediji (bilo koja licenca), u najvećoj dostupnoj veličini do 1200 px. */
+async function articleImage(title: string): Promise<string | null> {
+  try {
+    const url = `https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=1200&pilicense=any&titles=${encodeURIComponent(title)}`;
+    const res = await fetch(url, { headers: { 'user-agent': 'DeLigtAkademija/1.0 (https://de-ligt-akademija.vercel.app; kviz trening)' }, signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return null;
+    const j = (await res.json()) as { query?: { pages?: { thumbnail?: { source?: string } }[] } };
+    return j.query?.pages?.[0]?.thumbnail?.source?.split('?')[0] ?? null;
+  } catch {
+    return null;
+  }
 }
