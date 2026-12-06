@@ -25,7 +25,13 @@ type AiOut = {
   correct_option: number;
   /** asocijacija: rješenja stupaca A–D */
   solutions?: string[];
+  /** postava: imena 2–3 igrača koje skrivamo */
+  hidden?: string[];
+  /** nabrajanje / Damoklov mač: cijeli novi popis stavki */
+  items?: string[];
 };
+
+type Lineup = { title?: string; formation: string; players: { name: string; number?: number; hidden?: boolean }[] };
 
 const SCHEMA = {
   type: 'object',
@@ -53,7 +59,7 @@ Ne izmišljaj činjenice. Piši na hrvatskom.`;
 
 /** Ono što se pamti da se AI izmjena može vratiti. */
 function snapshot(q: Question) {
-  return { prompt: q.prompt, answer: q.answer, accepted: q.accepted, explanation: q.explanation, options: q.options, correct_option: q.correct_option, list_items: q.list_items, status: q.status, quality: q.quality ?? null };
+  return { prompt: q.prompt, answer: q.answer, accepted: q.accepted, explanation: q.explanation, options: q.options, correct_option: q.correct_option, list_items: q.list_items, lineup: (q as Question & { lineup?: unknown }).lineup ?? null, status: q.status, quality: q.quality ?? null };
 }
 
 /**
@@ -91,6 +97,26 @@ export async function aiEditQuestion(questionId: number, feedback: string): Prom
         ? out.solutions.map((a, k) => ({ answer: a.trim(), accepted: normalize(a) === normalize(q.list_items?.[k]?.answer ?? '') ? (q.list_items?.[k]?.accepted ?? []) : [] }))
         : q.list_items,
   };
+  // postava: vrsta ostaje postava; AI smije samo promijeniti tekst i koje (2–3) igrače skrivamo
+  let lineup = (q as Question & { lineup?: Lineup | null }).lineup ?? null;
+  if (q.format === 'Postava' && lineup) {
+    const names = new Map(lineup.players.map((p) => [normalize(p.name), p.name]));
+    const hidden = (out.hidden ?? []).map((h) => names.get(normalize(h))).filter((x): x is string => !!x);
+    if (hidden.length >= 2 && hidden.length <= 3) {
+      lineup = { ...lineup, players: lineup.players.map((p) => ({ ...p, hidden: hidden.includes(p.name) })) };
+      next.list_items = hidden.map((h) => ({ answer: h, accepted: [h.split(' ').at(-1)!].filter((x) => x !== h) }));
+      next.answer = hidden.join(', ');
+    } else {
+      // bez valjanog izbora skrivenih igrača odgovor ostaje isti (postava i tekst ne smiju se razići)
+      next.answer = q.answer;
+      next.list_items = q.list_items;
+    }
+  }
+  // nabrajanje / Damoklov mač: novi popis stavki ako ga je AI dao
+  if ((q.format === 'Nabrajanje' || q.format === 'Damoklov mač') && (out.items?.filter((x) => x.trim()).length ?? 0) >= 2) {
+    next.list_items = out.items!.filter((x) => x.trim()).map((a) => ({ answer: a.trim(), accepted: [] }));
+    next.answer = next.list_items.map((x) => x.answer).join(', ');
+  }
   // karijera: ako je AI promijenio igrača, tablicu (klubovi, nastupi, golovi, reprezentacija) uzmi s Wikipedije
   if (q.format === 'Karijera' && normalize(next.answer) !== normalize(q.answer)) {
     const c = await wikiCareer(next.answer).catch(() => null);
@@ -98,7 +124,7 @@ export async function aiEditQuestion(questionId: number, feedback: string): Prom
     next.prompt = careerPrompt(c);
   }
   // nova verzija prolazi istu provjeru činjenica kao generator
-  const [f] = await factCheck([{ ...next, format: q.format, list_items: next.list_items, lineup: (q as Question & { lineup?: FactInput['lineup'] }).lineup ?? null }]);
+  const [f] = await factCheck([{ ...next, format: q.format, list_items: next.list_items, lineup }]);
   if (f?.verdict === 'netocno') return { action: 'keep', note: `Prerada nije prošla provjeru činjenica (${f.problem}) – pitanje je ostalo isto.`, before, after: before, rejected: true };
   if (f?.verdict === 'ispravljeno') {
     next.prompt = f.prompt || next.prompt;
@@ -112,6 +138,7 @@ export async function aiEditQuestion(questionId: number, feedback: string): Prom
     .from('questions')
     .update({
       ...next,
+      ...(q.format === 'Postava' ? { lineup } : {}),
       quality: quality ?? q.quality ?? null,
       previous_version: snapshot(q),
       // prijavljeno pitanje se nakon popravka vraća u trening; nacrt ostaje nacrt
@@ -179,7 +206,7 @@ async function editWithWeb(q: Question, feedback: string, system: string): Promi
       role: 'user',
       content: `Pitanje [${q.format}]:
 ${q.prompt}
-${q.options?.length ? `Opcije: ${q.options.join(' | ')} (točna: ${q.correct_option})\n` : ''}${q.format === 'Asocijacija' && q.list_items?.length ? `Rješenja stupaca A–D: ${q.list_items.map((x) => x.answer).join(' | ')}\n` : ''}Odgovor: ${q.answer}
+${q.options?.length ? `Opcije: ${q.options.join(' | ')} (točna: ${q.correct_option})\n` : ''}${q.format === 'Asocijacija' && q.list_items?.length ? `Rješenja stupaca A–D: ${q.list_items.map((x) => x.answer).join(' | ')}\n` : ''}${q.format === 'Postava' && (q as Question & { lineup?: Lineup | null }).lineup ? `Postava (${(q as Question & { lineup?: Lineup }).lineup!.title ?? ''}): ${(q as Question & { lineup?: Lineup }).lineup!.players.map((p) => `${p.number ?? '?'} ${p.name}${p.hidden ? ' [skriven]' : ''}`).join(', ')}\n` : ''}${(q.format === 'Nabrajanje' || q.format === 'Damoklov mač') && q.list_items?.length ? `Stavke: ${q.list_items.map((x) => x.answer).join(' | ')}\n` : ''}Odgovor: ${q.answer}
 Varijante: ${q.accepted.join(', ') || '–'}
 Objašnjenje: ${q.explanation ?? '–'}
 Izvor: ${q.source_url ?? '–'}
@@ -187,9 +214,9 @@ Izvor: ${q.source_url ?? '–'}
 Povratna informacija:
 ${feedback}
 
-${web ? 'Ako trebaš provjeriti ili pronaći činjenicu, pretraži web (najviše 2 pretrage).' : 'Radi iz svog znanja; ne izmišljaj činjenice.'} ${q.format === 'Asocijacija' ? 'Kod Asocijacije zadrži zapis "A: pojam · pojam · pojam · pojam" (4 stupca po 4 pojma) i u "solutions" vrati 4 rješenja stupaca A–D (i kad ih ne mijenjaš).' : ''} ${q.format === 'Karijera' ? 'Kod Karijere ne pišeš tablicu: ako mijenjaš igrača, samo promijeni "answer" (tablicu aplikacija uzme s Wikipedije).' : ''}
+${web ? 'Ako trebaš provjeriti ili pronaći činjenicu, pretraži web (najviše 2 pretrage).' : 'Radi iz svog znanja; ne izmišljaj činjenice.'} VRSTA PITANJA (${q.format}) SE NE MIJENJA. ${q.format === 'Postava' ? 'Kod Postave pitanje ostaje "tko nedostaje u postavi": smiješ promijeniti tekst i izabrati koje igrače skrivamo – u "hidden" vrati imena 2–3 igrača iz postave (točno kako pišu), izbalansirano: barem jedan lakši i jedan teži.' : ''} ${q.format === 'Nabrajanje' || q.format === 'Damoklov mač' ? 'Ako mijenjaš popis, u "items" vrati cijeli novi popis stavki.' : ''} ${q.format === 'Asocijacija' ? 'Kod Asocijacije zadrži zapis "A: pojam · pojam · pojam · pojam" (4 stupca po 4 pojma) i u "solutions" vrati 4 rješenja stupaca A–D (i kad ih ne mijenjaš).' : ''} ${q.format === 'Karijera' ? 'Kod Karijere ne pišeš tablicu: ako mijenjaš igrača, samo promijeni "answer" (tablicu aplikacija uzme s Wikipedije).' : ''}
 Na kraju vrati SAMO JSON između <odluka> i </odluka>:
-{"action": "rewrite|archive|keep", "note": "jedna rečenica: što si napravio i zašto", "prompt": "...", "answer": "...", "accepted": [], "explanation": "...", "options": [], "correct_option": -1, "solutions": []}
+{"action": "rewrite|archive|keep", "note": "jedna rečenica: što si napravio i zašto", "prompt": "...", "answer": "...", "accepted": [], "explanation": "...", "options": [], "correct_option": -1, "solutions": [], "hidden": [], "items": []}
 (kod keep/archive ponovi staro pitanje; options i correct_option samo za ABC)`,
     },
   ];
@@ -223,5 +250,7 @@ Na kraju vrati SAMO JSON između <odluka> i </odluka>:
     options: Array.isArray(o.options) ? o.options.map(String) : [],
     correct_option: typeof o.correct_option === 'number' ? o.correct_option : -1,
     solutions: Array.isArray(o.solutions) ? o.solutions.map(String) : undefined,
+    hidden: Array.isArray(o.hidden) ? o.hidden.map(String) : undefined,
+    items: Array.isArray(o.items) ? o.items.map(String) : undefined,
   };
 }
