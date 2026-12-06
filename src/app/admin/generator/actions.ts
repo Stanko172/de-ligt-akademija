@@ -62,3 +62,50 @@ export async function toggleAutoGenerate(on: boolean) {
   revalidatePath('/admin/generator');
   return on;
 }
+
+/**
+ * Ručno dodani grbovi („Čiji je ovo grb?”) čekaju kao skice bez slike: za svaki uzmi slobodnu sliku s Wikipedije/Commonsa,
+ * zacrni ime kluba na njoj i objavi pitanje. Ako se ime ne da sakriti, pitanje ostaje skica s razlogom u bilješci.
+ */
+export async function processPendingBadges(): Promise<{ done: number; failed: string[] }> {
+  const { wikiImage } = await import('@/lib/generate');
+  const { hideAnswerInImage } = await import('@/lib/images');
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  await requireAdmin();
+  const admin = createAdminClient();
+  const { data } = await admin
+    .from('questions')
+    .select('id, answer, source_url')
+    .eq('format', 'Slika')
+    .eq('status', 'draft')
+    .is('image_url', null)
+    .like('source_url', 'https://en.wikipedia.org/wiki/%')
+    .limit(15);
+  const failed: string[] = [];
+  let done = 0;
+  await Promise.all(
+    (data ?? []).map(async (q: { id: number; answer: string; source_url: string }) => {
+      const title = decodeURIComponent(q.source_url.split('/wiki/')[1] ?? '').replace(/_/g, ' ');
+      const why: string[] = [];
+      const r = await wikiImage(title);
+      if ('urls' in r) {
+        for (const [c, url] of r.urls.entries()) {
+          try {
+            const h = await hideAnswerInImage(url, q.answer, `grb-${q.id}-${c}`, 'grb');
+            if ('rejected' in h) {
+              why.push(h.rejected);
+              continue;
+            }
+            await admin.from('questions').update({ image_url: h.url, status: 'active', published_at: new Date().toISOString() }).eq('id', q.id);
+            done++;
+            return;
+          } catch (e) {
+            why.push(e instanceof Error ? e.message : 'greška');
+          }
+        }
+      } else why.push(r.why);
+      failed.push(`${q.answer}: ${[...new Set(why)].join(' · ')}`);
+    }),
+  );
+  return { done, failed };
+}

@@ -181,7 +181,7 @@ function clean(raw: Partial<Generated>, topic: string): Generated | null {
 }
 
 /** Slobodna slika (Wikimedia Commons) za članak na Wikipediji – samo slobodne licence. Vraća URL ili razlog zašto nema. */
-async function wikiImage(title: string): Promise<{ urls: string[] } | { why: string }> {
+export async function wikiImage(title: string): Promise<{ urls: string[] } | { why: string }> {
   const whys: string[] = [];
   const urls: string[] = [];
   for (const lang of ['en', 'hr']) {

@@ -5,6 +5,7 @@ import { resumeIfStalled, weeklyPlan } from '@/lib/generate';
 import { headers } from 'next/headers';
 import type { RunView } from './actions';
 import { isAutoGenerate } from '@/lib/settings';
+import { BadgeButton } from './BadgeButton';
 import { AutoToggle } from './AutoToggle';
 import { GeneratorPanel } from './GeneratorPanel';
 import { LogDialog } from './LogDialog';
@@ -27,6 +28,7 @@ export default async function Generator({ searchParams }: { searchParams: Promis
     supabase.from('questions').select('id', { count: 'exact', head: true }).eq('origin', 'generated').eq('status', 'draft'),
     weeklyPlan(),
   ]);
+  const { count: badges } = await supabase.from('questions').select('id', { count: 'exact', head: true }).eq('format', 'Slika').eq('status', 'draft').is('image_url', null);
   const rows = (runs ?? []) as RunView[];
   // zaglavljeni krug (Vercel izgubio poziv između koraka) nastavi se čim otvoriš stranicu
   if (running) {
@@ -45,6 +47,7 @@ export default async function Generator({ searchParams }: { searchParams: Promis
         description={<>Jednom tjedno AI napiše oko 50 pitanja, ravnomjerno po temama (više tamo gdje ih fali). Oko 14 nastaje istraživanjem na webu (vijesti, intervjui, priče o igračima), ostalo iz njegova znanja – uključujući karijere, postave i slike. Duplikati se izbacuju, jači model provjerava svaku činjenicu, a AI urednik na kraju preradi ili makne ono što nije taman. Drži se recepta i <Link href="/admin/pamcenje">naučenih pravila</Link>. Ručno možeš zadati svoju uputu, vrste pitanja i temu.</>}
       />
 
+      <BadgeButton pending={badges ?? 0} />
       <AutoToggle initial={await isAutoGenerate()} />
       <GeneratorPanel initial={running ?? null} />
 
