@@ -117,6 +117,7 @@ export function ReviewCard({ item }: { item: ReviewItem }) {
             <>
               {item.prev && <button type="button" disabled={pending} onClick={() => start(() => restoreQuestionVersion(item.id))} className="btn-ghost btn-xs">↺ Vrati staro</button>}
               {!askOpen && <button type="button" disabled={pending} onClick={() => setAskOpen(true)} className="btn-ghost btn-xs">✦ Reci AI-ju</button>}
+              <button type="button" disabled={pending} onClick={() => start(async () => { await resolveFlags(item.id, 'archive'); await markFlagsReviewed(item.id); setGone(true); })} className="btn-ghost btn-xs">Arhiviraj</button>
             </>
           )}
           <Link href={`/admin/pitanja/${item.id}?back=/admin/prijave`} className="btn-ghost btn-xs">Uredi</Link>
