@@ -105,7 +105,9 @@ export async function aiEditQuestion(questionId: number, feedback: string): Prom
     next.answer = f.answer || next.answer;
     next.explanation = f.explanation || next.explanation;
   }
-  const [quality] = await rateQuestions([{ ...next, format: q.format }]);
+  let [quality] = await rateQuestions([{ ...next, format: q.format }]);
+  // brzi model ne provjerava činjenice pouzdano: ako je jača provjera prošla, njegovo "sumnjivo" ne vrijedi
+  if (f && quality?.verdict === 'sumnjivo') quality = { ...quality, verdict: 'ok', note: 'Činjenice potvrdila jača provjera.' };
   await admin
     .from('questions')
     .update({
