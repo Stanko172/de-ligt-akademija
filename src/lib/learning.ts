@@ -128,5 +128,8 @@ ${fresh.map((f) => describe(f as never)).join('\n\n')}`,
     if (rules.length) await admin.from('ai_rules').insert(rules.map((rule) => ({ rule })));
   }
   await admin.from('ai_feedback').update({ processed_at: new Date().toISOString() }).in('id', fresh.map((f) => f.id));
-  return { learned: fresh.length, summary: changed ? out.summary : 'Pravila su ostala ista.' };
+  const result = { learned: fresh.length, summary: changed ? out.summary : 'Pravila su ostala ista.' };
+  // zadnje učenje se pamti da ga AI pamćenje može prikazati
+  await admin.from('app_settings').upsert({ key: 'last_learning', value: { ...result, at: new Date().toISOString() }, updated_at: new Date().toISOString() });
+  return result;
 }
