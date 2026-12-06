@@ -27,7 +27,7 @@ export function FlagQuestion({ questionId }: { questionId: number }) {
   if (state === 'sent') {
     return (
       <p role="status" className="animate-enter text-[13px] text-muted">
-        {toAi ? 'Poslano AI-ju, on će to riješiti.' : 'Hvala, javljeno.'}
+        {toAi ? 'Poslano AI-ju, on će to riješiti.' : 'Hvala, javljeno. Admin će pogledati.'}
       </p>
     );
   }
@@ -58,7 +58,7 @@ export function FlagQuestion({ questionId }: { questionId: number }) {
         ))}
       </div>
       {reason && (
-        <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} placeholder={reason === 'netocno' ? 'Što je točno? Prijedlog za AI (nije obavezno)' : 'Prijedlog za AI, npr. "pitaj za vratara umjesto strijelca" (nije obavezno)'} className="field bg-surface text-[15px]" aria-label="Prijedlog" />
+        <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} placeholder={reason === 'netocno' ? 'Što je točno? (nije obavezno)' : 'Prijedlog, npr. "pitaj za vratara umjesto strijelca" (nije obavezno)'} className="field bg-surface text-[15px]" aria-label="Prijedlog" />
       )}
       <div className="flex gap-2">
         <button type="button" onClick={() => setOpen(false)} className="btn-ghost btn-sm">Odustani</button>

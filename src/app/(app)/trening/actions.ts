@@ -1,13 +1,11 @@
 'use server';
 
-import { after } from 'next/server';
 import { getMe } from '@/lib/auth';
 import { normalize } from '@/lib/answers';
 import { listVerdict, localCheck, type Verdict } from '@/lib/check';
 import { QUESTION_FIELDS, type Question } from '@/lib/data';
 import { FLAG_REASONS, type FlagReason } from '@/lib/flags';
 import { judge } from '@/lib/judge';
-import { processOpenFlags } from '@/lib/rewrite';
 import { applyResult, type Result, type ReviewState } from '@/lib/srs';
 import { createAdminClient } from '@/lib/supabase/admin';
 
@@ -86,11 +84,11 @@ export async function flagQuestion(questionId: number, reason: FlagReason, note?
   );
   if (error) throw new Error(error.message);
 
-  // svaka prijava odmah ide AI-ju; dok ne odluči, pitanje je izvan treninga
+  // prijava čeka admina (on odluči: sam, AI-jem ili arhiva) – AI se ne pokreće sam da ne troši tokene.
+  // Dok admin ne odluči, pitanje je izvan treninga.
   const admin = createAdminClient();
   await admin.from('questions').update({ status: 'flagged' }).eq('id', questionId).eq('status', 'active');
-  after(() => processOpenFlags(questionId));
-  return { hidden: true, sentToAi: true };
+  return { hidden: true, sentToAi: false };
 }
 
 /** Spremi rezultat i pomakni raspored ponavljanja. Klijent ovo zove u pozadini. */

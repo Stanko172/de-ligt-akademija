@@ -43,7 +43,7 @@ export default async function Prijave({ searchParams }: { searchParams: Promise<
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader title="Prijave" description="AI sam rješava prijavljena pitanja. Pogledaj što je napravio i klikni „U redu”." />
+      <PageHeader title="Prijave" description="Prijavljena pitanja čekaju tebe i dok ne odlučiš nisu u treningu. Popravi ih sam (Uredi), pošalji AI-ju, vrati u trening, arhiviraj ili izbriši." />
 
       {!!open?.length && (
         <section className="flex flex-col gap-3">
