@@ -354,6 +354,30 @@ async function rememberRemoval(id: number, userId: string, note: string) {
   if (q) await recordFeedback({ source: 'admin_remove', questionId: id, userId, note, before: q });
 }
 
+/** Admin se ne slaže s AI ocjenom (npr. "preteško"): oznaka nestaje, pitanje ide u trening, a AI to zapamti kao pouku. */
+export async function approveQuality(id: number) {
+  const me = await requireAdmin();
+  const admin = createAdminClient();
+  const { data: q } = await admin.from('questions').select('prompt,answer,format,status,quality').eq('id', id).maybeSingle();
+  if (!q) return;
+  const was = (q.quality as { verdict?: string; note?: string } | null) ?? null;
+  await admin
+    .from('questions')
+    .update({ quality: { verdict: 'ok', note: 'Admin: dobro je.', checked_at: new Date().toISOString() }, ...(q.status === 'draft' || q.status === 'flagged' ? { status: 'active', published_at: new Date().toISOString() } : {}) })
+    .eq('id', id);
+  if (was?.verdict && was.verdict !== 'ok') {
+    await recordFeedback({
+      source: 'admin_edit',
+      questionId: id,
+      userId: me.profile.id,
+      reason: was.verdict,
+      note: `Admin se ne slaže s AI ocjenom "${was.verdict}" – pitanje je dobro kakvo jest. (AI je napisao: ${was.note ?? '–'})`,
+      before: { prompt: q.prompt, answer: q.answer, format: q.format },
+    });
+  }
+  revalidateQuestionViews();
+}
+
 export async function deleteQuestion(id: number) {
   const me = await requireAdmin();
   await rememberRemoval(id, me.profile.id, 'Admin je izbrisao pitanje');

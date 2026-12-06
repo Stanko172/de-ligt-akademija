@@ -2,10 +2,10 @@
 
 import Link from 'next/link';
 import { useState, useTransition } from 'react';
-import { aiRewriteQuestion, deleteQuestion, restoreQuestionVersion, setStatusFromList } from '../actions';
+import { aiRewriteQuestion, approveQuality, deleteQuestion, restoreQuestionVersion, setStatusFromList } from '../actions';
 
 /** Sve radnje nad jednim pitanjem: AI preformulacija s uputom, ručno uređivanje, u trening / makni, vrati staru verziju, izbriši. */
-export function QuestionActions({ id, status, hasPrevious, back }: { id: number; status: string; hasPrevious: boolean; back: string }) {
+export function QuestionActions({ id, status, hasPrevious, back, verdict }: { id: number; status: string; hasPrevious: boolean; back: string; verdict?: string | null }) {
   const [pending, start] = useTransition();
   const [aiOpen, setAiOpen] = useState(false);
   const [instruction, setInstruction] = useState('');
@@ -36,6 +36,11 @@ export function QuestionActions({ id, status, hasPrevious, back }: { id: number;
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" disabled={pending} onClick={() => setAiOpen((o) => !o)} className="btn-ghost btn-xs">✦ Reci AI-ju</button>
+        {verdict && verdict !== 'ok' && (
+          <button type="button" disabled={pending} onClick={() => run(() => approveQuality(id))} className="btn-ghost btn-xs" title="Ne slažeš se s AI ocjenom – oznaka nestaje, pitanje ide u trening, AI to zapamti">
+            ✓ Dobro je
+          </button>
+        )}
         <Link href={`/admin/pitanja/${id}?back=${encodeURIComponent(back)}`} className="btn-ghost btn-xs">Uredi</Link>
         <Link href={`/vjezba?pitanje=${id}`} target="_blank" className="btn-ghost btn-xs">Isprobaj ↗</Link>
         {status !== 'active' ? (

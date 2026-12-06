@@ -56,7 +56,7 @@ export default async function Pitanja({ searchParams }: { searchParams: Promise<
                   {quality && <QualityBadge quality={quality} withNote={quality.verdict !== 'ok'} />}
                 </Link>
                 <div className="px-5">
-                  <QuestionActions id={q.id} status={q.status} hasPrevious={!!q.previous_version} back={`/admin/pitanja${params({})}`} />
+                  <QuestionActions id={q.id} status={q.status} hasPrevious={!!q.previous_version} back={`/admin/pitanja${params({})}`} verdict={(q.quality as { verdict?: string } | null)?.verdict} />
                 </div>
               </li>
             );

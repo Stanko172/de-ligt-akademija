@@ -66,7 +66,7 @@ export default async function RunQuestions({ params }: { params: Promise<{ id: s
               {q.explanation && <p className="text-[14px] leading-relaxed text-muted">{q.explanation}</p>}
               <QualityBadge quality={q.quality} withNote={q.quality?.verdict !== 'ok'} />
               <div className="border-t border-line pt-3">
-                <QuestionActions id={q.id} status={q.status} hasPrevious={!!q.previous_version} back={`/admin/generator/${id}`} />
+                <QuestionActions id={q.id} status={q.status} hasPrevious={!!q.previous_version} back={`/admin/generator/${id}`} verdict={(q.quality as { verdict?: string } | null)?.verdict} />
               </div>
             </li>
           );
