@@ -3,13 +3,14 @@ import { localDay } from './league';
 import { finishRun, getRun, type Run } from './solo';
 import { GRACE_MS } from './grade';
 import { createAdminClient } from './supabase/admin';
+import { normalize } from './answers';
 import { BINGO_CATS, BINGO_CELLS, BINGO_DECK, BINGO_MS } from './bingo';
 
 /**
  * Igre bez AI-ja tijekom igranja: Viša ili niža, Redoslijed, Uljez, Veze.
  * Sadržaj je u tablici game_items; točnost se provjerava odmah na serveru.
  */
-export type MiniGame = 'visanize' | 'redoslijed' | 'uljez' | 'veze' | 'bingo';
+export type MiniGame = 'visanize' | 'redoslijed' | 'uljez' | 'veze' | 'bingo' | 'lanac';
 
 const db = () => createAdminClient();
 
@@ -50,6 +51,7 @@ async function itemsById(ids: number[]): Promise<Map<number, Record<string, unkn
 }
 
 export async function pickMiniContent(game: MiniGame, forDuel = false): Promise<number[]> {
+  if (game === 'lanac') return chainPairs(await items('bingo'));
   const all = await items(game);
   if (game === 'visanize') {
     // jedna kategorija po igri, nasumičan niz
@@ -440,4 +442,149 @@ export async function bingoMove(userId: string, runId: number, pos: number, cell
   }
   await db().from('solo_runs').update({ state, score, current_index: next, q_started_at: null }).eq('id', runId).eq('current_index', pos);
   return { ...(await bingoView(userId, runId))!, record: false };
+}
+
+// ───────────────────────── Lanac ─────────────────────────
+// Poveži dva igrača preko igrača koji su igrali u istom klubu. question_ids = [start1, cilj1, start2, cilj2, start3, cilj3]
+
+export const CHAIN_ROUNDS = 3;
+export const CHAIN_MS = 60000;
+export const CHAIN_MAX = 5;
+
+const clubsOf = (p?: Record<string, unknown>) => tagsOf(p).filter((t) => t.startsWith('club:'));
+const clubLabel = (key: string) => BINGO_CATS.find((c) => c.key === key)?.label ?? key;
+const shared = (a?: Record<string, unknown>, b?: Record<string, unknown>) => clubsOf(a).filter((c) => clubsOf(b).includes(c));
+
+/** BFS: najkraći put (broj koraka) između dva igrača. */
+function chainDist(all: Item[], from: number, to: number) {
+  const by = new Map(all.map((i) => [i.id, i]));
+  const prev = new Map<number, number>([[from, -1]]);
+  let frontier = [from];
+  for (let d = 1; d <= 6 && frontier.length; d++) {
+    const nxt: number[] = [];
+    for (const id of frontier) {
+      for (const it of all) {
+        if (prev.has(it.id) || !shared(by.get(id)?.payload, it.payload).length) continue;
+        prev.set(it.id, id);
+        if (it.id === to) {
+          const path = [to];
+          let c = id;
+          while (c !== -1) { path.unshift(c); c = prev.get(c)!; }
+          return { d, path };
+        }
+        nxt.push(it.id);
+      }
+    }
+    frontier = nxt;
+  }
+  return null;
+}
+
+function chainPairs(all: Item[]): number[] {
+  const withClubs = all.filter((i) => clubsOf(i.payload).length);
+  const out: number[] = [];
+  const used = new Set<number>();
+  for (let attempt = 0; attempt < 200 && out.length < CHAIN_ROUNDS * 2; attempt++) {
+    const [a, b] = shuffle(withClubs).slice(0, 2);
+    if (used.has(a.id) || used.has(b.id)) continue;
+    const r = chainDist(withClubs, a.id, b.id);
+    // 1 igrač između (lakše) ili 2 (teže) – prva runda lakša
+    const want = out.length === 0 ? [2] : [2, 3];
+    if (!r || !want.includes(r.d)) continue;
+    out.push(a.id, b.id);
+    used.add(a.id).add(b.id);
+  }
+  return out;
+}
+
+type ChainState = { chain?: number[]; results?: { points: number; path: string[]; best: string[] }[] };
+
+async function chainPool() {
+  return items('bingo');
+}
+
+export async function chainView(userId: string, runId: number) {
+  let run = await runFor(userId, runId, 'lanac');
+  if (!run) return null;
+  const pool = await chainPool();
+  const by = new Map(pool.map((i) => [i.id, i]));
+  const name = (id: number) => (by.get(id)?.payload.name as string) ?? '?';
+  const st = run.state as ChainState;
+  const rounds = Math.floor(run.question_ids.length / 2);
+  const results = st.results ?? [];
+  const done = !!run.finished_at || run.current_index >= rounds;
+  if (done) return { done: true as const, score: run.score, rounds, results, duelId: run.duel_id };
+  if (!run.q_started_at) run = await startClock(run);
+  const r = run.current_index;
+  const start = run.question_ids[r * 2];
+  const target = run.question_ids[r * 2 + 1];
+  const chain = st.chain?.length ? st.chain : [start];
+  const best = chainDist(pool.filter((i) => clubsOf(i.payload).length), start, target);
+  return {
+    done: false as const,
+    round: r,
+    rounds,
+    start: name(start),
+    target: { name: name(target) },
+    chain: chain.map((id, i) => ({ name: name(id), via: i ? shared(by.get(chain[i - 1])?.payload, by.get(id)?.payload).map(clubLabel) : [] })),
+    optimal: best ? best.d - 1 : 1,
+    names: pool.filter((i) => clubsOf(i.payload).length).map((i) => i.payload.name as string).sort((a, b) => a.localeCompare(b, 'hr')),
+    score: run.score,
+    results,
+    remainingMs: remaining(run, CHAIN_MS),
+    limitMs: CHAIN_MS,
+    duelId: run.duel_id,
+  };
+}
+
+/** typed = ime igrača · '' = odustani / isteklo vrijeme */
+export async function chainMove(userId: string, runId: number, round: number, typed: string) {
+  const run = await runFor(userId, runId, 'lanac');
+  if (!run || run.finished_at || run.current_index !== round || !run.q_started_at) return { view: await chainView(userId, runId) };
+  const pool = await chainPool();
+  const by = new Map(pool.map((i) => [i.id, i]));
+  const name = (id: number) => (by.get(id)?.payload.name as string) ?? '?';
+  const st = run.state as ChainState;
+  const start = run.question_ids[round * 2];
+  const target = run.question_ids[round * 2 + 1];
+  const chain = st.chain?.length ? [...st.chain] : [start];
+  const late = Date.now() - new Date(run.q_started_at).getTime() > CHAIN_MS + GRACE_MS;
+  const best = chainDist(pool.filter((i) => clubsOf(i.payload).length), start, target);
+  const optimal = best ? best.d - 1 : 1;
+  let solved = false;
+  let error: string | null = null;
+
+  if (!late && typed.trim()) {
+    const t = normalize(typed);
+    const hits = pool.filter((i) => normalize(i.payload.name as string) === t);
+    const loose = hits.length ? hits : pool.filter((i) => normalize(i.payload.name as string).split(' ').pop() === t || normalize(i.payload.name as string).includes(t));
+    const pick = loose.length === 1 ? loose[0] : null;
+    const last = chain[chain.length - 1];
+    if (!pick) error = loose.length > 1 ? 'Više igrača odgovara – upiši puno ime.' : 'Tog igrača nema u igri – odaberi s popisa.';
+    else if (chain.includes(pick.id)) error = `${pick.payload.name} je već u lancu.`;
+    else if (!shared(by.get(last)?.payload, pick.payload).length) error = `${pick.payload.name} i ${name(last)} nisu igrali u istom klubu.`;
+    else {
+      chain.push(pick.id);
+      if (pick.id === target) solved = true;
+      else if (shared(pick.payload, by.get(target)?.payload).length) { chain.push(target); solved = true; }
+    }
+    if (!solved) {
+      await db().from('solo_runs').update({ state: { ...st, chain } }).eq('id', runId).eq('current_index', round);
+      return { error, view: await chainView(userId, runId) };
+    }
+  }
+
+  // kraj runde: riješeno ili odustao/isteklo
+  const steps = chain.length - 2; // igrači između
+  const points = solved ? Math.max(1, CHAIN_MAX - Math.max(0, steps - optimal)) : 0;
+  const results = [...(st.results ?? []), { points, path: chain.map(name), best: best ? best.path.map(name) : [] }];
+  const score = run.score + points;
+  const rounds = Math.floor(run.question_ids.length / 2);
+  const state = { chain: [], results };
+  if (round + 1 >= rounds) {
+    const record = await finish(run, score, { state, current_index: round + 1 });
+    return { solved, points, record, view: await chainView(userId, runId) };
+  }
+  await db().from('solo_runs').update({ state, score, current_index: round + 1, q_started_at: null }).eq('id', runId).eq('current_index', round);
+  return { solved, points, record: false, view: await chainView(userId, runId), last: results[results.length - 1] };
 }

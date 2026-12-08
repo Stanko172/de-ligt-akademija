@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { bingoGet, bingoPlay, holGet, holTry, oddGet, oddTry, orderGet, orderSend, startSoloGame, vezeGet, vezeSend } from '../actions';
+import { bingoGet, bingoPlay, chainGet, chainPlay, holGet, holTry, oddGet, oddTry, orderGet, orderSend, startSoloGame, vezeGet, vezeSend } from '../actions';
 
 /* ───────────── zajedničko ───────────── */
 
@@ -441,6 +441,111 @@ export function Bingo({ runId, back, fresh }: { runId: number; back: string; fre
         <button type="button" onClick={() => move(-1)} className="btn-ghost">Preskoči</button>
         <button type="button" onClick={() => move(-2)} disabled={v.wild} className="btn-ghost border-[#f2c14e]/50">{v.wild ? 'Džoker iskorišten' : '🃏 Džoker'}</button>
       </div>
+    </Shell>
+  );
+}
+
+/* ───────────── Lanac ───────────── */
+
+type ChainV = NonNullable<Awaited<ReturnType<typeof chainGet>>>;
+type ChainLast = { points: number; path: string[]; best: string[] };
+const fold = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase();
+
+export function ChainGame({ runId, back, fresh }: { runId: number; back: string; fresh: boolean }) {
+  const [started, setStarted] = useState(!fresh);
+  const [v, setV] = useState<ChainV | null>(null);
+  const [typed, setTyped] = useState('');
+  const [error, setError] = useState('');
+  const [between, setBetween] = useState<ChainLast | null>(null);
+  const [record, setRecord] = useState(false);
+  const busy = useRef(false);
+  const input = useRef<HTMLInputElement>(null);
+
+  useEffect(() => { if (started) chainGet(runId).then(setV); }, [started, runId]);
+
+  const send = async (name: string) => {
+    if (!v || v.done || busy.current) return;
+    busy.current = true;
+    input.current?.focus();
+    const r = await chainPlay(runId, v.round, name);
+    busy.current = false;
+    setTyped('');
+    setError(r.error ?? '');
+    if (r.record) setRecord(true);
+    const nv = r.view;
+    if (!nv) return;
+    // runda je gotova → pokaži rezultat runde
+    if (!nv.done && nv.round !== v.round) setBetween(nv.results[nv.results.length - 1] as ChainLast);
+    else if (nv.done && 'results' in nv && nv.results.length) setBetween(null);
+    setV(nv);
+  };
+  const left = useClock(v && !v.done && !between ? v.remainingMs : null, () => send(''), v && !v.done ? v.round : -1);
+
+  if (!started) return <Intro back={back} eyebrow="🔗 Lanac" title="Poveži dva igrača." rules={['Upiši igrača koji je igrao u istom klubu kao zadnji u lancu.', 'Čim netko dijeli klub s ciljem – lanac je gotov.', '3 runde po 60 sekundi, do 5 bodova po rundi (manje za duži lanac).']} onStart={() => setStarted(true)} />;
+  if (!v) return <Spinner />;
+
+  const Path = ({ r }: { r: ChainLast }) => (
+    <div className="flex flex-col gap-1.5 text-[14px]">
+      <p className="flex flex-wrap items-center gap-1">{r.path.map((n, i) => <span key={i} className="flex items-center gap-1">{i > 0 && <span className="text-muted">→</span>}<span className="font-semibold">{n}</span></span>)}</p>
+      {r.best.length > 0 && <p className="text-[13px] text-muted">Najkraće: {r.best.join(' → ')}</p>}
+    </div>
+  );
+
+  if (v.done) {
+    return (
+      <Done back={back} eyebrow="🔗 Lanac" score={v.score} unit={`od ${v.rounds * 5}`} record={record} duel={!!v.duelId} game="lanac">
+        <ul className="flex flex-col gap-2">
+          {v.results.map((r, i) => (
+            <li key={i} className="card flex flex-col gap-2 p-3.5">
+              <span className="flex justify-between text-[13px] text-muted"><span>Runda {i + 1}</span><span className={`font-bold tabular-nums ${r.points ? 'text-ok' : ''}`}>{r.points ? `+${r.points}` : '0'}</span></span>
+              <Path r={r as ChainLast} />
+            </li>
+          ))}
+        </ul>
+      </Done>
+    );
+  }
+
+  if (between) {
+    return (
+      <Shell back={back} eyebrow={`🔗 Runda ${v.round}/${v.rounds}`} right={<span className="h-display text-[20px] tabular-nums">{v.score}</span>}>
+        <p className="h-display text-center text-[26px]">{between.points ? `Lanac spojen! +${between.points}` : 'Lanac nije spojen'}</p>
+        <div className="card"><Path r={between} /></div>
+        <button type="button" onClick={() => setBetween(null)} autoFocus className="btn-primary mt-auto w-full">Sljedeća runda</button>
+      </Shell>
+    );
+  }
+
+  const q = fold(typed.trim());
+  const used = new Set(v.chain.map((c) => c.name));
+  const sugg = q.length >= 2 ? v.names.filter((n) => !used.has(n) && fold(n).includes(q)).slice(0, 6) : [];
+  return (
+    <Shell back={back} eyebrow={`🔗 Runda ${v.round + 1}/${v.rounds}`} right={<span className="h-display text-[20px] tabular-nums">{v.score}</span>} timer={{ left, limit: v.limitMs }}>
+      <ol className="flex flex-col gap-1.5">
+        {v.chain.map((c, i) => (
+          <li key={i} className="flex flex-col items-center gap-1">
+            {i > 0 && <span className="text-[12px] text-muted">↓ {c.via.join(', ')}</span>}
+            <span className={`rounded-full px-4 py-1.5 text-[15px] font-semibold ${i === 0 ? 'bg-red/15 text-red-text' : 'bg-surface'}`}>{c.name}</span>
+          </li>
+        ))}
+        <li className="flex flex-col items-center gap-1">
+          <span className="text-[12px] text-muted">⋮ {v.optimal === 1 ? 'najmanje 1 igrač između' : `najmanje ${v.optimal} igrača između`}</span>
+          <span className="rounded-full border border-dashed border-ok/60 px-4 py-1.5 text-[15px] font-semibold text-ok">🎯 {v.target.name}</span>
+        </li>
+      </ol>
+      <form onSubmit={(e) => { e.preventDefault(); if (typed.trim()) send(sugg.length === 1 ? sugg[0] : typed); }} className="flex flex-col gap-2">
+        <div className="flex gap-2">
+          <input ref={input} value={typed} onChange={(e) => { setTyped(e.target.value); setError(''); }} placeholder={`Tko je igrao s ${v.chain[v.chain.length - 1].name.split(' ').pop()}?`} className="field min-h-[52px] flex-1 bg-surface text-[16px]" aria-label="Igrač" autoComplete="off" autoCorrect="off" spellCheck={false} autoCapitalize="words" enterKeyHint="send" autoFocus />
+          <button className="btn-primary w-14 px-0 text-[20px]" aria-label="Dodaj" onPointerDown={(e) => e.preventDefault()}>→</button>
+        </div>
+        {sugg.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {sugg.map((n) => <button key={n} type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => send(n)} className="rounded-full bg-surface-2 px-3 py-1.5 text-[14px] font-semibold hover:bg-line">{n}</button>)}
+          </div>
+        )}
+        {error && <p role="alert" className="text-[14px] text-warn">{error}</p>}
+      </form>
+      <button type="button" onClick={() => send('')} className="mt-auto min-h-10 text-[14px] text-muted underline hover:text-text">Odustani od runde</button>
     </Shell>
   );
 }

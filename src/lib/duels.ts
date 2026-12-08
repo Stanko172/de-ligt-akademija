@@ -16,13 +16,13 @@ export const SIXTY_MS = 60000;
 /** Koliko igara s AI provjerom (60 sekundi) igrač smije započeti dnevno. */
 export const AI_GAMES_PER_DAY = 10;
 
-export type Kind = 'penali' | 'sezdeset' | 'prezivljavanje' | 'karijera' | 'toplista' | 'visanize' | 'redoslijed' | 'uljez' | 'veze' | 'bingo';
+export type Kind = 'penali' | 'sezdeset' | 'prezivljavanje' | 'karijera' | 'toplista' | 'visanize' | 'redoslijed' | 'uljez' | 'veze' | 'bingo' | 'lanac';
 /** Igre koje se igraju kroz "solo" motor (svaki igrač ima svoj run s istim sadržajem). */
-export const RUN_KINDS = ['prezivljavanje', 'karijera', 'toplista', 'visanize', 'redoslijed', 'uljez', 'veze', 'bingo'] as const;
+export const RUN_KINDS = ['prezivljavanje', 'karijera', 'toplista', 'visanize', 'redoslijed', 'uljez', 'veze', 'bingo', 'lanac'] as const;
 export const isRunKind = (k: string): k is (typeof RUN_KINDS)[number] => (RUN_KINDS as readonly string[]).includes(k);
 export const KIND_LABEL: Record<Kind, string> = {
   penali: 'Penali', sezdeset: '60 sekundi', prezivljavanje: 'Preživljavanje', karijera: 'Pogodi karijeru', toplista: 'Imenuj postavu',
-  visanize: 'Viša ili niža', redoslijed: 'Redoslijed', uljez: 'Uljez', veze: 'Veze', bingo: 'Bingo',
+  visanize: 'Viša ili niža', redoslijed: 'Redoslijed', uljez: 'Uljez', veze: 'Veze', bingo: 'Bingo', lanac: 'Lanac',
 };
 export { playHref } from './games';
 export type Duel = {

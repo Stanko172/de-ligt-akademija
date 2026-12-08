@@ -7,8 +7,8 @@ import { gradeAnswer, GRACE_MS, hideAnswers, timeLimitMs } from './grade';
 import { createAdminClient } from './supabase/admin';
 import { awardXp } from './xp-server';
 
-export type SoloGame = 'prezivljavanje' | 'karijera' | 'toplista' | 'visanize' | 'redoslijed' | 'uljez' | 'veze' | 'bingo';
-export const SOLO_GAMES: SoloGame[] = ['prezivljavanje', 'karijera', 'toplista', 'visanize', 'redoslijed', 'uljez', 'veze', 'bingo'];
+export type SoloGame = 'prezivljavanje' | 'karijera' | 'toplista' | 'visanize' | 'redoslijed' | 'uljez' | 'veze' | 'bingo' | 'lanac';
+export const SOLO_GAMES: SoloGame[] = ['prezivljavanje', 'karijera', 'toplista', 'visanize', 'redoslijed', 'uljez', 'veze', 'bingo', 'lanac'];
 export const isSoloGame = (g: string): g is SoloGame => (SOLO_GAMES as string[]).includes(g);
 export const CAREERS_PER_RUN = 5;
 export const LINEUP_MS = 120000;
