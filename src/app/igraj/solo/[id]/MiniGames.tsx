@@ -487,7 +487,7 @@ export function ChainGame({ runId, back, fresh }: { runId: number; back: string;
   const Path = ({ r }: { r: ChainLast }) => (
     <div className="flex flex-col gap-1.5 text-[14px]">
       <p className="flex flex-wrap items-center gap-1">{r.path.map((n, i) => <span key={i} className="flex items-center gap-1">{i > 0 && <span className="text-muted">→</span>}<span className="font-semibold">{n}</span></span>)}</p>
-      {r.best.length > 0 && <p className="text-[13px] text-muted">Najkraće: {r.best.join(' → ')}</p>}
+      {r.best.length > 0 && r.best.length < r.path.length && <p className="text-[13px] text-muted">Najkraće: {r.best.join(' → ')}</p>}
     </div>
   );
 
@@ -511,7 +511,7 @@ export function ChainGame({ runId, back, fresh }: { runId: number; back: string;
       <Shell back={back} eyebrow={`🔗 Runda ${v.round}/${v.rounds}`} right={<span className="h-display text-[20px] tabular-nums">{v.score}</span>}>
         <p className="h-display text-center text-[26px]">{between.points ? `Lanac spojen! +${between.points}` : 'Lanac nije spojen'}</p>
         <div className="card"><Path r={between} /></div>
-        <button type="button" onClick={() => setBetween(null)} autoFocus className="btn-primary mt-auto w-full">Sljedeća runda</button>
+        <button type="button" onClick={async () => { setV(await chainGet(runId)); setBetween(null); }} autoFocus className="btn-primary mt-auto w-full">Sljedeća runda</button>
       </Shell>
     );
   }
@@ -535,7 +535,7 @@ export function ChainGame({ runId, back, fresh }: { runId: number; back: string;
       </ol>
       <form onSubmit={(e) => { e.preventDefault(); if (typed.trim()) send(sugg.length === 1 ? sugg[0] : typed); }} className="flex flex-col gap-2">
         <div className="flex gap-2">
-          <input ref={input} value={typed} onChange={(e) => { setTyped(e.target.value); setError(''); }} placeholder={`Tko je igrao s ${v.chain[v.chain.length - 1].name.split(' ').pop()}?`} className="field min-h-[52px] flex-1 bg-surface text-[16px]" aria-label="Igrač" autoComplete="off" autoCorrect="off" spellCheck={false} autoCapitalize="words" enterKeyHint="send" autoFocus />
+          <input ref={input} value={typed} onChange={(e) => { setTyped(e.target.value); setError(''); }} placeholder={`Suigrač iz kluba – ${v.chain[v.chain.length - 1].name}`} className="field min-h-[52px] flex-1 bg-surface text-[16px]" aria-label="Igrač" autoComplete="off" autoCorrect="off" spellCheck={false} autoCapitalize="words" enterKeyHint="send" autoFocus />
           <button className="btn-primary w-14 px-0 text-[20px]" aria-label="Dodaj" onPointerDown={(e) => e.preventDefault()}>→</button>
         </div>
         {sugg.length > 0 && (

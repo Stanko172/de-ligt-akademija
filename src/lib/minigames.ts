@@ -503,7 +503,7 @@ async function chainPool() {
   return items('bingo');
 }
 
-export async function chainView(userId: string, runId: number) {
+export async function chainView(userId: string, runId: number, start = true) {
   let run = await runFor(userId, runId, 'lanac');
   if (!run) return null;
   const pool = await chainPool();
@@ -514,7 +514,7 @@ export async function chainView(userId: string, runId: number) {
   const results = st.results ?? [];
   const done = !!run.finished_at || run.current_index >= rounds;
   if (done) return { done: true as const, score: run.score, rounds, results, duelId: run.duel_id };
-  if (!run.q_started_at) run = await startClock(run);
+  if (!run.q_started_at && start) run = await startClock(run);
   const r = run.current_index;
   const start = run.question_ids[r * 2];
   const target = run.question_ids[r * 2 + 1];
@@ -586,5 +586,6 @@ export async function chainMove(userId: string, runId: number, round: number, ty
     return { solved, points, record, view: await chainView(userId, runId) };
   }
   await db().from('solo_runs').update({ state, score, current_index: round + 1, q_started_at: null }).eq('id', runId).eq('current_index', round);
-  return { solved, points, record: false, view: await chainView(userId, runId), last: results[results.length - 1] };
+  // sat iduće runde kreće tek kad igrač klikne „Sljedeća runda”
+  return { solved, points, record: false, view: await chainView(userId, runId, false), last: results[results.length - 1] };
 }
