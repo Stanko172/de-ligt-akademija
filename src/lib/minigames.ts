@@ -503,7 +503,7 @@ async function chainPool() {
   return items('bingo');
 }
 
-export async function chainView(userId: string, runId: number, start = true) {
+export async function chainView(userId: string, runId: number, clock = true) {
   let run = await runFor(userId, runId, 'lanac');
   if (!run) return null;
   const pool = await chainPool();
@@ -514,7 +514,7 @@ export async function chainView(userId: string, runId: number, start = true) {
   const results = st.results ?? [];
   const done = !!run.finished_at || run.current_index >= rounds;
   if (done) return { done: true as const, score: run.score, rounds, results, duelId: run.duel_id };
-  if (!run.q_started_at && start) run = await startClock(run);
+  if (!run.q_started_at && clock) run = await startClock(run);
   const r = run.current_index;
   const start = run.question_ids[r * 2];
   const target = run.question_ids[r * 2 + 1];
