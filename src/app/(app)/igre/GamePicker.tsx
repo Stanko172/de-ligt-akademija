@@ -102,10 +102,13 @@ export function GamePicker({ members, sixtyLeft, me }: { members: Member[]; sixt
                   </label>
                 ))}
               </div>
-              <p className="text-[13px] text-muted">{who === 'link' ? 'Dobit ćeš link koji možeš poslati bilo kome – i onima koji još nemaju račun.' : online.has(who) ? `${target?.display_name} je sad u aplikaciji – možete igrati uživo, u isto vrijeme.` : `${target?.display_name} vidi izazov na svojoj kartici Igre.`}</p>
+              <p className="text-[13px] text-muted">{who === 'link' ? 'Dobit ćeš link koji možeš poslati bilo kome – i onima koji još nemaju račun.' : `Odigraš sad, ${target?.display_name} kad stigne – ne moraš ga čekati.`}</p>
             </fieldset>
 
             {(state?.error || blocked || liveError) && <p role="alert" className="text-[14px] text-warn">{blocked ? 'Za danas si potrošio igre „60 sekundi”. Nove sutra – penali su neograničeni.' : liveError || state?.error}</p>}
+            <button disabled={pending || blocked} className="btn-primary w-full text-[17px]">
+              {pending ? 'Slažem igru…' : who === 'link' ? 'Igraj prvi, pa pošalji link' : `Izazovi ${target?.display_name ?? ''} – igraj prvi`}
+            </button>
             {target && online.has(target.id) && !blocked && (
               <button
                 type="button"
@@ -117,15 +120,13 @@ export function GamePicker({ members, sixtyLeft, me }: { members: Member[]; sixt
                   invite({ duelId: r.id, from: me.id, fromName: me.name, kind: game, to: target.id });
                   router.push(`/igraj/uzivo/${r.id}`);
                 })}
-                className="btn-primary w-full text-[17px]"
+                className="btn-ghost w-full border-red/50 text-[15px] hover:bg-red/10"
               >
-                <span aria-hidden className="mr-1.5 inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-white" />
-                {livePending ? 'Šaljem poziv…' : `Igraj uživo s ${target.display_name}`}
+                <span aria-hidden className="relative mr-2 inline-flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ok opacity-60" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-ok" /></span>
+                {livePending ? 'Šaljem poziv…' : `${target.display_name} je online – igrajte uživo`}
               </button>
             )}
-            <button disabled={pending || blocked} className={`${target && online.has(target.id) ? 'btn-ghost' : 'btn-primary'} w-full text-[17px]`}>
-              {pending ? 'Slažem igru…' : who === 'link' ? 'Igraj prvi, pa pošalji link' : `Izazovi ${target?.display_name ?? ''} – igraj prvi`}
-            </button>
+
           </form>
         </div>,
         document.body,
