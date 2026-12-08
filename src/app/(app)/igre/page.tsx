@@ -4,15 +4,19 @@ import { requireMember } from '@/lib/auth';
 import { AI_GAMES_PER_DAY, aiGamesToday, myDuels } from '@/lib/duels';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { teamMembers } from '@/lib/teams';
+import { soloRecords } from '@/lib/solo';
+import { startSoloGame } from '@/app/igraj/solo/actions';
 import { GamePicker } from './GamePicker';
 
 export const dynamic = 'force-dynamic';
 
 const KIND = { penali: { label: 'Penali', icon: '⚽' }, sezdeset: { label: '60 sekundi', icon: '⏱' } } as const;
 
-export default async function Igre() {
+export default async function Igre({ searchParams }: { searchParams: Promise<{ greska?: string }> }) {
   const { profile } = await requireMember();
-  const [duels, members, used] = await Promise.all([myDuels(profile.id), teamMembers(profile.team_id), aiGamesToday(profile.id)]);
+  const { greska } = await searchParams;
+  const [duels, members, used, records] = await Promise.all([myDuels(profile.id), teamMembers(profile.team_id), aiGamesToday(profile.id), soloRecords(profile.id, profile.team_id)]);
+  const memberName = new Map(members.map((m) => [m.id, m.display_name]));
   const others = members.filter((m) => m.id !== profile.id);
   const otherIds = [...new Set(duels.map((d) => d.other).filter(Boolean))] as string[];
   const { data: people } = otherIds.length ? await createAdminClient().from('profiles').select('id,display_name').in('id', otherIds) : { data: [] };
@@ -65,6 +69,7 @@ export default async function Igre() {
 
   return (
     <div className="stagger flex flex-col gap-7">
+      {greska && <p role="alert" className="card border border-warn/30 text-[15px] text-warn">{greska}</p>}
       <header className="flex items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 className="h-display text-[28px] leading-tight">Igre</h1>
@@ -91,6 +96,31 @@ export default async function Igre() {
       <section className="flex flex-col gap-3">
         <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Nova igra</h2>
         <GamePicker members={others} sixtyLeft={AI_GAMES_PER_DAY - used} />
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Solo · obori rekord</h2>
+        <div className="grid grid-cols-3 gap-2.5">
+          {([
+            { g: 'prezivljavanje', icon: '🔥', title: 'Preživljavanje', unit: 'zaredom' },
+            { g: 'karijera', icon: '🔎', title: 'Pogodi karijeru', unit: 'bodova' },
+            { g: 'toplista', icon: '📋', title: 'Imenuj postavu', unit: 'od 11' },
+          ] as const).map((x) => {
+            const r = records[x.g];
+            return (
+              <form key={x.g} action={startSoloGame.bind(null, x.g)}>
+                <button className="flex h-full min-h-[150px] w-full flex-col justify-between gap-3 rounded-[20px] border border-line bg-surface p-3.5 text-left transition-[transform,background-color] hover:bg-surface-2 active:scale-[0.98]">
+                  <span aria-hidden className="text-[28px] leading-none">{x.icon}</span>
+                  <span className="flex flex-col gap-1">
+                    <span className="text-[14px] font-semibold leading-tight">{x.title}</span>
+                    <span className="text-[12px] text-muted">{r.played ? <>Rekord: <strong className="text-text">{r.mine}</strong> {x.unit}</> : 'Još nisi igrao'}</span>
+                    {r.team && r.team.user_id !== profile.id && <span className="truncate text-[11px] text-muted">Ekipa: {r.team.score} ({memberName.get(r.team.user_id) ?? '?'})</span>}
+                  </span>
+                </button>
+              </form>
+            );
+          })}
+        </div>
       </section>
 
       {waiting.length > 0 && (

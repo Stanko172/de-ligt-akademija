@@ -6,6 +6,7 @@ import { QUESTION_FIELDS, type Question } from './data';
 import { gradeAnswer, GRACE_MS, hideAnswers, timeLimitMs } from './grade';
 import { localDay } from './league';
 import { createAdminClient } from './supabase/admin';
+import { awardXp } from './xp-server';
 
 export const PENALTIES = 5;
 export const SUDDEN = 5;
@@ -214,7 +215,15 @@ export async function resolveDuel(duelId: number) {
   const a = plays.find((x) => x.user_id === d.challenger);
   const b = plays.find((x) => x.user_id === d.opponent);
   if (!a?.finished_at || !b?.finished_at) return;
-  const done = (winner: string | null) => db().from('duels').update({ status: 'done', winner, finished_at: new Date().toISOString() }).eq('id', duelId).neq('status', 'done');
+  const done = async (winner: string | null) => {
+    const { data: upd } = await db().from('duels').update({ status: 'done', winner, finished_at: new Date().toISOString() }).eq('id', duelId).neq('status', 'done').select('id');
+    if (!upd?.length) return;
+    await Promise.all([
+      awardXp(a.user_id, 'duel_play', 10, String(duelId)),
+      awardXp(b.user_id, 'duel_play', 10, String(duelId)),
+      winner ? awardXp(winner, 'duel_win', 30, String(duelId)) : null,
+    ]);
+  };
   if (a.score !== b.score) return done(a.score > b.score ? a.user_id : b.user_id);
   if (d.kind === 'sezdeset') return done(null);
   if (d.status === 'open') {

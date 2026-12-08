@@ -1,8 +1,9 @@
 import 'server-only';
 import { QUESTION_FIELDS, type Question } from './data';
 import { gradeAnswer, GRACE_MS, hideAnswers, timeLimitMs } from './grade';
-import { answerPoints, daysInMonth, localDay, monthStandings, prevMonth, rankDay, type Play } from './league';
+import { answerPoints, dayStreak, daysInMonth, localDay, monthStandings, prevMonth, rankDay, type Play } from './league';
 import { createAdminClient } from './supabase/admin';
+import { awardXp } from './xp-server';
 
 export const DAILY_COUNT = 7;
 
@@ -172,6 +173,13 @@ export async function answerDailyQuestion(userId: string, index: number, typed: 
     .eq('current_index', index)
     .select('day');
   if (!updated?.length) return null;
+  if (finished) {
+    // XP: za odigran kviz (više za točne) i za niz dana zaredom
+    await awardXp(userId, 'daily_quiz', 40 + 10 * correct, daily.day, play.team_id);
+    const days = (await myDailyHistory(userId)).map((h) => h.day);
+    const streak = dayStreak(days, daily.day);
+    if (streak >= 2) await awardXp(userId, 'daily_streak', 5 * Math.min(streak, 10), daily.day, play.team_id);
+  }
   return { verdict: g.verdict, points, score, reason: 'reason' in g ? g.reason : undefined, byAi: g.byAi, listHits: 'listHits' in g ? g.listHits : undefined, colHits: 'colHits' in g ? g.colHits : undefined, question: q, finished, timedOut };
 }
 
@@ -231,28 +239,45 @@ export async function percentileToday(score: number, day = localDay()) {
   return Math.round(((below ?? 0) / (total - 1)) * 100);
 }
 
-/** Ljestvica ekipa ovaj tjedan: prosjek bodova ekipe (ekipe s barem 2 odigrana kviza). */
+/** Ljestvica ekipa ovaj tjedan.
+ *  Pošteno prema velikim i malim ekipama: za svakog člana prosjek njegovih dnevnih rezultata,
+ *  a ekipa = prosjek 5 najboljih članova (ekipa s manje aktivnih članova dobiva nule za prazna mjesta).
+ *  Na ljestvici su samo ekipe s barem 3 člana. */
+export const TEAM_TOP = 5;
+export const TEAM_MIN_MEMBERS = 3;
+
+export function teamWeekScore(memberAvgs: number[], teamSize: number) {
+  const k = Math.min(TEAM_TOP, Math.max(1, teamSize));
+  const top = [...memberAvgs].sort((a, b) => b - a).slice(0, k);
+  return Math.round(top.reduce((s, x) => s + x, 0) / k);
+}
+
 export async function teamsThisWeek() {
   const admin = createAdminClient();
   const now = new Date(localDay() + 'T12:00:00Z');
   const monday = new Date(now);
   monday.setUTCDate(now.getUTCDate() - ((now.getUTCDay() + 6) % 7));
   const from = monday.toISOString().slice(0, 10);
-  const [{ data: plays }, { data: teams }] = await Promise.all([
-    admin.from('daily_plays').select('team_id,score').gte('day', from).not('finished_at', 'is', null).not('team_id', 'is', null),
+  const [{ data: plays }, { data: teams }, { data: people }] = await Promise.all([
+    admin.from('daily_plays').select('team_id,user_id,score').gte('day', from).not('finished_at', 'is', null).not('team_id', 'is', null),
     admin.from('teams').select('id,name').eq('status', 'active'),
+    admin.from('profiles').select('team_id').not('team_id', 'is', null),
   ]);
-  const agg = new Map<number, { sum: number; n: number }>();
+  const size = new Map<number, number>();
+  for (const p of people ?? []) size.set(p.team_id, (size.get(p.team_id) ?? 0) + 1);
+  const perUser = new Map<string, { team: number; sum: number; n: number }>();
   for (const p of plays ?? []) {
-    const a = agg.get(p.team_id) ?? { sum: 0, n: 0 };
-    a.sum += p.score;
-    a.n++;
-    agg.set(p.team_id, a);
+    const u = perUser.get(p.user_id) ?? { team: p.team_id, sum: 0, n: 0 };
+    u.sum += p.score;
+    u.n++;
+    perUser.set(p.user_id, u);
   }
+  const byTeam = new Map<number, number[]>();
+  for (const u of perUser.values()) byTeam.set(u.team, [...(byTeam.get(u.team) ?? []), u.sum / u.n]);
   const names = new Map((teams ?? []).map((t) => [t.id, t.name]));
-  return [...agg.entries()]
-    .filter(([id, a]) => a.n >= 2 && names.has(id))
-    .map(([id, a]) => ({ id, name: names.get(id)!, avg: Math.round(a.sum / a.n), plays: a.n }))
+  return [...byTeam.entries()]
+    .filter(([id]) => names.has(id) && (size.get(id) ?? 0) >= TEAM_MIN_MEMBERS)
+    .map(([id, avgs]) => ({ id, name: names.get(id)!, avg: teamWeekScore(avgs, size.get(id) ?? avgs.length), active: avgs.length, size: size.get(id) ?? avgs.length }))
     .sort((a, b) => b.avg - a.avg);
 }
 

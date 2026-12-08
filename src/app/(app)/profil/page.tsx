@@ -7,6 +7,9 @@ import { myStreak, myTopicStats, weekRecap } from '@/lib/data';
 import { DAILY_COUNT, myDailyHistory } from '@/lib/daily-quiz';
 import { bestStreak, dayStreak, monthLabel } from '@/lib/league';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { LevelCard } from '@/components/LevelCard';
+import { myXpThisWeek } from '@/lib/xp-server';
+import { XP, type XpSource } from '@/lib/xp';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,6 +22,11 @@ export default async function Profil() {
     myDailyHistory(profile.id),
     createAdminClient().from('team_captains').select('month').eq('user_id', profile.id).order('month', { ascending: false }),
   ]);
+  const [xpWeek, { data: me2 }] = await Promise.all([myXpThisWeek(profile.id), createAdminClient().from('profiles').select('xp').eq('id', profile.id).single()]);
+  const xpTotal = me2?.xp ?? 0;
+  const bySource = new Map<string, number>();
+  for (const e of xpWeek) bySource.set(e.source, (bySource.get(e.source) ?? 0) + e.amount);
+  const weekSum = [...bySource.values()].reduce((a, b) => a + b, 0);
   const quizDays = history.map((h) => h.day);
   const best = bestStreak(quizDays);
   const now = dayStreak(quizDays);
@@ -46,6 +54,21 @@ export default async function Profil() {
           </div>
         </div>
       </header>
+
+      <div className="flex flex-col gap-3">
+        <LevelCard xp={xpTotal} week={weekSum} />
+        {bySource.size > 0 && (
+          <details className="group card text-[14px]">
+            <summary className="flex cursor-pointer list-none items-center justify-between font-semibold">Odakle ti je XP ovaj tjedan <span aria-hidden className="text-muted transition-transform group-open:rotate-180">⌄</span></summary>
+            <ul className="mt-3 flex flex-col gap-1.5 text-text-soft">
+              {[...bySource.entries()].sort((a, b) => b[1] - a[1]).map(([src, n]) => (
+                <li key={src} className="flex justify-between"><span>{XP[src as XpSource]?.label ?? src}</span><span className="tabular-nums text-ok">+{n}</span></li>
+              ))}
+            </ul>
+            <p className="mt-3 text-[12px] text-muted">XP ne ulazi u ligu – liga je samo dnevni kviz. Svaki izvor ima dnevni strop.</p>
+          </details>
+        )}
+      </div>
 
       <section className="flex flex-col gap-3">
         <SectionTitle actions={<span className="text-[13px] text-muted">Dnevni kviz: {history.length} {history.length === 1 ? 'dan' : 'dana'}{now > 0 ? ` · niz ${now}` : ''}</span>}>Značke</SectionTitle>

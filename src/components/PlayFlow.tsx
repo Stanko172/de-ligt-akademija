@@ -51,7 +51,7 @@ export function PlayFlow({
   doneHref: string;
   doneLabel?: string;
   exitHref: string;
-  style?: 'points' | 'penalty';
+  style?: 'points' | 'penalty' | 'survival';
   intro?: Intro;
   /** false = igra je već započeta (nastavak): bez uvoda, sat već teče */
   fresh?: boolean;
@@ -186,18 +186,21 @@ export function PlayFlow({
       <div className="mx-auto flex min-h-dvh max-w-[560px] flex-col items-center justify-center gap-7 px-6 pb-8 pt-6 text-center">
         <span className="eyebrow">{title} · gotovo</span>
         <div className="flex flex-col items-center gap-1">
-          <span className="h-display animate-pop text-[88px] leading-none"><CountUp to={style === 'penalty' ? goals : final} /></span>
-          <span className="text-[16px] text-muted">{style === 'penalty' ? `${goals === 1 ? 'gol' : goals > 1 && goals < 5 ? 'gola' : 'golova'} od ${n}` : `bodova · ${goals}/${n} točno`}</span>
+          <span className="h-display animate-pop text-[88px] leading-none"><CountUp to={style === 'points' ? final : goals} /></span>
+          <span className="text-[16px] text-muted">{style === 'penalty' ? `${goals === 1 ? 'gol' : goals > 1 && goals < 5 ? 'gola' : 'golova'} od ${n}` : style === 'survival' ? `${goals === 1 ? 'točan' : 'točnih'} zaredom` : `bodova · ${goals}/${n} točno`}</span>
+          {(result as { record?: boolean } | null)?.record && <span className="mt-2 animate-pop rounded-full bg-[#f2c14e]/15 px-3 py-1 text-[13px] font-bold text-[#f2c14e]">🏆 Novi osobni rekord!</span>}
         </div>
-        <div className="flex flex-wrap justify-center gap-2" aria-hidden>
+        {style !== 'survival' && <div className="flex flex-wrap justify-center gap-2" aria-hidden>
           {history.map((v, i) => (
             <span key={i} className={`flex h-11 w-11 animate-pop items-center justify-center rounded-[12px] text-[18px] font-bold ${style === 'penalty' ? 'bg-surface-2' : `${UI[v].tile} text-bg`}`} style={{ animationDelay: `${300 + i * 90}ms` }}>
               {style === 'penalty' ? (v === 'correct' ? '⚽' : '🧤') : UI[v].icon}
             </span>
           ))}
-        </div>
+        </div>}
         <p className="max-w-[340px] text-[16px] leading-relaxed text-text-soft">
-          {style === 'penalty'
+          {style === 'survival'
+            ? goals >= 15 ? 'Nevjerojatan niz!' : goals >= 8 ? 'Odličan niz. Može li bolje?' : goals >= 3 ? 'Solidno. Probaj ponovno!' : 'Kratko je trajalo. Revanš?'
+            : style === 'penalty'
             ? goals >= 4 ? 'Hladna glava s bijele točke.' : goals >= 2 ? 'Solidno. Sad čekamo protivnika.' : 'Vratar je danas bio raspoložen.'
             : goals === n ? 'Savršeno! Sve točno.' : goals >= n * 0.7 ? 'Odlično odigrano.' : goals >= n * 0.4 ? 'Solidno. Sutra još bolje.' : 'Težak dan. Sutra je novi kviz.'}
         </p>
@@ -237,21 +240,21 @@ export function PlayFlow({
             <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </Link>
           <span className="flex-1 text-center text-[14px] font-semibold text-text-soft">
-            {title} · <span className="tabular-nums text-text">{cur.index + 1}</span>/{cur.total}
+            {style === 'survival' ? <>{title} · pitanje <span className="tabular-nums text-text">{cur.index + 1}</span></> : <>{title} · <span className="tabular-nums text-text">{cur.index + 1}</span>/{cur.total}</>}
           </span>
           <span className="relative min-w-12 text-right">
-            <span className="h-display text-[18px] tabular-nums">{style === 'points' ? (result ? result.score : cur.score) : `⚽ ${goals}`}</span>
+            <span className="h-display text-[18px] tabular-nums">{style === 'points' ? (result ? result.score : cur.score) : style === 'survival' ? `🔥 ${goals}` : `⚽ ${goals}`}</span>
             {result && result.points > 0 && (
               <span key={`${cur.index}-pts`} aria-hidden className="absolute -top-1 right-0 animate-float-up text-[14px] font-bold text-ok">+{result.points}</span>
             )}
           </span>
         </div>
-        <div className="flex gap-1" aria-hidden>
+        {style !== 'survival' && <div className="flex gap-1" aria-hidden>
           {Array.from({ length: cur.total }, (_, idx) => {
             const v = history[idx];
             return <span key={idx} className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${v ? UI[v].seg : idx === cur.index ? 'bg-text/70' : 'bg-line-strong'}`} />;
           })}
-        </div>
+        </div>}
         {!result && (
           <div className="flex items-center gap-3" role="timer" aria-label={`Još ${secs} sekundi`}>
             <span className="relative h-2 flex-1 overflow-hidden rounded-full bg-line">
@@ -281,7 +284,7 @@ export function PlayFlow({
                 )}
                 <span className="flex flex-1 flex-col">
                   <span className={`text-[18px] font-bold ${UI[result.verdict].color}`}>
-                    {style === 'penalty' ? (result.verdict === 'correct' ? 'GOL!' : result.timedOut ? 'Isteklo vrijeme – obranio' : 'Obranio!') : result.timedOut ? 'Isteklo vrijeme' : UI[result.verdict].label}
+                    {style === 'penalty' ? (result.verdict === 'correct' ? 'GOL!' : result.timedOut ? 'Isteklo vrijeme – obranio' : 'Obranio!') : style === 'survival' && result.verdict !== 'correct' ? (result.timedOut ? 'Isteklo vrijeme – kraj niza' : 'Kraj niza') : result.timedOut ? 'Isteklo vrijeme' : UI[result.verdict].label}
                   </span>
                   {style === 'points' && <span className="text-[13px] text-muted">{result.points > 0 ? `+${result.points} bodova${result.verdict === 'correct' && result.points > 100 ? ' (s bonusom za brzinu)' : ''}` : 'bez bodova'}</span>}
                 </span>

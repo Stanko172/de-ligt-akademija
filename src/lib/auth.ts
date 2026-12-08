@@ -12,6 +12,7 @@ export type Profile = {
   focus_topics: string[];
   team_id: number | null;
   team_role: 'admin' | 'member';
+  xp?: number;
 };
 
 const DOMAIN = process.env.AUTH_EMAIL_DOMAIN || 'clan.deligt.app';

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { LevelChip } from '@/components/LevelCard';
 import { StreakBadge } from '@/components/StreakBadge';
 import { Avatar, LevelPill, Meter, SectionTitle } from '@/components/ui';
 import { requireMember } from '@/lib/auth';
@@ -55,6 +56,7 @@ export default async function Pocetna() {
         <div className="flex flex-col gap-1">
           <span className="text-[14px] text-muted">{dateLabel.charAt(0).toUpperCase() + dateLabel.slice(1)}</span>
           <h1 className="h-display text-[28px] leading-tight md:text-[32px]">Bok, {profile.display_name}</h1>
+          <Link href="/profil" className="w-fit"><LevelChip xp={(profile as { xp?: number }).xp ?? 0} /></Link>
         </div>
         <Link href="/profil" aria-label="Moj profil" className="md:hidden"><Avatar name={profile.display_name} /></Link>
       </header>

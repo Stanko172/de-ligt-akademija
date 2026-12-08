@@ -5,6 +5,7 @@ import type { AnswerResult, OpenResult } from './daily-quiz';
 import { gradeAnswer, GRACE_MS, hideAnswers, timeLimitMs } from './grade';
 import { answerPoints } from './league';
 import { createAdminClient } from './supabase/admin';
+import { awardXp } from './xp-server';
 
 export const TEAM_QUIZ_FORMATS = ['Otvoreno', 'ABC', 'Nabrajanje', 'Slika'] as const;
 export const MAX_QUESTIONS = 15;
@@ -161,6 +162,10 @@ export async function answerTeamQuizQuestion(userId: string, teamId: number | nu
     .eq('current_index', index)
     .select('quiz_id');
   if (!updated?.length) return null;
+  if (finished) {
+    await awardXp(userId, 'team_quiz_play', 20, String(quizId), teamId);
+    if (quiz.created_by && quiz.created_by !== userId) await awardXp(quiz.created_by, 'quiz_author', 5, `${quizId}:${userId}`);
+  }
   return { verdict: g.verdict, points, score: play.score + points, reason: 'reason' in g ? g.reason : undefined, byAi: g.byAi, listHits: 'listHits' in g ? g.listHits : undefined, question: q, finished, timedOut };
 }
 

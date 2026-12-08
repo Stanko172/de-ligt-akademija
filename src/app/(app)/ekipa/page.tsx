@@ -6,6 +6,8 @@ import { currentCaptain, hallOfFame } from '@/lib/daily-quiz';
 import { teamOverview } from '@/lib/data';
 import { monthLabel } from '@/lib/league';
 import { inviteUrl, teamById } from '@/lib/teams';
+import { LevelChip } from '@/components/LevelCard';
+import { teamXpThisWeek } from '@/lib/xp-server';
 import { newInviteCode, removeFromTeam, setTeamRole, startOwnTeam } from './actions';
 
 export const dynamic = 'force-dynamic';
@@ -34,8 +36,11 @@ export default async function Ekipa() {
     teamOverview(supabase, team.id),
     currentCaptain(team.id),
     hallOfFame(team.id),
-    supabase.from('profiles').select('id,team_role').eq('team_id', team.id),
+    supabase.from('profiles').select('id,team_role,xp').eq('team_id', team.id),
   ]);
+  const weekXp = await teamXpThisWeek(team.id);
+  const xpOf = new Map((roles ?? []).map((r) => [r.id, (r as { xp?: number }).xp ?? 0]));
+  const potw = weekXp[0];
   const role = new Map((roles ?? []).map((r) => [r.id, r.team_role]));
   const name = new Map(members.map((m) => [m.id, m.display_name]));
 
@@ -76,6 +81,18 @@ export default async function Ekipa() {
         </section>
       )}
 
+      {potw && (
+        <section className="card flex items-center gap-4 border border-ok/25">
+          <Avatar name={name.get(potw.user_id) ?? '?'} size={52} />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="text-[12px] font-semibold uppercase tracking-[0.08em] text-ok">Igrač tjedna</span>
+            <span className="h-display text-[20px] leading-tight">{name.get(potw.user_id) ?? '?'}</span>
+            <span className="text-[13px] text-muted">+{potw.xp} XP ovaj tjedan{weekXp[1] ? ` · drugi: ${name.get(weekXp[1].user_id) ?? '?'} (+${weekXp[1].xp})` : ''}</span>
+          </div>
+          <span aria-hidden className="text-[30px]">🏅</span>
+        </section>
+      )}
+
       <section className="flex flex-col gap-3">
         <SectionTitle count={members.length}>Članovi</SectionTitle>
         <ul className="card flex flex-col p-2">
@@ -91,6 +108,7 @@ export default async function Ekipa() {
                     {captain?.user_id === m.id && <span className="rounded-full bg-[#f2c14e]/15 px-2 py-0.5 text-[11px] font-bold text-[#f2c14e]">© Kapetan</span>}
                     {role.get(m.id) === 'admin' && <Pill tone="info">Admin</Pill>}
                     {m.id === profile.id && <span className="text-[12px] text-muted">(ti)</span>}
+                    <LevelChip xp={xpOf.get(m.id) ?? 0} />
                   </span>
                   {strong.length || solid.length ? (
                     <span className="flex flex-wrap gap-1.5">

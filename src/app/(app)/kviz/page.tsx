@@ -197,8 +197,10 @@ export default async function Kviz() {
         {weekTeams.slice(0, 8).map((t, i) => (
           <li key={t.id} className={`flex min-h-[52px] items-center gap-3 rounded-[12px] px-3 ${t.id === profile.team_id ? 'bg-red/10' : ''}`}>
             <span className="w-7 text-center text-[15px] font-bold text-muted">{MEDAL[i] ?? `${i + 1}.`}</span>
-            <span className="flex-1 truncate text-[15px] font-semibold">{t.name}</span>
-            <span className="text-[13px] tabular-nums text-muted">prosjek</span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate text-[15px] font-semibold">{t.name}</span>
+              <span className="text-[12px] text-muted">igralo {t.active}/{t.size}</span>
+            </span>
             <span className="w-12 text-right text-[15px] font-bold tabular-nums">{t.avg}</span>
           </li>
         ))}
@@ -210,7 +212,7 @@ export default async function Kviz() {
           </li>
         )}
       </ol>
-      <p className="px-1 text-[12px] text-muted">Prosjek bodova u dnevnom kvizu ovaj tjedan (ekipe s barem 2 odigrana kviza).</p>
+      <p className="px-1 text-[12px] leading-relaxed text-muted">Bodovi ekipe = prosjek 5 najboljih članova ovaj tjedan (tko ne igra, broji se kao 0). Na ljestvici su ekipe s barem 3 člana; resetira se svakog ponedjeljka.</p>
     </div>
   ) : (
     <div className="card text-[15px] text-text-soft">Ljestvica ekipa se puni kako ekipe igraju ovaj tjedan.</div>

@@ -8,6 +8,7 @@ import { FLAG_REASONS, type FlagReason } from '@/lib/flags';
 import { judge } from '@/lib/judge';
 import { applyResult, type Result, type ReviewState } from '@/lib/srs';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { awardXp } from '@/lib/xp-server';
 
 export type CheckResponse = {
   verdict: Verdict;
@@ -122,5 +123,7 @@ export async function recordResult(input: {
     }),
   ]);
   if (error) throw new Error(error.message);
+  // XP za točan odgovor u treningu (dnevni strop), isto pitanje isti dan samo jednom
+  if (input.result === 'znao') await awardXp(uid, 'training', 2, `${input.questionId}:${new Date().toISOString().slice(0, 10)}`, me.profile.team_id);
   return { learnedNow: !prev?.learned_at && !!next.learned_at };
 }
