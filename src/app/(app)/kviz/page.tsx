@@ -46,7 +46,8 @@ export default async function Kviz() {
   const myTeamWeek = weekTeams.findIndex((t) => t.id === profile.team_id);
   const playedNames = (startedToday ?? []).filter((r) => r.finished_at && r.user_id !== profile.id).map((r) => name.get(r.user_id)).filter(Boolean) as string[];
   const notYet = members.filter((m) => !(startedToday ?? []).some((r) => r.user_id === m.id && r.finished_at));
-  const dateLabel = new Date().toLocaleDateString('hr-HR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Sarajevo' });
+  const rawDate = new Date().toLocaleDateString('hr-HR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Sarajevo' });
+  const dateLabel = rawDate.charAt(0).toUpperCase() + rawDate.slice(1);
   const dayNo = `${Number(today.slice(8))}.${Number(today.slice(5, 7))}.`;
   const emoji = answers.map((a) => EMOJI[a.verdict]).join('');
   const shareText = `De Ligt Akademija · Dnevni kviz ${dayNo}\n${emoji} · ${myRow?.score ?? 0} b${pct != null ? ` · bolji od ${pct}% igrača` : ''}`;
@@ -61,7 +62,7 @@ export default async function Kviz() {
         {!finished && <span aria-hidden className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-red/15 blur-3xl" />}
         <div className="relative flex items-start justify-between gap-3">
           <div className="flex flex-col gap-1.5">
-            <span className={`eyebrow ${finished ? 'text-ok' : ''}`}>{finished ? '✓ Dnevni kviz' : 'Dnevni kviz'} · <span className="capitalize">{dateLabel}</span></span>
+            <span className={`eyebrow ${finished ? 'text-ok' : ''}`}>{finished ? '✓ Dnevni kviz' : 'Dnevni kviz'} · <span className="normal-case">{dateLabel}</span></span>
             {finished ? (
               <>
                 <h1 className="h-display text-[34px] leading-none">{myRow!.score} <span className="text-[20px] text-muted">bodova</span></h1>

@@ -55,6 +55,7 @@ export function PlayFlow({
   const [left, setLeft] = useState(0);
   const deadline = useRef(0);
   const sent = useRef(false);
+  const expired = useRef(false);
 
   const load = useCallback(async (i: number) => {
     setError('');
@@ -66,6 +67,7 @@ export function PlayFlow({
         return;
       }
       sent.current = false;
+      expired.current = false;
       deadline.current = Date.now() + r.remainingMs;
       setLeft(r.remainingMs);
       setHistory(r.answers.map((a) => a.verdict));
@@ -91,7 +93,7 @@ export function PlayFlow({
         await load(cur.index + 1);
         return;
       }
-      setResult(r);
+      setResult(expired.current ? { ...r, timedOut: true } : r);
       setHistory((h) => [...h, r.verdict]);
     } catch {
       sent.current = false;
@@ -109,6 +111,7 @@ export function PlayFlow({
       setLeft(l);
       if (l <= 0) {
         clearInterval(t);
+        expired.current = true;
         submit('');
       }
     }, 200);
