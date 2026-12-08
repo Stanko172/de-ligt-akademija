@@ -5,7 +5,7 @@ import { isTeamAdmin, requireMember } from '@/lib/auth';
 import { currentCaptain, hallOfFame } from '@/lib/daily-quiz';
 import { teamOverview } from '@/lib/data';
 import { monthLabel } from '@/lib/league';
-import { inviteUrl, teamById } from '@/lib/teams';
+import { inviteUrl } from '@/lib/teams';
 import { LevelChip } from '@/components/LevelCard';
 import { teamXpThisWeek } from '@/lib/xp-server';
 import { newInviteCode, removeFromTeam, setTeamRole, startOwnTeam } from './actions';
@@ -13,8 +13,7 @@ import { newInviteCode, removeFromTeam, setTeamRole, startOwnTeam } from './acti
 export const dynamic = 'force-dynamic';
 
 export default async function Ekipa() {
-  const { supabase, profile } = await requireMember();
-  const team = await teamById(profile.team_id);
+  const { supabase, profile, team } = await requireMember();
 
   if (!team) {
     return (

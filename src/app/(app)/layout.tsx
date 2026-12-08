@@ -2,11 +2,9 @@ import { LiveProvider } from '@/components/LiveProvider';
 import { BottomNav, SideNav } from '@/components/Nav';
 import { requireMember } from '@/lib/auth';
 import { channelName } from '@/lib/live';
-import { teamById } from '@/lib/teams';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const { profile } = await requireMember();
-  const team = await teamById(profile.team_id);
+  const { profile, team } = await requireMember();
   return (
     <LiveProvider channel={team ? channelName('team', team.id) : null} me={{ id: profile.id, name: profile.display_name }}>
       <div className="flex min-h-dvh">

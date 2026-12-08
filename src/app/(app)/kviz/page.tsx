@@ -8,7 +8,7 @@ import { requireMember } from '@/lib/auth';
 import { currentCaptain, DAILY_COUNT, getOrCreateDaily, myDailyHistory, percentileToday, teamPlays, teamsThisWeek, type Answer } from '@/lib/daily-quiz';
 import { BEST_DAYS, dayStreak, daysInMonth, FINALE_DAYS, isFinaleDay, localDay, monthLabel, monthStandings, rankDay } from '@/lib/league';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { siteUrl, teamById, teamMembers } from '@/lib/teams';
+import { siteUrl, teamMembers } from '@/lib/teams';
 import { teamQuizList } from '@/lib/team-quiz';
 
 export const dynamic = 'force-dynamic';
@@ -18,13 +18,13 @@ const TILE = { correct: 'bg-ok', partial: 'bg-warn', wrong: 'bg-red' } as const;
 const MEDAL = ['🥇', '🥈', '🥉'];
 
 export default async function Kviz() {
-  const { profile } = await requireMember();
+  const { profile, team: myTeam } = await requireMember();
   const today = localDay();
   const month = today.slice(0, 7);
   const admin = createAdminClient();
   const [daily, team, members, history, captain, weekTeams, quizzes, { data: myRow }, plays, { data: startedToday }] = await Promise.all([
     getOrCreateDaily(today),
-    teamById(profile.team_id),
+    Promise.resolve(myTeam),
     teamMembers(profile.team_id),
     myDailyHistory(profile.id),
     currentCaptain(profile.team_id),

@@ -1,7 +1,9 @@
 import 'server-only';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
+import { createAdminClient } from './supabase/admin';
 import { createClient } from './supabase/server';
+import type { Team } from './teams';
 
 export type Profile = {
   id: string;
@@ -39,9 +41,11 @@ export const getMe = cache(async () => {
   const sub = data?.claims?.sub;
   if (!sub) return null;
   const user = { id: sub };
-  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single<Profile>();
-  if (!profile) return null;
-  return { user, profile, supabase };
+  // profil i ekipa u jednom upitu (token je već provjeren gore, pa smije admin klijent)
+  const { data: row } = await createAdminClient().from('profiles').select('*, team:teams(*)').eq('id', user.id).maybeSingle<Profile & { team: Team | null }>();
+  if (!row) return null;
+  const { team, ...profile } = row;
+  return { user, profile: profile as Profile, team, supabase };
 });
 
 /** Za ekrane člana: mora biti prijavljen i ne smije imati privremenu lozinku. */

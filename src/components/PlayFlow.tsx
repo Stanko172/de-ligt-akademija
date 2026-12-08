@@ -67,6 +67,7 @@ export function PlayFlow({
   const [history, setHistory] = useState<Verdict[]>([]);
   const [result, setResult] = useState<Answered>(null);
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [left, setLeft] = useState(0);
   const deadline = useRef(0);
@@ -75,7 +76,7 @@ export function PlayFlow({
 
   const load = useCallback(async (i: number) => {
     setError('');
-    setResult(null);
+    setLoading(true);
     try {
       const r = await open(i);
       if (r.done) {
@@ -87,28 +88,34 @@ export function PlayFlow({
       deadline.current = Date.now() + r.remainingMs;
       setLeft(r.remainingMs);
       setHistory(r.answers.map((a) => a.verdict));
+      setResult(null);
       setCur(r);
       window.scrollTo({ top: 0 });
     } catch {
       setError('Veza je pukla. Provjeri internet i probaj ponovno.');
+    } finally {
+      setLoading(false);
     }
   }, [open, router, doneHref]);
 
   // nastavak započete igre ili kraj odbrojavanja: učitaj pitanje
+  const preloaded = useRef(false);
   useEffect(() => {
-    if (phase === 'play' && !cur) load(0);
+    if (phase === 'play' && !cur && !preloaded.current) load(0);
   }, [phase, cur, load]);
 
   // 3-2-1
   useEffect(() => {
     if (phase !== 'countdown') return;
     if (count === 0) {
+      // prvo pitanje se učitava dok traje "kreni!" pa nema praznog ekrana
+      if (!preloaded.current) { preloaded.current = true; load(0); }
       const t = setTimeout(() => setPhase('play'), 500);
       return () => clearTimeout(t);
     }
     const t = setTimeout(() => setCount((c) => c - 1), 800);
     return () => clearTimeout(t);
-  }, [phase, count]);
+  }, [phase, count, load]);
 
   const submit = useCallback(async (text: string, slots?: string[]) => {
     if (!cur || sent.current) return;
@@ -319,8 +326,8 @@ export function PlayFlow({
               {result.byAi && result.reason && <p className="text-[14px] leading-relaxed text-text-soft">✦ {result.reason}</p>}
               {q.explanation && <p className="text-[14px] leading-relaxed text-text-soft">{q.explanation}</p>}
             </div>
-            <button type="button" autoFocus onClick={() => (result.finished ? setPhase('summary') : load(cur.index + 1))} className="btn-primary w-full animate-enter [animation-delay:120ms]">
-              {result.finished ? 'Završi' : 'Sljedeće pitanje'}
+            <button type="button" autoFocus disabled={loading} aria-busy={loading} onClick={() => (result.finished ? setPhase('summary') : load(cur.index + 1))} className="btn-primary w-full animate-enter [animation-delay:120ms]">
+              {loading ? <span className="inline-flex items-center gap-2"><span aria-hidden className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />Učitavam…</span> : result.finished ? 'Završi' : 'Sljedeće pitanje'}
             </button>
           </div>
         )}
