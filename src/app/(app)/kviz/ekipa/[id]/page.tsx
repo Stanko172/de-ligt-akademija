@@ -16,10 +16,12 @@ export default async function KvizEkipe({ params }: { params: Promise<{ id: stri
   const { quiz, questions } = await getTeamQuiz(id);
   if (!quiz || (!canPlay(quiz, profile.team_id) && quiz.created_by !== profile.id && profile.role !== 'admin')) notFound();
   const admin = createAdminClient();
-  const [{ data: plays }, { data: people }] = await Promise.all([
-    admin.from('team_quiz_plays').select('user_id,score,correct,finished_at').eq('quiz_id', id),
-    admin.from('profiles').select('id,display_name'),
-  ]);
+  const { data: plays } = await admin.from('team_quiz_plays').select('user_id,score,correct,finished_at').eq('quiz_id', id);
+  const ids = [...new Set([...(plays ?? []).map((p) => p.user_id), quiz.created_by].filter(Boolean))] as string[];
+  const { data: people } = await admin.from('profiles').select('id,display_name,team_id').in('id', ids.length ? ids : ['00000000-0000-0000-0000-000000000000']);
+  const teamIds = [...new Set((people ?? []).map((p) => p.team_id).filter(Boolean))] as number[];
+  const { data: teamRows } = quiz.visibility === 'public' && teamIds.length ? await admin.from('teams').select('id,name').in('id', teamIds) : { data: [] as { id: number; name: string }[] };
+  const teamOf = new Map((people ?? []).map((p) => [p.id, teamRows?.find((t) => t.id === p.team_id)?.name]));
   const { data: rs } = await admin.from('quiz_ratings').select('user_id,value,reported').eq('quiz_id', id);
   const myRating = (rs ?? []).find((r) => r.user_id === profile.id);
   const likes = (rs ?? []).filter((r) => r.value > 0).length;
@@ -72,7 +74,7 @@ export default async function KvizEkipe({ params }: { params: Promise<{ id: stri
             {done.map((p, i) => (
               <li key={p.user_id} className={`flex min-h-[50px] items-center gap-3 border-b border-line px-4 py-2 last:border-b-0 ${p.user_id === profile.id ? 'bg-red/8' : ''}`}>
                 <span className="w-6 text-[15px] font-bold text-muted">{i + 1}.</span>
-                <span className="flex-1 text-[15px] font-semibold">{name.get(p.user_id) ?? '?'}</span>
+                <span className="flex min-w-0 flex-1 flex-col"><span className="truncate text-[15px] font-semibold">{name.get(p.user_id) ?? '?'}</span>{teamOf.get(p.user_id) && <span className="truncate text-[12px] text-muted">{teamOf.get(p.user_id)}</span>}</span>
                 <span className="text-[13px] text-muted">{p.correct}/{questions.length}</span>
                 <span className="w-12 text-right text-[15px] font-bold tabular-nums">{p.score}</span>
               </li>
