@@ -8,7 +8,7 @@ import { requireMember } from '@/lib/auth';
 import { hideAnswerInImage } from '@/lib/images';
 import { isKind } from '@/lib/kinds';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { checkTeamQuiz, getTeamQuiz, MAX_QUESTIONS, TEAM_QUIZ_FORMATS, WEEKLY_PUBLISH_LIMIT } from '@/lib/team-quiz';
+import { checkTeamQuiz, getTeamQuiz, rateQuiz as rateQuizLib, MAX_QUESTIONS, TEAM_QUIZ_FORMATS, WEEKLY_PUBLISH_LIMIT } from '@/lib/team-quiz';
 
 export type QState = { error?: string; ok?: string } | undefined;
 
@@ -17,7 +17,8 @@ export async function createTeamQuiz(form: FormData) {
   if (!profile.team_id) redirect('/ekipa');
   const title = String(form.get('title') ?? '').trim().slice(0, 80);
   if (title.length < 2) redirect('/kviz/novi?greska=naslov');
-  const { data } = await createAdminClient().from('team_quizzes').insert({ team_id: profile.team_id, title, created_by: profile.id }).select('id').single();
+  const visibility = form.get('visibility') === 'public' ? 'public' : 'team';
+  const { data } = await createAdminClient().from('team_quizzes').insert({ team_id: profile.team_id, title, created_by: profile.id, visibility }).select('id').single();
   redirect(`/kviz/novi/${data!.id}`);
 }
 
@@ -138,4 +139,26 @@ export async function publishQuiz(quizId: number, force: boolean, _: QState): Pr
   }
   await admin.from('team_quizzes').update({ status: 'published', published_at: new Date().toISOString() }).eq('id', quizId);
   redirect(`/kviz/ekipa/${quizId}`);
+}
+
+export async function setVisibility(quizId: number, visibility: 'team' | 'public') {
+  const ctx = await myDraft(quizId);
+  if (!ctx) return;
+  await createAdminClient().from('team_quizzes').update({ visibility }).eq('id', quizId);
+  revalidatePath(`/kviz/novi/${quizId}`);
+}
+
+/** 👍/👎 (i prijava) – samo tko je odigrao kviz, i ne autor. */
+export async function rateQuiz(quizId: number, value: 1 | -1, report: boolean) {
+  const { profile } = await requireMember();
+  const { quiz } = await getTeamQuiz(quizId);
+  if (!quiz || quiz.created_by === profile.id) return;
+  const { data: played } = await createAdminClient().from('team_quiz_plays').select('quiz_id').eq('quiz_id', quizId).eq('user_id', profile.id).not('finished_at', 'is', null).maybeSingle();
+  if (!played && !report) return;
+  await rateQuizLib(profile.id, quizId, value, report);
+  if (value > 0 && quiz.created_by) {
+    const { awardXp } = await import('@/lib/xp-server');
+    await awardXp(quiz.created_by, 'quiz_like', 3, `${quizId}:${profile.id}`);
+  }
+  revalidatePath(`/kviz/ekipa/${quizId}`);
 }

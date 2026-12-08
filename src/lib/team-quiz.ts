@@ -29,7 +29,14 @@ export type TQQ = {
   ai_checked_at?: string | null;
 };
 
-export type TeamQuiz = { id: number; team_id: number; title: string; created_by: string | null; status: 'draft' | 'published' | 'archived'; created_at: string; published_at: string | null };
+export type TeamQuiz = { id: number; team_id: number; title: string; created_by: string | null; status: 'draft' | 'published' | 'archived'; created_at: string; published_at: string | null; visibility: 'team' | 'public'; hidden_reason: string | null };
+
+/** Smije li igrač vidjeti/igrati kviz: vlastita ekipa ili javni (i nije skriven zbog prijava). */
+export function canPlay(quiz: TeamQuiz, teamId: number | null) {
+  if (quiz.status !== 'published') return false;
+  if (quiz.team_id === teamId) return true;
+  return quiz.visibility === 'public' && !quiz.hidden_reason;
+}
 
 /** Pitanje kviza ekipe u obliku običnog pitanja (da ga prikaže isti ekran). Negativan id = nije iz baze pitanja. */
 export function asQuestion(t: TQQ): Question {
@@ -115,7 +122,7 @@ async function loadPlay(quizId: number, userId: string) {
 export async function openTeamQuizQuestion(userId: string, teamId: number | null, quizId: number, _index: number): Promise<OpenResult> {
   const admin = createAdminClient();
   const { quiz, questions } = await getTeamQuiz(quizId);
-  if (!quiz || quiz.status !== 'published' || quiz.team_id !== teamId || !questions.length) return { done: true };
+  if (!quiz || !canPlay(quiz, teamId) || !questions.length) return { done: true };
   let play = await loadPlay(quizId, userId);
   if (!play) {
     await admin.from('team_quiz_plays').upsert({ quiz_id: quizId, user_id: userId }, { onConflict: 'quiz_id,user_id', ignoreDuplicates: true });
@@ -136,7 +143,7 @@ export async function openTeamQuizQuestion(userId: string, teamId: number | null
 export async function answerTeamQuizQuestion(userId: string, teamId: number | null, quizId: number, index: number, typed: string, slots?: string[]): Promise<AnswerResult | null> {
   const admin = createAdminClient();
   const { quiz, questions } = await getTeamQuiz(quizId);
-  if (!quiz || quiz.team_id !== teamId) return null;
+  if (!quiz || !canPlay(quiz, teamId)) return null;
   const play = await loadPlay(quizId, userId);
   if (!play || play.finished_at || play.current_index !== index || !play.q_started_at || !questions[index]) return null;
   const q = asQuestion(questions[index]);
@@ -221,4 +228,90 @@ export async function checkTeamQuiz(questions: TQQ[]) {
     console.error('Provjera kviza ekipe nije uspjela', e);
     return [];
   }
+}
+
+// ───────────────────────── Biblioteka kvizova (ekipa i javni) ─────────────────────────
+
+export type LibraryItem = {
+  id: number;
+  title: string;
+  visibility: 'team' | 'public';
+  mine: boolean;
+  ownTeam: boolean;
+  author: string | null;
+  team: string | null;
+  questions: number;
+  kinds: string[];
+  plays: number;
+  playsWeek: number;
+  likes: number;
+  dislikes: number;
+  myScore: number | null;
+  publishedAt: string;
+  lastPlay: string | null;
+  archived: boolean;
+};
+
+export const ARCHIVE_DAYS = 60;
+
+/** Svi kvizovi koje igrač smije vidjeti: kvizovi njegove ekipe + javni (bez skrivenih). */
+export async function libraryList(userId: string, teamId: number | null): Promise<LibraryItem[]> {
+  const admin = createAdminClient();
+  const filter = teamId ? `team_id.eq.${teamId},and(visibility.eq.public,hidden_reason.is.null)` : 'and(visibility.eq.public,hidden_reason.is.null)';
+  const { data: quizzes } = await admin.from('team_quizzes').select('*').eq('status', 'published').or(filter).order('published_at', { ascending: false }).limit(400);
+  const list = (quizzes ?? []) as TeamQuiz[];
+  if (!list.length) return [];
+  const ids = list.map((q) => q.id);
+  const [{ data: qs }, { data: plays }, { data: ratings }, { data: people }, { data: teams }] = await Promise.all([
+    admin.from('team_quiz_questions').select('quiz_id,kind').in('quiz_id', ids),
+    admin.from('team_quiz_plays').select('quiz_id,user_id,score,finished_at').in('quiz_id', ids).not('finished_at', 'is', null),
+    admin.from('quiz_ratings').select('quiz_id,value').in('quiz_id', ids),
+    admin.from('profiles').select('id,display_name').in('id', list.map((q) => q.created_by).filter(Boolean) as string[]),
+    admin.from('teams').select('id,name').in('id', [...new Set(list.map((q) => q.team_id))]),
+  ]);
+  const pname = new Map((people ?? []).map((p) => [p.id, p.display_name]));
+  const tname = new Map((teams ?? []).map((t) => [t.id, t.name]));
+  const weekAgo = Date.now() - 7 * 86400000;
+  const archiveBefore = Date.now() - ARCHIVE_DAYS * 86400000;
+  return list.map((z) => {
+    const ps = (plays ?? []).filter((p) => p.quiz_id === z.id);
+    const rs = (ratings ?? []).filter((r) => r.quiz_id === z.id);
+    const last = ps.reduce<string | null>((a, p) => (!a || p.finished_at! > a ? p.finished_at! : a), null);
+    const mine = ps.find((p) => p.user_id === userId);
+    const published = z.published_at ?? z.created_at;
+    return {
+      id: z.id,
+      title: z.title,
+      visibility: z.visibility,
+      mine: z.created_by === userId,
+      ownTeam: z.team_id === teamId,
+      author: z.created_by ? pname.get(z.created_by) ?? null : null,
+      team: tname.get(z.team_id) ?? null,
+      questions: (qs ?? []).filter((q) => q.quiz_id === z.id).length,
+      kinds: [...new Set((qs ?? []).filter((q) => q.quiz_id === z.id).map((q) => q.kind))],
+      plays: ps.length,
+      playsWeek: ps.filter((p) => new Date(p.finished_at!).getTime() > weekAgo).length,
+      likes: rs.filter((r) => r.value > 0).length,
+      dislikes: rs.filter((r) => r.value < 0).length,
+      myScore: mine ? mine.score : null,
+      publishedAt: published,
+      lastPlay: last,
+      // javni kviz koji 60 dana nitko nije igrao ide u arhivu (i dalje se može naći filtrom)
+      archived: z.visibility === 'public' && new Date(published).getTime() < archiveBefore && (!last || new Date(last).getTime() < archiveBefore),
+    };
+  });
+}
+
+/** Ocjena (i prijava) kviza; previše prijava ili loših ocjena automatski skriva javni kviz. */
+export async function rateQuiz(userId: string, quizId: number, value: 1 | -1, report = false) {
+  const admin = createAdminClient();
+  await admin.from('quiz_ratings').upsert({ quiz_id: quizId, user_id: userId, value, reported: report }, { onConflict: 'quiz_id,user_id' });
+  const { data: rs } = await admin.from('quiz_ratings').select('value,reported').eq('quiz_id', quizId);
+  const reports = (rs ?? []).filter((r) => r.reported).length;
+  const likes = (rs ?? []).filter((r) => r.value > 0).length;
+  const total = (rs ?? []).length;
+  let hidden: string | null = null;
+  if (reports >= 3) hidden = `${reports} prijave`;
+  else if (total >= 5 && likes / total < 0.3) hidden = 'puno loših ocjena';
+  if (hidden) await admin.from('team_quizzes').update({ hidden_reason: hidden }).eq('id', quizId).eq('visibility', 'public').is('hidden_reason', null);
 }

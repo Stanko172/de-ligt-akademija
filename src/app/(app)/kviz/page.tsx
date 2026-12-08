@@ -303,8 +303,8 @@ export default async function Kviz() {
       {team && (
         <section className="flex flex-col gap-3">
           <div className="flex items-baseline justify-between">
-            <h2 className="h-display text-[20px]">Kvizovi ekipe</h2>
-            {quizzes.length > 0 && <Link href="/kviz/novi" className="text-[14px] font-semibold">+ Novi</Link>}
+            <h2 className="h-display text-[20px]">Kvizovi</h2>
+            <Link href="/kviz/kvizovi" className="text-[14px] font-semibold">Svi kvizovi →</Link>
           </div>
           <div className="-mx-5 flex snap-x gap-3 overflow-x-auto px-5 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0">
             <Link href="/kviz/novi" className="card card-link flex w-[220px] shrink-0 snap-start flex-col justify-between gap-6 border border-dashed border-line-strong bg-transparent p-4 text-text sm:w-auto">

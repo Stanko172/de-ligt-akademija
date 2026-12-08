@@ -4,8 +4,9 @@ import { ShareButton } from '@/components/ShareButton';
 import { PageHeader, SectionTitle } from '@/components/ui';
 import { requireMember } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getTeamQuiz } from '@/lib/team-quiz';
+import { canPlay, getTeamQuiz } from '@/lib/team-quiz';
 import { siteUrl } from '@/lib/teams';
+import { rateQuiz } from '../../actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,12 +14,16 @@ export default async function KvizEkipe({ params }: { params: Promise<{ id: stri
   const { profile } = await requireMember();
   const id = Number((await params).id);
   const { quiz, questions } = await getTeamQuiz(id);
-  if (!quiz || quiz.team_id !== profile.team_id || (quiz.status !== 'published' && quiz.created_by !== profile.id)) notFound();
+  if (!quiz || (!canPlay(quiz, profile.team_id) && quiz.created_by !== profile.id && profile.role !== 'admin')) notFound();
   const admin = createAdminClient();
   const [{ data: plays }, { data: people }] = await Promise.all([
     admin.from('team_quiz_plays').select('user_id,score,correct,finished_at').eq('quiz_id', id),
-    admin.from('profiles').select('id,display_name').eq('team_id', quiz.team_id),
+    admin.from('profiles').select('id,display_name'),
   ]);
+  const { data: rs } = await admin.from('quiz_ratings').select('user_id,value,reported').eq('quiz_id', id);
+  const myRating = (rs ?? []).find((r) => r.user_id === profile.id);
+  const likes = (rs ?? []).filter((r) => r.value > 0).length;
+  const dislikes = (rs ?? []).filter((r) => r.value < 0).length;
   const name = new Map((people ?? []).map((p) => [p.id, p.display_name]));
   const done = (plays ?? []).filter((p) => p.finished_at).sort((a, b) => b.score - a.score || a.finished_at!.localeCompare(b.finished_at!));
   const mine = (plays ?? []).find((p) => p.user_id === profile.id);
@@ -27,19 +32,29 @@ export default async function KvizEkipe({ params }: { params: Promise<{ id: stri
 
   return (
     <div className="stagger flex flex-col gap-7">
-      <PageHeader title={quiz.title} back={{ href: '/kviz', label: 'Kviz' }} description={`${quiz.created_by ? `Autor: ${name.get(quiz.created_by) ?? '?'} · ` : ''}${questions.length} pitanja · jedan pokušaj`} />
+      <PageHeader title={quiz.title} back={{ href: '/kviz/kvizovi', label: 'Kvizovi' }} description={`${quiz.visibility === 'public' ? '🌍 Javni · ' : '👥 Ekipa · '}${quiz.created_by ? `Autor: ${name.get(quiz.created_by) ?? '?'} · ` : ''}${questions.length} pitanja · jedan pokušaj`} />
 
       <section className="card flex flex-col gap-4 p-6">
         {author ? (
           <>
             <span className="eyebrow">Tvoj kviz</span>
-            <p className="text-[17px]">{done.length ? <>Igralo <strong>{done.length}</strong> {done.length === 1 ? 'član' : 'članova'}, prosjek {avg}/{questions.length} točno.</> : 'Još ga nitko nije odigrao.'}</p>
+            <p className="text-[17px]">{done.length ? <>Igralo <strong>{done.length}</strong> {done.length === 1 ? 'igrač' : 'igrača'}, prosjek {avg}/{questions.length} točno.</> : 'Još ga nitko nije odigrao.'}</p>
+            {(likes > 0 || dislikes > 0) && <p className="text-[14px] text-text-soft">👍 {likes} · 👎 {dislikes}</p>}
+            {quiz.hidden_reason && <p className="text-[14px] text-warn">Kviz je skriven iz javnog popisa ({quiz.hidden_reason}). Ekipa ga i dalje vidi.</p>}
             <ShareButton text={`Napravio sam kviz „${quiz.title}” u De Ligt Akademiji. Tko će najbolje?`} url={`${siteUrl()}/kviz/ekipa/${id}`} label="Javi ekipi" />
           </>
         ) : mine?.finished_at ? (
           <>
             <span className="eyebrow text-ok">✓ Odigrano</span>
             <p className="h-display text-[34px] leading-none">{mine.score} <span className="text-[18px] text-muted">b · {mine.correct}/{questions.length}</span></p>
+            <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
+              <span className="mr-auto text-[14px] text-text-soft">{myRating ? 'Hvala na ocjeni!' : 'Kako ti se svidio?'}</span>
+              <form action={rateQuiz.bind(null, id, 1, false)}><button aria-label="Sviđa mi se" aria-pressed={myRating?.value === 1} className={`btn-ghost btn-sm ${myRating?.value === 1 ? 'border-ok bg-ok/15' : ''}`}>👍 {likes || ''}</button></form>
+              <form action={rateQuiz.bind(null, id, -1, false)}><button aria-label="Ne sviđa mi se" aria-pressed={myRating?.value === -1} className={`btn-ghost btn-sm ${myRating?.value === -1 ? 'border-red bg-red/15' : ''}`}>👎 {dislikes || ''}</button></form>
+            </div>
+            {quiz.visibility === 'public' && !myRating?.reported && (
+              <form action={rateQuiz.bind(null, id, -1, true)}><button className="text-[12px] text-muted underline">Prijavi kviz (netočno ili neprimjereno)</button></form>
+            )}
           </>
         ) : (
           <>

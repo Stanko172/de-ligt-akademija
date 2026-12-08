@@ -427,3 +427,9 @@ Ne ponavljaj ove postojeće:\n${(existing ?? []).map((t) => `- ${t.prompt}`).joi
     return { error: `AI nije uspio: ${e instanceof Error ? e.message : 'greška'}` };
   }
 }
+
+export async function restoreQuiz(id: number, archive: boolean) {
+  await requireAdmin();
+  await createAdminClient().from('team_quizzes').update(archive ? { status: 'archived' } : { hidden_reason: null }).eq('id', id);
+  revalidatePath('/admin/ekipe');
+}

@@ -2,7 +2,7 @@ import { notFound, redirect } from 'next/navigation';
 import { PageHeader, Pill, SectionTitle } from '@/components/ui';
 import { requireMember } from '@/lib/auth';
 import { getTeamQuiz, MAX_QUESTIONS } from '@/lib/team-quiz';
-import { deleteQuestion, deleteQuiz } from '../../actions';
+import { deleteQuestion, deleteQuiz, setVisibility } from '../../actions';
 import { Publish } from './Publish';
 import { QuestionForm } from './QuestionForm';
 
@@ -53,6 +53,9 @@ export default async function UrediKviz({ params }: { params: Promise<{ id: stri
 
       <section className="sticky bottom-[92px] z-10 -mx-2 flex flex-col gap-3 rounded-[20px] border border-line bg-bg/95 p-3 backdrop-blur md:bottom-4">
         <div className="flex items-center justify-between px-1 text-[13px] text-muted">
+          <form action={setVisibility.bind(null, id, quiz.visibility === 'public' ? 'team' : 'public')}>
+            <button className="rounded-full bg-surface px-3 py-1 font-semibold text-text-soft hover:text-text" title="Promijeni tko vidi kviz">{quiz.visibility === 'public' ? '🌍 Javno' : '👥 Samo ekipa'} ⇄</button>
+          </form>
           <span>{questions.length} / {MAX_QUESTIONS} pitanja</span>
           <span>{questions.length >= 3 ? 'Spremno za objavu' : `Još ${3 - questions.length} do objave`}</span>
         </div>
