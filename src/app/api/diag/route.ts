@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 /** Dijagnostika brzine (samo admin): koliko traju osnovni koraci na serveru. */
 export async function GET() {
   const t: Record<string, number> = {};
-  const lap = async <T,>(k: string, f: () => Promise<T>) => { const s = performance.now(); const r = await f(); t[k] = Math.round(performance.now() - s); return r; };
+  const lap = async <T,>(k: string, f: () => PromiseLike<T>) => { const s = performance.now(); const r = await f(); t[k] = Math.round(performance.now() - s); return r; };
   const sb = await createClient();
   const claims = await lap('getClaims', () => sb.auth.getClaims());
   const sub = claims.data?.claims?.sub;
