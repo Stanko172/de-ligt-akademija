@@ -1,6 +1,7 @@
 import 'server-only';
 import { normalizeUsername, usernameToEmail } from './auth';
 import { createAdminClient } from './supabase/admin';
+import { isPwned, PWNED_MESSAGE } from './password';
 import { createClient } from './supabase/server';
 
 export type Team = { id: number; name: string; invite_code: string; status: 'pending' | 'active' | 'rejected'; created_by: string | null; created_at: string };
@@ -40,6 +41,7 @@ export function validateSignup(form: FormData): { input?: SignupInput; error?: s
 
 /** Napravi račun, upiši ga u ekipu i odmah prijavi. */
 export async function createAccountAndSignIn(input: SignupInput, teamId: number | null, teamRole: 'admin' | 'member'): Promise<{ error?: string; userId?: string }> {
+  if (await isPwned(input.password)) return { error: PWNED_MESSAGE };
   const admin = createAdminClient();
   // kočnica protiv masovnog otvaranja računa (botovi): najviše 60 novih računa u sat vremena
   const { count: recent } = await admin.from('profiles').select('id', { count: 'exact', head: true }).gte('created_at', new Date(Date.now() - 3600000).toISOString());
