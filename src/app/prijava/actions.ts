@@ -35,6 +35,7 @@ export async function signIn(_: FormState, form: FormData): Promise<FormState> {
 
 export async function signOut() {
   const supabase = await createClient();
-  await supabase.auth.signOut();
+  // samo ovaj uređaj: briše kolačiće i poništava ovu sesiju (ostali uređaji ostaju prijavljeni)
+  await supabase.auth.signOut({ scope: 'local' });
   redirect('/prijava');
 }

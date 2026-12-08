@@ -21,7 +21,8 @@ export default async function Kviz() {
   const { profile } = await requireMember();
   const today = localDay();
   const month = today.slice(0, 7);
-  const [daily, team, members, history, captain, weekTeams, quizzes] = await Promise.all([
+  const admin = createAdminClient();
+  const [daily, team, members, history, captain, weekTeams, quizzes, { data: myRow }, plays, { data: startedToday }] = await Promise.all([
     getOrCreateDaily(today),
     teamById(profile.team_id),
     teamMembers(profile.team_id),
@@ -29,9 +30,6 @@ export default async function Kviz() {
     currentCaptain(profile.team_id),
     teamsThisWeek(),
     teamQuizList(profile.team_id, profile.id),
-  ]);
-  const admin = createAdminClient();
-  const [{ data: myRow }, plays, { data: startedToday }] = await Promise.all([
     admin.from('daily_plays').select('*').eq('day', today).eq('user_id', profile.id).maybeSingle(),
     profile.team_id ? teamPlays(profile.team_id, `${month}-01`, today) : Promise.resolve([]),
     profile.team_id ? admin.from('daily_plays').select('user_id,finished_at').eq('day', today).eq('team_id', profile.team_id) : Promise.resolve({ data: [] as { user_id: string; finished_at: string | null }[] }),

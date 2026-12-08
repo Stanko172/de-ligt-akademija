@@ -32,13 +32,13 @@ export default async function Ekipa() {
   }
 
   const admin = isTeamAdmin(profile);
-  const [{ members, blind, questionCount }, captain, hall, { data: roles }] = await Promise.all([
+  const [{ members, blind, questionCount }, captain, hall, { data: roles }, weekXp] = await Promise.all([
     teamOverview(supabase, team.id),
     currentCaptain(team.id),
     hallOfFame(team.id),
     supabase.from('profiles').select('id,team_role,xp').eq('team_id', team.id),
+    teamXpThisWeek(team.id),
   ]);
-  const weekXp = await teamXpThisWeek(team.id);
   const xpOf = new Map((roles ?? []).map((r) => [r.id, (r as { xp?: number }).xp ?? 0]));
   const potw = weekXp[0];
   const role = new Map((roles ?? []).map((r) => [r.id, r.team_role]));

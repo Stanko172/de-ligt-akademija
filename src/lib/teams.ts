@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import 'server-only';
 import { normalizeUsername, usernameToEmail } from './auth';
 import { createAdminClient } from './supabase/admin';
@@ -6,11 +7,12 @@ import { createClient } from './supabase/server';
 
 export type Team = { id: number; name: string; invite_code: string; status: 'pending' | 'active' | 'rejected'; created_by: string | null; created_at: string };
 
-export async function teamById(id: number | null | undefined): Promise<Team | null> {
+/** Ekipa po id-u; unutar jednog zahtjeva (layout + stranica) dohvaća se samo jednom. */
+export const teamById = cache(async (id: number | null | undefined): Promise<Team | null> => {
   if (!id) return null;
   const { data } = await createAdminClient().from('teams').select('*').eq('id', id).maybeSingle<Team>();
   return data;
-}
+});
 
 export async function teamByCode(code: string): Promise<Team | null> {
   if (!/^[a-f0-9]{6,24}$/.test(code)) return null;

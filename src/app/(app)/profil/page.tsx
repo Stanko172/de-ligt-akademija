@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { signOut } from '@/app/prijava/actions';
 import { Chevron } from '@/components/Chevron';
+import { SubmitButton } from '@/components/SubmitButton';
 import { Avatar, LevelPill, Meter, Pill, SectionTitle } from '@/components/ui';
 import { requireMember } from '@/lib/auth';
 import { myStreak, myTopicStats, weekRecap } from '@/lib/data';
@@ -138,7 +139,7 @@ export default async function Profil() {
           )}
           <Link href="/lozinka" className="flex min-h-[56px] items-center justify-between border-b border-line px-5 text-[15px] font-semibold text-text hover:bg-surface-2/60">Promijeni lozinku<Chevron /></Link>
           <form action={signOut}>
-            <button className="flex min-h-[56px] w-full items-center px-5 text-left text-[15px] font-semibold text-red-text hover:bg-surface-2/60">Odjava</button>
+            <SubmitButton pendingText="Odjavljujem…" className="flex min-h-[56px] w-full items-center px-5 text-left text-[15px] font-semibold text-red-text hover:bg-surface-2/60 disabled:opacity-70">Odjava</SubmitButton>
           </form>
         </div>
       </section>
