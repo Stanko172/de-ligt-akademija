@@ -45,6 +45,7 @@ export function LineupGame({ runId }: { runId: number }) {
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
+    input.current?.focus(); // tipkovnica ostaje otvorena
     const t = typed.trim();
     if (!t) return;
     setTyped('');
@@ -115,8 +116,8 @@ export function LineupGame({ runId }: { runId: number }) {
       {!v.done ? (
         <>
           <form onSubmit={send} className="flex gap-2">
-            <input ref={input} autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Upiši igrača i Enter" className="field min-h-[54px] flex-1 bg-surface" aria-label="Igrač" autoComplete="off" autoCapitalize="words" />
-            <button className="btn-primary w-14 px-0 text-[22px]" aria-label="Provjeri">↵</button>
+            <input ref={input} autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Upiši igrača i Enter" className="field min-h-[54px] flex-1 bg-surface" aria-label="Igrač" autoComplete="off" autoCorrect="off" spellCheck={false} autoCapitalize="words" enterKeyHint="send" />
+            <button className="btn-primary w-14 px-0 text-[22px]" aria-label="Provjeri" onPointerDown={(e) => e.preventDefault()}>↵</button>
           </form>
           <button type="button" onClick={async () => apply((await lineupEnd(runId)) as View)} className="btn text-[14px] font-semibold text-muted">Odustajem – pokaži postavu</button>
         </>

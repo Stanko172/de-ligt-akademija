@@ -86,8 +86,9 @@ export default async function Profil() {
         </ul>
       </section>
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:items-start">
-        <section className="flex flex-col gap-3">
+      {/* na desktopu: lijevo tjedan + postavke, desno teme (bez praznine ispod kraćeg stupca); na mobitelu redom */}
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:grid-rows-[auto_1fr] lg:items-start lg:[grid-template-areas:'week_teme''settings_teme']">
+        <section className="flex flex-col gap-3 lg:[grid-area:week]">
           <SectionTitle>Ovaj tjedan</SectionTitle>
           <div className="grid grid-cols-3 gap-2.5">
             <div className="card flex flex-col gap-0.5 p-4"><span className="h-display text-[26px] leading-none">{week.answered}</span><span className="text-[12px] text-muted">odgovora</span></div>
@@ -103,7 +104,7 @@ export default async function Profil() {
           </div>
         </section>
 
-        <section className="flex flex-col gap-3">
+        <section className="flex flex-col gap-3 lg:[grid-area:teme]">
           <SectionTitle>Teme</SectionTitle>
           <ul className="card flex flex-col p-0">
             {sorted.map((s) => (
@@ -124,8 +125,8 @@ export default async function Profil() {
           </ul>
           <p className="text-[12px] text-muted">Postotak je koliko si temu savladao, ne koliko si pogodio.</p>
         </section>
-      </div>
 
+        <div className="flex flex-col gap-8 lg:[grid-area:settings]">
       <section id="obavijesti" className="flex scroll-mt-6 flex-col gap-3">
         <SectionTitle>Obavijesti</SectionTitle>
         <NotifySettings prefs={(me2?.notify ?? {}) as NotifyPrefs} />
@@ -143,6 +144,8 @@ export default async function Profil() {
           </form>
         </div>
       </section>
+        </div>
+      </div>
     </div>
   );
 }

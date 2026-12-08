@@ -19,7 +19,7 @@ export default function Prijava({ searchParams }: { searchParams: Promise<{ next
         {next && <input type="hidden" name="next" value={next} />}
         <label className="flex flex-col gap-2 text-[14px] text-muted">
           Korisničko ime
-          <input name="username" autoComplete="username" autoCapitalize="none" required className="field min-h-[54px] bg-surface" />
+          <input name="username" autoFocus autoComplete="username" autoCapitalize="none" required className="field min-h-[54px] bg-surface" />
         </label>
         <label className="flex flex-col gap-2 text-[14px] text-muted">
           Lozinka

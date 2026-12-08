@@ -25,6 +25,7 @@ export function SixtyFlow({ duelId }: { duelId: number }) {
   const finish = useCallback(async () => {
     if (sent.current) return;
     sent.current = true;
+    inputRef.current?.blur(); // kraj: sad se tipkovnica smije zatvoriti
     setPhase('grading');
     const pendingText = inputRef.current?.value.trim();
     const all = pendingText ? [...itemsRef.current, pendingText] : itemsRef.current;
@@ -70,6 +71,8 @@ export function SixtyFlow({ duelId }: { duelId: number }) {
 
   function add(e: React.FormEvent) {
     e.preventDefault();
+    // tipkovnica ostaje otvorena: fokus se vraća odmah, još unutar dodira (inače ga mobitel ugasi)
+    inputRef.current?.focus();
     const v = text.trim();
     if (!v || itemsRef.current.some((x) => x.toLowerCase() === v.toLowerCase())) return setText('');
     itemsRef.current = [...itemsRef.current, v].slice(0, 40);
@@ -114,8 +117,8 @@ export function SixtyFlow({ duelId }: { duelId: number }) {
             </div>
           </header>
           <form onSubmit={add} className="flex gap-2">
-            <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} placeholder="Upiši i Enter" className="field min-h-[56px] flex-1 bg-surface text-[17px]" aria-label="Pojam" autoComplete="off" autoCapitalize="words" enterKeyHint="enter" />
-            <button className="btn-primary w-14 px-0 text-[24px]" aria-label="Dodaj">+</button>
+            <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} placeholder="Upiši i Enter" className="field min-h-[56px] flex-1 bg-surface text-[17px]" aria-label="Pojam" autoComplete="off" autoCorrect="off" spellCheck={false} autoCapitalize="words" enterKeyHint="send" />
+            <button className="btn-primary w-14 px-0 text-[24px]" aria-label="Dodaj" onPointerDown={(e) => e.preventDefault()}>+</button>
           </form>
           <div className="flex items-baseline justify-between">
             <span className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Upisano</span>
