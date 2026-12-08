@@ -49,7 +49,7 @@ export function HexLegend({ axes }: { axes: HexValue[] }) {
   return (
     <p className="text-center text-[12px] leading-relaxed text-muted">
       {axes.map((a) => `${a.key} ${a.label}`).join(' · ')}
-      <br />Ocjene iz tvojih odgovora (zadnjih 60 dana). „?” = još premalo odgovora.
+      <br />Ocjene iz odgovora u treningu i dnevnom kvizu (zadnjih 60 dana). „?” = još premalo odgovora.
     </p>
   );
 }
