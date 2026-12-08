@@ -1,3 +1,4 @@
+import { AutoRefresh } from '@/components/AutoRefresh';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ShareButton } from '@/components/ShareButton';
@@ -100,7 +101,8 @@ export default async function Duel({ params, searchParams }: { params: Promise<{
 
         <div className="mt-6 flex flex-col gap-2.5">
           {myTurn && <Link href={playHref} className="btn-primary text-[17px]">{d.status === 'sudden' ? 'Na raspucavanje' : mine ? 'Nastavi' : 'Igraj'}</Link>}
-          {!myTurn && !both && mine?.finished_at && otherId && <p className="text-center text-[14px] text-muted">{theirName} još nije odigrao. Rezultat vidiš čim odigra.</p>}
+          {!myTurn && !both && mine?.finished_at && otherId && <p className="text-center text-[14px] text-muted">{d.live ? <>🔴 {theirName} još igra uživo{theirs?.answers?.length ? ` (${theirs.answers.length}/${d.question_ids?.length ?? 5})` : ''} – rezultat se sam osvježi.</> : <>{theirName} još nije odigrao. Rezultat vidiš čim odigra.</>}</p>}
+          {d.live && d.status !== 'done' && <AutoRefresh />}
           {d.status === 'done' && otherId && (
             <form action={rematch.bind(null, d.id)}><button className="btn-ghost w-full">↻ Revanš</button></form>
           )}
