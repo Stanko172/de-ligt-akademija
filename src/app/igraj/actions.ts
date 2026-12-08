@@ -1,9 +1,15 @@
 'use server';
 
-import { getMe } from '@/lib/auth';
+import { getMe, getMyId } from '@/lib/auth';
 import { answerDailyQuestion, openDailyQuestion } from '@/lib/daily-quiz';
 import { answerDuelQuestion, openDuelQuestion } from '@/lib/duels';
 import { answerTeamQuizQuestion, openTeamQuizQuestion } from '@/lib/team-quiz';
+
+async function myId() {
+  const id = await getMyId();
+  if (!id) throw new Error('Nisi prijavljen');
+  return id;
+}
 
 async function me() {
   const m = await getMe();
@@ -17,18 +23,15 @@ export async function openDaily(index: number) {
 }
 
 export async function answerDaily(index: number, typed: string, slots?: string[]) {
-  const { profile } = await me();
-  return answerDailyQuestion(profile.id, index, typed, slots);
+  return answerDailyQuestion(await myId(), index, typed, slots);
 }
 
 export async function openDuel(duelId: number, index: number) {
-  const { profile } = await me();
-  return openDuelQuestion(profile.id, duelId, index);
+  return openDuelQuestion(await myId(), duelId, index);
 }
 
 export async function answerDuel(duelId: number, index: number, typed: string, slots?: string[]) {
-  const { profile } = await me();
-  return answerDuelQuestion(profile.id, duelId, index, typed, slots);
+  return answerDuelQuestion(await myId(), duelId, index, typed, slots);
 }
 
 export async function openTeamQuiz(quizId: number, index: number) {
@@ -43,11 +46,12 @@ export async function answerTeamQuiz(quizId: number, index: number, typed: strin
 
 /** Stanje igre uživo: koliko je tko odigrao i koliko golova (za traku tijekom igre). */
 export async function liveStatus(duelId: number) {
-  const { profile } = await me();
+  const id = await myId();
+  const profile = { id };
   const { getDuel, duelPlays } = await import('@/lib/duels');
-  const d = await getDuel(duelId);
+  // polling svake 2 s: dvoboj i igre paralelno, bez upita za profil
+  const [d, plays] = await Promise.all([getDuel(duelId), duelPlays(duelId)]);
   if (!d || (d.challenger !== profile.id && d.opponent !== profile.id)) return null;
-  const plays = await duelPlays(duelId);
   const view = (uid: string | null) => {
     const p = plays.find((x) => x.user_id === uid);
     const answers = (p?.answers ?? []) as { verdict?: string }[];

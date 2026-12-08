@@ -68,3 +68,10 @@ export async function requireAdmin() {
   if (me.profile.role !== 'admin') redirect('/');
   return me;
 }
+
+/** Samo id prijavljenog korisnika (lokalna provjera tokena, bez upita u bazu) – za brze akcije u igri. */
+export const getMyId = cache(async () => {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  return (data?.claims?.sub as string | undefined) ?? null;
+});
