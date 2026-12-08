@@ -42,7 +42,9 @@ export const getMe = cache(async () => {
   if (!sub) return null;
   const user = { id: sub };
   // profil i ekipa u jednom upitu (token je već provjeren gore, pa smije admin klijent)
-  const { data: row } = await createAdminClient().from('profiles').select('*, team:teams(*)').eq('id', user.id).maybeSingle<Profile & { team: Team | null }>();
+  // profiles↔teams imaju dvije veze (team_id i teams.created_by), pa vezu treba imenovati
+  const { data: row, error } = await createAdminClient().from('profiles').select('*, team:teams!profiles_team_id_fkey(*)').eq('id', user.id).maybeSingle<Profile & { team: Team | null }>();
+  if (error) throw new Error(`Profil se nije učitao: ${error.message}`);
   if (!row) return null;
   const { team, ...profile } = row;
   return { user, profile: profile as Profile, team, supabase };
