@@ -1,3 +1,6 @@
+import { createAdminClient } from '@/lib/supabase/admin';
+import { Rekorderi } from './Rekorderi';
+import { boards, gameStats } from '@/lib/game-stats';
 import Link from 'next/link';
 import { Avatar, PageHeader, SectionTitle } from '@/components/ui';
 import { CopyButton } from '@/components/CopyButton';
@@ -33,12 +36,13 @@ export default async function Ekipa() {
   }
 
   const admin = isTeamAdmin(profile);
-  const [{ members, blind, questionCount }, captain, hall, { data: roles }, weekXp] = await Promise.all([
+  const [{ members, blind, questionCount }, captain, hall, { data: roles }, weekXp, stats] = await Promise.all([
     teamOverview(supabase, team.id),
     currentCaptain(team.id),
     hallOfFame(team.id),
     supabase.from('profiles').select('id,team_role,xp,duel_rating,duel_games').eq('team_id', team.id),
     teamXpThisWeek(team.id),
+    createAdminClient().from('profiles').select('id').eq('team_id', team.id).then(({ data }) => gameStats((data ?? []).map((r) => r.id as string))),
   ]);
   const xpOf = new Map((roles ?? []).map((r) => [r.id, (r as { xp?: number }).xp ?? 0]));
   const potw = weekXp[0];
@@ -170,6 +174,11 @@ export default async function Ekipa() {
           })}
         </ul>
         <p className="px-1 text-[12px] text-muted"><span className="text-ok">Zeleno</span> su teme u kojima je jak. Klikni na suigrača za šesterokut i usporedbu sa sobom.</p>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <SectionTitle>Rekorderi</SectionTitle>
+        <Rekorderi boards={boards(stats)} names={Object.fromEntries(members.map((m) => [m.id, m.display_name]))} meId={profile.id} />
       </section>
 
       <section className="flex flex-col gap-3">
