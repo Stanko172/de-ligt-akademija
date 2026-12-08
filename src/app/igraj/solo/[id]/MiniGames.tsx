@@ -403,7 +403,7 @@ export function Bingo({ runId, back, fresh }: { runId: number; back: string; fre
 
   const filled = v.board.filter((c) => c.name).length;
   const grid = (
-    <div className="grid grid-cols-4 gap-1.5">
+    <div className="mx-auto grid w-full max-w-[420px] grid-cols-4 gap-1.5">
       {v.board.map((c, i) => {
         const f = flash?.cell === i;
         const tone = c.name ? 'border-ok/50 bg-ok/15' : f && !flash?.ok ? 'border-red bg-red/15 animate-shake' : 'border-line bg-surface hover:bg-surface-2';
