@@ -3,6 +3,7 @@
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { pendingLiveInvite } from '@/app/(app)/igre/actions';
 import { createClient } from '@/lib/supabase/client';
 
 export type Invite = { duelId: number; from: string; fromName: string; kind: 'penali' | 'sezdeset'; to: string };
@@ -17,6 +18,16 @@ export function LiveProvider({ channel, me, children }: { channel: string | null
   const [online, setOnline] = useState<Set<string>>(new Set());
   const [incoming, setIncoming] = useState<Invite | null>(null);
   const ch = useRef<RealtimeChannel | null>(null);
+  const dismissed = useRef<Set<number>>(new Set());
+  const show = (p: Invite) => { if (!dismissed.current.has(p.duelId)) setIncoming(p); };
+
+  // poziv koji je stigao dok nisi bio u aplikaciji (ili je broadcast promašen)
+  useEffect(() => {
+    const check = () => { if (document.visibilityState === 'visible') pendingLiveInvite().then((p) => p && show(p)).catch(() => {}); };
+    check();
+    document.addEventListener('visibilitychange', check);
+    return () => document.removeEventListener('visibilitychange', check);
+  }, []);
 
   useEffect(() => {
     if (!channel) return;
@@ -25,7 +36,7 @@ export function LiveProvider({ channel, me, children }: { channel: string | null
     c.on('presence', { event: 'sync' }, () => setOnline(new Set(Object.keys(c.presenceState()))))
       .on('broadcast', { event: 'invite' }, ({ payload }) => {
         const p = payload as Invite;
-        if (p.to === me.id) setIncoming(p);
+        if (p.to === me.id) show(p);
       })
       .on('broadcast', { event: 'cancel' }, ({ payload }) => {
         const p = payload as Invite;
@@ -50,7 +61,7 @@ export function LiveProvider({ channel, me, children }: { channel: string | null
   // poziv istječe nakon 60 s
   useEffect(() => {
     if (!incoming) return;
-    const t = setTimeout(() => setIncoming(null), 60000);
+    const t = setTimeout(() => { dismissed.current.add(incoming.duelId); setIncoming(null); }, 60000);
     if ('vibrate' in navigator) navigator.vibrate([60, 60, 60]);
     return () => clearTimeout(t);
   }, [incoming]);
@@ -65,8 +76,8 @@ export function LiveProvider({ channel, me, children }: { channel: string | null
             <p id="live-invite" className="flex-1 text-[15px]"><strong>{incoming.fromName}</strong> te izaziva <strong>uživo</strong> – {incoming.kind === 'penali' ? '⚽ Penali' : '⏱ 60 sekundi'}</p>
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => { value.decline(incoming); setIncoming(null); }} className="btn-ghost btn-sm">Ne sad</button>
-            <button type="button" onClick={() => { const d = incoming.duelId; setIncoming(null); router.push(`/igraj/uzivo/${d}`); }} className="btn-primary btn-sm">Prihvati</button>
+            <button type="button" onClick={() => { dismissed.current.add(incoming.duelId); value.decline(incoming); setIncoming(null); }} className="btn-ghost btn-sm">Ne sad</button>
+            <button type="button" onClick={() => { const d = incoming.duelId; dismissed.current.add(d); setIncoming(null); router.push(`/igraj/uzivo/${d}`); }} className="btn-primary btn-sm">Prihvati</button>
           </div>
         </div>
       )}

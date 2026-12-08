@@ -73,5 +73,21 @@ export async function startLive(duelId: number): Promise<{ at?: string }> {
 export async function liveToAsync(duelId: number) {
   const { profile } = await requireMember();
   const { createAdminClient } = await import('@/lib/supabase/admin');
-  await createAdminClient().from('duels').update({ live: false }).eq('id', duelId).eq('challenger', profile.id);
+  await createAdminClient().from('duels').update({ live: false }).eq('id', duelId).or(`challenger.eq.${profile.id},opponent.eq.${profile.id}`);
+}
+
+/** Živi poziv koji me čeka (zadnje 2 minute, još nije krenuo, nisam ga igrao). */
+export async function pendingLiveInvite() {
+  const { profile } = await requireMember();
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const admin = createAdminClient();
+  const since = new Date(Date.now() - 120000).toISOString();
+  const { data: d } = await admin.from('duels').select('id,kind,challenger').eq('opponent', profile.id).eq('live', true).is('live_start_at', null).gte('created_at', since).order('created_at', { ascending: false }).limit(1).maybeSingle();
+  if (!d) return null;
+  const [{ data: played }, { data: who }] = await Promise.all([
+    admin.from('duel_plays').select('user_id').eq('duel_id', d.id).eq('user_id', profile.id).maybeSingle(),
+    admin.from('profiles').select('display_name').eq('id', d.challenger).maybeSingle(),
+  ]);
+  if (played) return null;
+  return { duelId: d.id as number, from: d.challenger as string, fromName: who?.display_name ?? 'Suigrač', kind: d.kind as 'penali' | 'sezdeset', to: profile.id };
 }

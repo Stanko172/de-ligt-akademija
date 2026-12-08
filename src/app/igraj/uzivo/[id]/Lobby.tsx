@@ -11,8 +11,8 @@ import { createClient } from '@/lib/supabase/client';
 type P = { id: string; name: string };
 
 /** Svlačionica: oba igrača se nađu, zajednički odbrojavanje, pa igra u isto vrijeme. */
-export function Lobby({ duelId, kind, channel, me, opp, host, startAt, playHref }: {
-  duelId: number; kind: string; channel: string; me: P; opp: P; host: boolean; startAt: string | null; playHref: string;
+export function Lobby({ duelId, kind, channel, teamChannel, me, opp, host, startAt, playHref }: {
+  duelId: number; kind: string; channel: string; teamChannel: string | null; me: P; opp: P; host: boolean; startAt: string | null; playHref: string;
 }) {
   const router = useRouter();
   const [here, setHere] = useState<Set<string>>(new Set());
@@ -20,6 +20,8 @@ export function Lobby({ duelId, kind, channel, me, opp, host, startAt, playHref 
   const [now, setNow] = useState(Date.now());
   const [waited, setWaited] = useState(0);
   const starting = useRef(false);
+  const [declined, setDeclined] = useState(false);
+  const team = useRef<RealtimeChannel | null>(null);
   const ch = useRef<RealtimeChannel | null>(null);
 
   useEffect(() => {
@@ -32,7 +34,26 @@ export function Lobby({ duelId, kind, channel, me, opp, host, startAt, playHref 
     return () => { sb.removeChannel(c); };
   }, [channel, me.id, me.name]);
 
+  // kanal ekipe: domaćin ponavlja poziv dok protivnik ne dođe i sluša odbijanje
+  useEffect(() => {
+    if (!teamChannel) return;
+    const sb = createClient();
+    const c = sb.channel(teamChannel);
+    c.on('broadcast', { event: 'decline' }, ({ payload }) => {
+      if ((payload as { duelId: number }).duelId === duelId) setDeclined(true);
+    }).subscribe();
+    team.current = c;
+    return () => { team.current = null; sb.removeChannel(c); };
+  }, [teamChannel, duelId]);
+
   const both = here.has(me.id) && here.has(opp.id);
+
+  useEffect(() => {
+    if (!host || both || at || declined) return;
+    const send = () => team.current?.send({ type: 'broadcast', event: 'invite', payload: { duelId, from: me.id, fromName: me.name, kind, to: opp.id } });
+    const t = setInterval(send, 6000);
+    return () => clearInterval(t);
+  }, [host, both, at, declined, duelId, me.id, me.name, kind, opp.id]);
 
   // kad su oboje tu, domaćin zakaže start (server čuva zajedničko vrijeme)
   useEffect(() => {
@@ -78,18 +99,18 @@ export function Lobby({ duelId, kind, channel, me, opp, host, startAt, playHref 
         <p key={left} className="h-display animate-count text-[96px] leading-none" aria-live="assertive">{Math.max(left, 1)}</p>
       ) : (
         <p className="text-[16px] text-text-soft" aria-live="polite">
-          {both ? 'Oboje ste tu – krećemo…' : host ? `Poziv je poslan. ${opp.name} ga vidi ako je u aplikaciji.` : `Čekamo ${opp.name}…`}
+          {both ? 'Oboje ste tu – krećemo…' : declined ? `${opp.name} sad ne može. Igraj ti, a ${opp.name} odigra kasnije.` : host ? `Poziv je poslan. ${opp.name} ga vidi ako je u aplikaciji.` : `Čekamo ${opp.name}…`}
         </p>
       )}
       {left == null && (
         <div className="flex flex-col gap-2">
-          {host && waitedSec >= 20 && (
+          {(declined || waitedSec >= 20) && (
             <button type="button" onClick={async () => { await liveToAsync(duelId); router.replace(playHref.replace('?uzivo=1', '')); }} className="btn-primary w-full">
-              Ne čekaj – igraj sad, {opp.name} kasnije
+              {declined ? 'Igraj sad' : `Ne čekaj – igraj sad, ${opp.name} kasnije`}
             </button>
           )}
           <Link href="/igre" className="text-[14px] text-muted underline">Natrag na Igre</Link>
-          {host && waitedSec < 20 && <p className="text-[12px] text-muted">Ako ne dođe, za {20 - waitedSec} s možeš igrati bez čekanja.</p>}
+          {!declined && waitedSec < 20 && <p className="text-[12px] text-muted">Ako ne dođe, za {20 - waitedSec} s možeš igrati bez čekanja.</p>}
         </div>
       )}
     </main>

@@ -295,7 +295,8 @@ export async function gradeTask(task: Task, items: string[]) {
       const r = await askJson<{ items: { n: number; verdict: 'correct' | 'wrong'; canonical: string; reason: string }[] }>({
         model: MODELS.extract,
         system: `Ti si strogi sudac nogometnog kviza. Zadatak: igrač je imao 60 sekundi da nabroji što više pojmova koji ispunjavaju uvjet. Za svaki upisani pojam odluči je li točan.
-- Točno samo ako si siguran da pojam ispunjava SVE uvjete zadatka. Ako nisi siguran ili je dvosmisleno → wrong.
+- Ako je zadatak zatvoren popis (prvaci, finalisti, dobitnici nagrade, domaćini…), najprije se u sebi prisjeti CIJELOG popisa kroz cijelu povijest natjecanja (i rane, manje poznate prvake) i svaki pojam provjeri prema tom popisu. Ne odbijaj pojam samo zato što nije među najpoznatijima.
+- Točno samo ako pojam ispunjava SVE uvjete zadatka. Ako je dvosmisleno ili stvarno nisi siguran → wrong.
 - Tipfeleri, nadimci i uobičajeni kratki nazivi su u redu (npr. "Juve", "Barca", "Ibra").
 - Isti pojam upisan dvaput (drugačije napisan) broji se samo jednom: drugi put → wrong s razlogom "ponovljeno".`,
         schema: TASK_SCHEMA,

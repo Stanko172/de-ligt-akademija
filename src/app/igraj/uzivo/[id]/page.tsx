@@ -25,6 +25,7 @@ export default async function Uzivo({ params }: { params: Promise<{ id: string }
       duelId={id}
       kind={d.kind}
       channel={channelName('duel', id)}
+      teamChannel={profile.team_id ? channelName('team', profile.team_id) : null}
       me={{ id: profile.id, name: profile.display_name }}
       opp={{ id: other ?? '', name: name(other) }}
       host={d.challenger === profile.id}
