@@ -53,7 +53,7 @@ export async function sixtyTopics(): Promise<{ topics: Topic[]; left: number; cu
   const { profile } = await requireMember();
   const admin = createAdminClient();
   const [{ data: tasks }, { data: recent }, used, custom] = await Promise.all([
-    admin.from('game_tasks').select('id,prompt,example').eq('status', 'active'),
+    admin.from('game_tasks').select('id,prompt,example').eq('status', 'active').neq('source', 'custom'),
     admin.from('duels').select('task_id').eq('kind', 'sezdeset').or(`challenger.eq.${profile.id},opponent.eq.${profile.id}`).order('created_at', { ascending: false }).limit(30),
     aiGamesToday(profile.id),
     customToday(profile.id),

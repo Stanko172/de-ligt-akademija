@@ -114,7 +114,7 @@ export async function createDuel(userId: string, kind: Kind, opponent: string | 
       if (error || !data) return { error: 'Izazov se nije mogao napraviti.' };
       return { duel: data };
     }
-    const { data: tasks } = await db().from('game_tasks').select('id').eq('status', 'active');
+    const { data: tasks } = await db().from('game_tasks').select('id').eq('status', 'active').neq('source', 'custom');
     // izbjegni zadatke koje je igrač nedavno imao
     const { data: recent } = await db().from('duels').select('task_id').eq('kind', 'sezdeset').or(`challenger.eq.${userId},opponent.eq.${userId}`).order('created_at', { ascending: false }).limit(40);
     const seen = new Set((recent ?? []).map((r) => r.task_id));
