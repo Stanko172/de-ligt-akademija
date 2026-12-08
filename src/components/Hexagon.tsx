@@ -47,9 +47,12 @@ export function Hexagon({ axes, compare, label = 'Ti', compareLabel }: { axes: H
 /** Kratka legenda osi (što znači koja kratica). */
 export function HexLegend({ axes }: { axes: HexValue[] }) {
   return (
-    <p className="text-center text-[12px] leading-relaxed text-muted">
-      {axes.map((a) => `${a.key} ${a.label}`).join(' · ')}
-      <br />Ocjene iz odgovora u treningu i dnevnom kvizu (zadnjih 60 dana). „?” = još premalo odgovora.
-    </p>
+    <details className="text-center text-[12px] text-muted">
+      <summary className="mx-auto w-fit cursor-pointer list-none py-1 underline decoration-line-strong underline-offset-4 [&::-webkit-details-marker]:hidden">Što znače kratice?</summary>
+      <p className="mt-1 leading-relaxed">
+        {axes.map((a) => `${a.key} ${a.label}`).join(' · ')}
+        <br />Ocjene 40–99 iz odgovora u treningu i dnevnom kvizu (zadnjih 60 dana). „?” = još premalo odgovora.
+      </p>
+    </details>
   );
 }

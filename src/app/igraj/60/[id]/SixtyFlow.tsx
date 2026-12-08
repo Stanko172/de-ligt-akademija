@@ -8,7 +8,7 @@ import { sixtyStart, sixtySubmit } from '@/app/(app)/igre/actions';
 type Graded = { text: string; verdict: 'correct' | 'wrong'; reason?: string; canonical?: string };
 
 /** 60 sekundi: zadatak, odbrojavanje, upis jedan po jedan (Enter), na kraju jedna AI provjera. */
-export function SixtyFlow({ duelId }: { duelId: number }) {
+export function SixtyFlow({ duelId, autoStart = false }: { duelId: number; autoStart?: boolean }) {
   const router = useRouter();
   const [phase, setPhase] = useState<'intro' | 'play' | 'grading' | 'done'>('intro');
   const [task, setTask] = useState<{ prompt: string; example: string | null } | null>(null);
@@ -57,6 +57,15 @@ export function SixtyFlow({ duelId }: { duelId: number }) {
     setTimeout(() => inputRef.current?.focus(), 50);
   }
 
+  // uživo: odbrojavanje je već bilo u svlačionici, pa sat kreće odmah (oba igrača u istoj sekundi)
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!autoStart || autoStarted.current || phase !== 'intro') return;
+    autoStarted.current = true;
+    start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart, phase]);
+
   useEffect(() => {
     if (phase !== 'play') return;
     const t = setInterval(() => {
@@ -85,7 +94,10 @@ export function SixtyFlow({ duelId }: { duelId: number }) {
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-[640px] flex-col gap-6 px-6 pb-8 pt-6">
-      {phase === 'intro' && (
+      {phase === 'intro' && autoStart && !error && (
+        <div className="flex flex-1 items-center justify-center"><span aria-label="Učitavam" className="h-8 w-8 animate-spin rounded-full border-2 border-line-strong border-t-red-text" /></div>
+      )}
+      {phase === 'intro' && (!autoStart || error) && (
         <div className="flex flex-1 flex-col">
           <Link href={`/igre/${duelId}`} className="w-fit text-[14px] text-muted hover:text-text">← Natrag</Link>
           <div className="flex flex-1 flex-col justify-center gap-8 py-10">
