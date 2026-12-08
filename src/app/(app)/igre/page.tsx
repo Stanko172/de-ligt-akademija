@@ -186,27 +186,39 @@ export default async function Igre({ searchParams }: { searchParams: Promise<{ g
       </section>
       <section className="flex flex-col gap-3">
         <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Solo · obori rekord</h2>
-        <div className="grid grid-cols-3 gap-2.5">
+        <ul className="card flex flex-col divide-y divide-line p-0">
           {([
-            { g: 'prezivljavanje', icon: '🔥', title: 'Preživljavanje', unit: 'zaredom' },
-            { g: 'karijera', icon: '🔎', title: 'Pogodi karijeru', unit: 'bodova' },
-            { g: 'toplista', icon: '📋', title: 'Imenuj postavu', unit: 'od 11' },
+            { g: 'prezivljavanje', icon: '🔥', title: 'Preživljavanje', hint: 'Pitanja dok ne promašiš', unit: 'zaredom' },
+            { g: 'karijera', icon: '🔎', title: 'Pogodi karijeru', hint: 'Igrač po klubovima', unit: 'bodova' },
+            { g: 'toplista', icon: '📋', title: 'Imenuj postavu', hint: '11 igrača u 2 minute', unit: 'od 11' },
           ] as const).map((x) => {
             const r = records[x.g];
+            const leader = r.team && r.team.user_id !== profile.id ? r.team : null;
             return (
-              <form key={x.g} action={startSoloGame.bind(null, x.g)}>
-                <button className="flex h-full min-h-[150px] w-full flex-col justify-between gap-3 rounded-[20px] border border-line bg-surface p-3.5 text-left transition-[transform,background-color] hover:bg-surface-2 active:scale-[0.98]">
-                  <span aria-hidden className="text-[28px] leading-none">{x.icon}</span>
-                  <span className="flex flex-col gap-1">
-                    <span className="text-[14px] font-semibold leading-tight">{x.title}</span>
-                    <span className="text-[12px] text-muted">{r.played ? <>Rekord: <strong className="text-text">{r.mine}</strong> {x.unit}</> : 'Još nisi igrao'}</span>
-                    {r.team && r.team.user_id !== profile.id && <span className="truncate text-[11px] text-muted">Ekipa: {r.team.score} ({memberName.get(r.team.user_id) ?? '?'})</span>}
-                  </span>
-                </button>
-              </form>
+              <li key={x.g}>
+                <form action={startSoloGame.bind(null, x.g)}>
+                  <button className="flex min-h-[72px] w-full items-center gap-3.5 px-4 py-3 text-left transition-colors hover:bg-surface-2/60 active:bg-surface-2">
+                    <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-surface-2 text-[22px]">{x.icon}</span>
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="text-[16px] font-semibold leading-tight">{x.title}</span>
+                      <span className="truncate text-[12px] text-muted">{leader ? `Rekord ekipe ${leader.score} · ${memberName.get(leader.user_id) ?? '?'}` : x.hint}</span>
+                    </span>
+                    <span className="flex shrink-0 flex-col items-end leading-tight">
+                      {r.played ? (
+                        <>
+                          <span className="h-display text-[20px] tabular-nums">{r.mine}</span>
+                          <span className="text-[11px] text-muted">tvoj rekord</span>
+                        </>
+                      ) : (
+                        <span className="rounded-full bg-red/15 px-2.5 py-1 text-[12px] font-bold text-red-text">Igraj</span>
+                      )}
+                    </span>
+                  </button>
+                </form>
+              </li>
             );
           })}
-        </div>
+        </ul>
       </section>
               </div>
             ),
