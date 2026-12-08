@@ -206,6 +206,11 @@ export async function orderSubmit(userId: string, runId: number, round: number, 
 
 // ───────────────────────── Uljez ─────────────────────────
 
+/** Stalna (po igri i rundi) permutacija ponuđenih odgovora, da uljez nije uvijek na istom mjestu. */
+function oddPerm(runId: number, index: number, n: number) {
+  return Array.from({ length: n }, (_, i) => i).sort((a, b) => hash(`${runId}:${index}:${a}`) - hash(`${runId}:${index}:${b}`));
+}
+
 export async function oddView(userId: string, runId: number) {
   let run = await runFor(userId, runId, 'uljez');
   if (!run) return null;
@@ -214,7 +219,8 @@ export async function oddView(userId: string, runId: number) {
   if (run.finished_at || run.current_index >= total) return { done: true as const, score: run.score, total, duelId: run.duel_id };
   if (!run.q_started_at) run = await startClock(run);
   const it = map.get(run.question_ids[run.current_index])!;
-  return { done: false as const, index: run.current_index, total, options: it.options as string[], score: run.score, remainingMs: remaining(run, ODD_MS), limitMs: ODD_MS, duelId: run.duel_id };
+  const perm = oddPerm(run.id, run.current_index, (it.options as string[]).length);
+  return { done: false as const, index: run.current_index, total, options: perm.map((i) => (it.options as string[])[i]), score: run.score, remainingMs: remaining(run, ODD_MS), limitMs: ODD_MS, duelId: run.duel_id };
 }
 
 export async function oddPick(userId: string, runId: number, index: number, pick: number) {
@@ -223,16 +229,19 @@ export async function oddPick(userId: string, runId: number, index: number, pick
   const map = await itemsById(run.question_ids);
   const it = map.get(run.question_ids[index])!;
   const late = pick < 0 || Date.now() - new Date(run.q_started_at).getTime() > ODD_MS + GRACE_MS;
-  const ok = !late && pick === (it.odd as number);
+  // prikazni redoslijed je izmiješan po igri – vrati odabir na izvorni indeks
+  const perm = oddPerm(run.id, index, (it.options as string[]).length);
+  const shownOdd = perm.indexOf(it.odd as number);
+  const ok = !late && pick === shownOdd;
   const answers = [...(run.answers as unknown[]), { ok, pick }];
   const score = run.score + (ok ? 1 : 0);
   const finished = index + 1 >= run.question_ids.length;
   if (finished) {
     const record = await finish(run, score, { answers, current_index: index + 1 });
-    return { ok, late, odd: it.odd as number, why: it.why as string, score, finished, record };
+    return { ok, late, odd: shownOdd, why: it.why as string, score, finished, record };
   }
   await db().from('solo_runs').update({ answers, score, current_index: index + 1, q_started_at: null }).eq('id', runId).eq('current_index', index);
-  return { ok, late, odd: it.odd as number, why: it.why as string, score, finished, record: false };
+  return { ok, late, odd: shownOdd, why: it.why as string, score, finished, record: false };
 }
 
 // ───────────────────────── Veze ─────────────────────────
