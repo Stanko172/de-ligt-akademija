@@ -3,12 +3,13 @@ import { localDay } from './league';
 import { finishRun, getRun, type Run } from './solo';
 import { GRACE_MS } from './grade';
 import { createAdminClient } from './supabase/admin';
+import { BINGO_CATS, BINGO_CELLS, BINGO_DECK, BINGO_MS } from './bingo';
 
 /**
  * Igre bez AI-ja tijekom igranja: Viša ili niža, Redoslijed, Uljez, Veze.
  * Sadržaj je u tablici game_items; točnost se provjerava odmah na serveru.
  */
-export type MiniGame = 'visanize' | 'redoslijed' | 'uljez' | 'veze';
+export type MiniGame = 'visanize' | 'redoslijed' | 'uljez' | 'veze' | 'bingo';
 
 const db = () => createAdminClient();
 
@@ -81,6 +82,7 @@ export async function pickMiniContent(game: MiniGame, forDuel = false): Promise<
     return rounds.flat();
   }
   if (game === 'uljez') return shuffle(all).map((i) => i.id).slice(0, ODD_ROUNDS);
+  if (game === 'bingo') return bingoBoard(all);
   // veze: ista slagalica za sve taj dan; dvoboj dobiva neku drugu (da je nitko nije već riješio danas)
   if (!all.length) return [];
   const dayNo = Math.floor(new Date(`${localDay()}T00:00:00Z`).getTime() / 86400000);
@@ -327,4 +329,115 @@ export async function vezeDaily(userId: string) {
   const { data } = await db().from('solo_runs').select('id,score,finished_at,state').eq('user_id', userId).eq('game', 'veze').is('duel_id', null).gte('started_at', since).contains('question_ids', [id]).limit(1).maybeSingle();
   const st = (data?.state ?? {}) as { solved?: number[]; mistakes?: number };
   return { runId: data?.id as number | undefined, done: !!data?.finished_at, score: data?.score ?? 0, solved: st.solved?.length ?? 0, mistakes: st.mistakes ?? 0 };
+}
+
+// ───────────────────────── Bingo ─────────────────────────
+// question_ids = [-(indeks kategorije + 1) × 16, …id-jevi igrača u špilu]
+
+const tagsOf = (p: Record<string, unknown> | undefined) => ((p?.tags ?? []) as string[]);
+
+function bingoBoard(all: Item[]): number[] {
+  const fits = (it: Item, ci: number) => tagsOf(it.payload).includes(BINGO_CATS[ci].key);
+  const ok = BINGO_CATS.map((_, ci) => all.filter((it) => fits(it, ci)).length >= 4);
+  const pick = (group: string, n: number) => shuffle(BINGO_CATS.map((c, i) => ({ c, i })).filter((x) => x.c.group === group && ok[x.i])).slice(0, n).map((x) => x.i);
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const cells = shuffle([...pick('club', 6), ...pick('nat', 4), ...pick('trophy', 4), ...pick('pos', 2)]);
+    if (cells.length !== BINGO_CELLS) continue;
+    // svako polje mora imati svog igrača u špilu (sparivanje, Kuhn)
+    const owner = new Map<number, number>(); // id igrača → polje
+    const order = shuffle(all);
+    const tryCell = (ci: number, seen: Set<number>): boolean => {
+      for (const it of order) {
+        if (!fits(it, cells[ci]) || seen.has(it.id)) continue;
+        seen.add(it.id);
+        const cur = owner.get(it.id);
+        if (cur === undefined || tryCell(cur, seen)) { owner.set(it.id, ci); return true; }
+      }
+      return false;
+    };
+    if (!cells.every((_, ci) => tryCell(ci, new Set()))) continue;
+    const must = [...owner.keys()];
+    const extra = shuffle(all.filter((it) => !owner.has(it.id))).slice(0, BINGO_DECK - must.length).map((it) => it.id);
+    return [...cells.map((ci) => -(ci + 1)), ...shuffle([...must, ...extra])];
+  }
+  return [];
+}
+
+type BingoState = { cells?: Record<string, string>; wild?: boolean; misses?: number; last?: { name: string; ok: boolean; cell?: number; fits: string[] } };
+
+function splitBingo(ids: number[]) {
+  return { cells: ids.filter((x) => x < 0).map((x) => -x - 1), deck: ids.filter((x) => x > 0) };
+}
+
+function bingoScore(filled: number, left: number) {
+  return filled + (filled === BINGO_CELLS ? left : 0);
+}
+
+export async function bingoView(userId: string, runId: number) {
+  let run = await runFor(userId, runId, 'bingo');
+  if (!run) return null;
+  const { cells, deck } = splitBingo(run.question_ids);
+  const st = run.state as BingoState;
+  const filled = st.cells ?? {};
+  const pos = run.current_index;
+  const done = !!run.finished_at || pos >= deck.length || Object.keys(filled).length >= BINGO_CELLS;
+  const map = await itemsById(done ? [] : [deck[pos]]);
+  if (!done && !run.q_started_at) run = await startClock(run);
+  return {
+    done,
+    board: cells.map((ci, i) => ({ label: BINGO_CATS[ci]?.label ?? '?', group: BINGO_CATS[ci]?.group ?? 'club', name: filled[i] ?? null })),
+    player: done ? null : ((map.get(deck[pos])?.name as string) ?? '?'),
+    pos,
+    deck: deck.length,
+    wild: !!st.wild,
+    misses: st.misses ?? 0,
+    last: st.last ?? null,
+    score: run.score,
+    remainingMs: done ? 0 : remaining(run, BINGO_MS),
+    limitMs: BINGO_MS,
+    duelId: run.duel_id,
+  };
+}
+
+/** cell ≥ 0: stavi igrača u polje · -1: preskoči · -2: džoker (sva otvorena polja u koja paše) */
+export async function bingoMove(userId: string, runId: number, pos: number, cell: number) {
+  const run = await runFor(userId, runId, 'bingo');
+  if (!run || run.finished_at || run.current_index !== pos || !run.q_started_at) return bingoView(userId, runId);
+  const { cells, deck } = splitBingo(run.question_ids);
+  const st = run.state as BingoState;
+  const filled = { ...(st.cells ?? {}) };
+  const map = await itemsById([deck[pos]]);
+  const p = map.get(deck[pos]);
+  const name = (p?.name as string) ?? '?';
+  const tags = tagsOf(p);
+  const late = Date.now() - new Date(run.q_started_at).getTime() > BINGO_MS + GRACE_MS;
+  const open = cells.map((ci, i) => ({ ci, i })).filter((x) => filled[x.i] === undefined);
+  const fitsOpen = open.filter((x) => tags.includes(BINGO_CATS[x.ci].key));
+  let wild = !!st.wild;
+  let misses = st.misses ?? 0;
+  let last: BingoState['last'];
+  if (late || cell === -1) {
+    last = { name, ok: false, fits: fitsOpen.map((x) => BINGO_CATS[x.ci].label) };
+  } else if (cell === -2 && !wild) {
+    wild = true;
+    for (const x of fitsOpen) filled[x.i] = name;
+    last = { name, ok: fitsOpen.length > 0, fits: fitsOpen.map((x) => BINGO_CATS[x.ci].label) };
+  } else if (cell >= 0 && cell < cells.length && filled[cell] === undefined) {
+    const ok = tags.includes(BINGO_CATS[cells[cell]].key);
+    if (ok) filled[cell] = name;
+    else misses += 1;
+    last = { name, ok, cell, fits: fitsOpen.map((x) => BINGO_CATS[x.ci].label) };
+  } else {
+    return bingoView(userId, runId);
+  }
+  const next = pos + 1;
+  const count = Object.keys(filled).length;
+  const score = bingoScore(count, deck.length - next);
+  const state = { cells: filled, wild, misses, last };
+  if (count >= BINGO_CELLS || next >= deck.length) {
+    const record = await finish(run, score, { state, current_index: next });
+    return { ...(await bingoView(userId, runId))!, record };
+  }
+  await db().from('solo_runs').update({ state, score, current_index: next, q_started_at: null }).eq('id', runId).eq('current_index', pos);
+  return { ...(await bingoView(userId, runId))!, record: false };
 }

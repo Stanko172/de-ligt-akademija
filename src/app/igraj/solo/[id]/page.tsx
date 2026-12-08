@@ -5,7 +5,7 @@ import { getRun } from '@/lib/solo';
 import { survivalAnswer, survivalOpen } from '../actions';
 import { CareerGame } from './CareerGame';
 import { LineupGame } from './LineupGame';
-import { Connections, HigherLower, OddOneOut, OrderGame } from './MiniGames';
+import { Bingo, Connections, HigherLower, OddOneOut, OrderGame } from './MiniGames';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -24,6 +24,7 @@ export default async function Solo({ params, searchParams }: { params: Promise<{
   if (run.game === 'visanize') return <HigherLower runId={id} back={back} fresh={fresh} />;
   if (run.game === 'redoslijed') return <OrderGame runId={id} back={back} fresh={fresh} />;
   if (run.game === 'uljez') return <OddOneOut runId={id} back={back} fresh={fresh} />;
+  if (run.game === 'bingo') return <Bingo runId={id} back={back} fresh={fresh} />;
   if (run.game === 'veze') return <Connections runId={id} back={run.duel_id ? back : '/kviz'} fresh={fresh} daily={!run.duel_id} />;
   return (
     <PlayFlow

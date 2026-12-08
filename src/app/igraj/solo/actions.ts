@@ -2,7 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { requireMember } from '@/lib/auth';
-import { holGuess, holView, oddPick, oddView, orderSubmit, orderView, vezeTry, vezeView } from '@/lib/minigames';
+import { bingoMove, bingoView, holGuess, holView, oddPick, oddView, orderSubmit, orderView, vezeTry, vezeView } from '@/lib/minigames';
 import { answerSurvival, careerGuess, careerReveal, careerView, lineupFinish, lineupStart, lineupTry, lineupView, openSurvival, SOLO_GAMES, startSolo, type SoloGame } from '@/lib/solo';
 
 export async function startSoloGame(game: SoloGame) {
@@ -34,3 +34,5 @@ export async function oddGet(runId: number) { return oddView(await me(), runId);
 export async function oddTry(runId: number, i: number, pick: number) { return oddPick(await me(), runId, i, Number(pick)); }
 export async function vezeGet(runId: number) { return vezeView(await me(), runId); }
 export async function vezeSend(runId: number, picks: string[]) { return vezeTry(await me(), runId, picks.map(String).slice(0, 4)); }
+export async function bingoGet(runId: number) { return bingoView(await me(), runId); }
+export async function bingoPlay(runId: number, pos: number, cell: number) { return bingoMove(await me(), runId, Number(pos), Number(cell)); }

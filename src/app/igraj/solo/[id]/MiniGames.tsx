@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { holGet, holTry, oddGet, oddTry, orderGet, orderSend, startSoloGame, vezeGet, vezeSend } from '../actions';
+import { bingoGet, bingoPlay, holGet, holTry, oddGet, oddTry, orderGet, orderSend, startSoloGame, vezeGet, vezeSend } from '../actions';
 
 /* ───────────── zajedničko ───────────── */
 
@@ -10,7 +10,7 @@ const Spinner = () => (
   <div className="flex min-h-dvh items-center justify-center"><span aria-label="Učitavam" className="h-8 w-8 animate-spin rounded-full border-2 border-line-strong border-t-red-text" /></div>
 );
 
-function useClock(ms: number | null, onEnd: () => void) {
+function useClock(ms: number | null, onEnd: () => void, key: unknown = 0) {
   const [left, setLeft] = useState(ms ?? 0);
   const end = useRef(onEnd);
   end.current = onEnd;
@@ -29,7 +29,7 @@ function useClock(ms: number | null, onEnd: () => void) {
       }
     }, 100);
     return () => clearInterval(t);
-  }, [ms]);
+  }, [ms, key]);
   return left;
 }
 
@@ -366,6 +366,80 @@ export function Connections({ runId, back, fresh, daily }: { runId: number; back
         <button type="button" onClick={() => setOrder((o) => [...o].sort(() => Math.random() - 0.5))} className="btn-ghost text-[14px]">Izmiješaj</button>
         <button type="button" onClick={() => setSel([])} disabled={!sel.length} className="btn-ghost text-[14px]">Poništi</button>
         <button type="button" onClick={send} disabled={sel.length !== 4 || busy} className="btn-primary text-[14px]">{busy ? '…' : 'Provjeri'}</button>
+      </div>
+    </Shell>
+  );
+}
+
+/* ───────────── Bingo ───────────── */
+
+type BingoV = NonNullable<Awaited<ReturnType<typeof bingoGet>>> & { record?: boolean };
+const GROUP_DOT: Record<string, string> = { club: 'bg-red', nat: 'bg-[#6aa9ff]', trophy: 'bg-[#f2c14e]', pos: 'bg-ok' };
+
+export function Bingo({ runId, back, fresh }: { runId: number; back: string; fresh: boolean }) {
+  const [started, setStarted] = useState(!fresh);
+  const [v, setV] = useState<BingoV | null>(null);
+  const [flash, setFlash] = useState<{ cell: number; ok: boolean } | null>(null);
+  const [record, setRecord] = useState(false);
+  const busy = useRef(false);
+
+  useEffect(() => { if (started) bingoGet(runId).then((x) => setV(x as BingoV)); }, [started, runId]);
+
+  const move = async (cell: number) => {
+    if (!v || v.done || busy.current) return;
+    busy.current = true;
+    const r = (await bingoPlay(runId, v.pos, cell)) as BingoV | null;
+    if (r) {
+      if (cell >= 0) { setFlash({ cell, ok: !!r.last?.ok }); setTimeout(() => setFlash(null), 700); }
+      if (r.record) setRecord(true);
+      setV(r);
+    }
+    busy.current = false;
+  };
+  const left = useClock(v && !v.done ? v.remainingMs : null, () => move(-1), v?.pos);
+
+  if (!started) return <Intro back={back} eyebrow="🎱 Bingo" title="Popuni ploču." rules={['16 polja: klubovi, reprezentacije, trofeji, pozicije.', 'Igrači dolaze jedan po jedan – dodirni polje kojem pripada.', 'Krivo polje, preskok ili isteklo vrijeme troše kartu. Imaš 22 karte i jedan džoker.']} onStart={() => setStarted(true)} />;
+  if (!v) return <Spinner />;
+
+  const filled = v.board.filter((c) => c.name).length;
+  const grid = (
+    <div className="grid grid-cols-4 gap-1.5">
+      {v.board.map((c, i) => {
+        const f = flash?.cell === i;
+        const tone = c.name ? 'border-ok/50 bg-ok/15' : f && !flash?.ok ? 'border-red bg-red/15 animate-shake' : 'border-line bg-surface hover:bg-surface-2';
+        return (
+          <button key={i} type="button" disabled={!!c.name || v.done} onClick={() => move(i)} className={`relative flex aspect-square flex-col items-center justify-center gap-1 rounded-[12px] border p-1 text-center transition-colors active:scale-[0.97] ${tone}`}>
+            <span aria-hidden className={`absolute left-1.5 top-1.5 h-1.5 w-1.5 rounded-full ${GROUP_DOT[c.group]}`} />
+            <span className={`text-[11px] font-semibold leading-tight sm:text-[13px] ${c.name ? 'text-muted' : ''}`}>{c.label}</span>
+            {c.name && <span className="line-clamp-2 text-[11px] font-bold leading-tight text-ok sm:text-[12px]">{c.name}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  if (v.done) {
+    return (
+      <Done back={back} eyebrow="🎱 Bingo" score={v.score} unit={filled === 16 ? `bodova · BINGO! (16 polja + ${v.score - 16} preostalih karata)` : `od 16 polja`} record={record || v.record} duel={!!v.duelId} game="bingo">
+        {grid}
+      </Done>
+    );
+  }
+
+  const last = v.last;
+  return (
+    <Shell back={back} eyebrow={`🎱 ${filled}/16 polja`} right={<span className="text-[13px] font-semibold tabular-nums text-muted">{v.deck - v.pos} karata</span>} timer={{ left, limit: v.limitMs }}>
+      <div className="flex flex-col items-center gap-1 rounded-[20px] border border-line bg-surface p-4 text-center">
+        <span className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted">Karta {v.pos + 1}/{v.deck}</span>
+        <span key={v.pos} className="h-display animate-pop text-[28px] leading-tight">{v.player}</span>
+      </div>
+      <p role="status" className="min-h-5 text-center text-[13px] text-muted">
+        {last ? (last.ok ? <span className="text-ok">✓ {last.name} – dobro!</span> : <>✗ {last.name}{last.fits.length ? ` · pašao je u: ${last.fits.join(', ')}` : ' · nije pašao nigdje otvoreno'}</>) : 'Dodirni polje kojem igrač pripada'}
+      </p>
+      {grid}
+      <div className="mt-auto grid grid-cols-2 gap-2.5">
+        <button type="button" onClick={() => move(-1)} className="btn-ghost">Preskoči</button>
+        <button type="button" onClick={() => move(-2)} disabled={v.wild} className="btn-ghost border-[#f2c14e]/50">{v.wild ? 'Džoker iskorišten' : '🃏 Džoker'}</button>
       </div>
     </Shell>
   );
