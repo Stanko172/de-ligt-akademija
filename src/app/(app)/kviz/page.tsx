@@ -1,3 +1,4 @@
+import { NotifyPrompt } from '@/components/NotifyPrompt';
 import Link from 'next/link';
 import { Countdown } from '@/components/Countdown';
 import { ShareButton } from '@/components/ShareButton';
@@ -287,6 +288,8 @@ export default async function Kviz() {
           <Link href="/ekipa" className="btn-ghost w-fit">Ekipa</Link>
         </section>
       )}
+
+      {finished && <NotifyPrompt id="daily" title="Da te podsjetimo na sutrašnji kviz?" text="Samo navečer, i samo ako ga taj dan još nisi odigrao – da ne prekineš niz." kinds={['daily', 'streak']} />}
 
       {team && (
         <Tabs

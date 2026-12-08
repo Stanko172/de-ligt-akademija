@@ -6,6 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { teamMembers } from '@/lib/teams';
 import { soloRecords } from '@/lib/solo';
 import { startSoloGame } from '@/app/igraj/solo/actions';
+import { NotifyPrompt } from '@/components/NotifyPrompt';
 import { closeDuelAction } from './actions';
 import { GamePicker } from './GamePicker';
 
@@ -169,6 +170,8 @@ export default async function Igre({ searchParams }: { searchParams: Promise<{ g
           })}
         </div>
       </section>
+
+      {(waiting.length > 0 || myTurn.length > 0) && <NotifyPrompt id="duel" title="Javiti ti kad protivnik odigra?" text="Obavijest kad te netko izazove ili kad dvoboj završi." kinds={['duel', 'result']} />}
 
       {waiting.length > 0 && (
         <section className="flex flex-col gap-3">

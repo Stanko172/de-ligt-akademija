@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { requireMember } from '@/lib/auth';
+import { notify } from '@/lib/push';
 import { acceptDuel, closeDuel, createDuel, duelByCode, startSixty, submitSixty, type Kind } from '@/lib/duels';
 
 export type NewDuelState = { error?: string } | undefined;
@@ -12,6 +13,13 @@ export async function newDuel(_: NewDuelState, form: FormData): Promise<NewDuelS
   const who = String(form.get('opponent') ?? '');
   const r = await createDuel(profile.id, kind, who && who !== 'link' ? who : null);
   if (r.error || !r.duel) return { error: r.error ?? 'Nije uspjelo.' };
+  if (r.duel.opponent) {
+    await notify(r.duel.opponent, 'duel', String(r.duel.id), {
+      title: `⚔️ ${profile.display_name} te izaziva`,
+      body: kind === 'penali' ? '⚽ Penali – 5 pitanja, tko zabije više?' : '⏱ 60 sekundi – tko nabroji više?',
+      url: `/igre/${r.duel.id}`,
+    });
+  }
   redirect(kind === 'penali' ? `/igraj/penali/${r.duel.id}` : `/igraj/60/${r.duel.id}`);
 }
 
@@ -53,6 +61,12 @@ export async function createLiveDuel(kind: Kind, opponent: string): Promise<{ id
   if (r.error || !r.duel) return { error: r.error ?? 'Nije uspjelo.' };
   const { createAdminClient } = await import('@/lib/supabase/admin');
   await createAdminClient().from('duels').update({ live: true }).eq('id', r.duel.id);
+  // ako je protivnik izašao iz aplikacije, dobije obavijest (preglednik je ne prikaže ako je aplikacija otvorena)
+  await notify(opponent, 'duel', `live-${r.duel.id}`, {
+    title: `🔴 ${profile.display_name} te zove uživo`,
+    body: `${kind === 'penali' ? '⚽ Penali' : '⏱ 60 sekundi'} – uđi u sljedeće 2 minute`,
+    url: `/igraj/uzivo/${r.duel.id}`,
+  });
   return { id: r.duel.id };
 }
 

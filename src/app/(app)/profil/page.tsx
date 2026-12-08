@@ -8,6 +8,8 @@ import { DAILY_COUNT, myDailyHistory } from '@/lib/daily-quiz';
 import { bestStreak, dayStreak, monthLabel } from '@/lib/league';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { LevelCard } from '@/components/LevelCard';
+import { NotifySettings } from '@/components/NotifySettings';
+import type { NotifyPrefs } from '@/lib/notify';
 import { myXpThisWeek } from '@/lib/xp-server';
 import { XP, type XpSource } from '@/lib/xp';
 
@@ -22,7 +24,7 @@ export default async function Profil() {
     myDailyHistory(profile.id),
     createAdminClient().from('team_captains').select('month').eq('user_id', profile.id).order('month', { ascending: false }),
   ]);
-  const [xpWeek, { data: me2 }] = await Promise.all([myXpThisWeek(profile.id), createAdminClient().from('profiles').select('xp').eq('id', profile.id).single()]);
+  const [xpWeek, { data: me2 }] = await Promise.all([myXpThisWeek(profile.id), createAdminClient().from('profiles').select('xp,notify').eq('id', profile.id).single()]);
   const xpTotal = me2?.xp ?? 0;
   const bySource = new Map<string, number>();
   for (const e of xpWeek) bySource.set(e.source, (bySource.get(e.source) ?? 0) + e.amount);
@@ -122,6 +124,11 @@ export default async function Profil() {
           <p className="text-[12px] text-muted">Postotak je koliko si temu savladao, ne koliko si pogodio.</p>
         </section>
       </div>
+
+      <section id="obavijesti" className="flex scroll-mt-6 flex-col gap-3">
+        <SectionTitle>Obavijesti</SectionTitle>
+        <NotifySettings prefs={(me2?.notify ?? {}) as NotifyPrefs} />
+      </section>
 
       <section className="flex flex-col gap-3">
         <SectionTitle>Račun</SectionTitle>

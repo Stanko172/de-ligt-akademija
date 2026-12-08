@@ -1,15 +1,48 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["dub1"],
+  "regions": [
+    "dub1"
+  ],
   "crons": [
-    { "path": "/api/cron/generiraj", "schedule": "0 4 * * 1" },
-    { "path": "/api/cron/nastavi", "schedule": "20 4 * * 1" },
-    { "path": "/api/cron/nastavi", "schedule": "40 4 * * 1" },
-    { "path": "/api/cron/nastavi", "schedule": "0 5 * * 1" },
-    { "path": "/api/cron/nastavi", "schedule": "20 5 * * 1" },
-    { "path": "/api/cron/nastavi", "schedule": "40 5 * * 1" },
-    { "path": "/api/cron/nastavi", "schedule": "0 6 * * 1" },
-    { "path": "/api/cron/nastavi", "schedule": "30 6 * * 1" },
-    { "path": "/api/cron/nastavi", "schedule": "0 7 * * 1" }
+    {
+      "path": "/api/cron/generiraj",
+      "schedule": "0 4 * * 1"
+    },
+    {
+      "path": "/api/cron/nastavi",
+      "schedule": "20 4 * * 1"
+    },
+    {
+      "path": "/api/cron/nastavi",
+      "schedule": "40 4 * * 1"
+    },
+    {
+      "path": "/api/cron/nastavi",
+      "schedule": "0 5 * * 1"
+    },
+    {
+      "path": "/api/cron/nastavi",
+      "schedule": "20 5 * * 1"
+    },
+    {
+      "path": "/api/cron/nastavi",
+      "schedule": "40 5 * * 1"
+    },
+    {
+      "path": "/api/cron/nastavi",
+      "schedule": "0 6 * * 1"
+    },
+    {
+      "path": "/api/cron/nastavi",
+      "schedule": "30 6 * * 1"
+    },
+    {
+      "path": "/api/cron/nastavi",
+      "schedule": "0 7 * * 1"
+    },
+    {
+      "path": "/api/cron/podsjetnik",
+      "schedule": "0 18 * * *"
+    }
   ]
 }

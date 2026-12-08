@@ -1,5 +1,6 @@
 import 'server-only';
 import { normalize } from './answers';
+import { notify } from './push';
 import { askJson, hasAi, MODELS } from './ai';
 import type { AnswerResult, OpenResult } from './daily-quiz';
 import { QUESTION_FIELDS, type Question } from './data';
@@ -220,6 +221,18 @@ export async function resolveDuel(duelId: number) {
   const done = async (winner: string | null) => {
     const { data: upd } = await db().from('duels').update({ status: 'done', winner, finished_at: new Date().toISOString() }).eq('id', duelId).neq('status', 'done').select('id');
     if (!upd?.length) return;
+    // tko je prvi odigrao, čeka rezultat → obavijest (kod igre uživo oboje su tu pa ne treba)
+    if (!d.live) {
+      const first = new Date(a.finished_at!).getTime() <= new Date(b.finished_at!).getTime() ? a : b;
+      const second = first === a ? b : a;
+      const { data: who } = await db().from('profiles').select('display_name').eq('id', second.user_id).maybeSingle();
+      const res = !winner ? 'Neriješeno' : winner === first.user_id ? 'Pobijedio si' : 'Izgubio si';
+      await notify(first.user_id, 'result', String(duelId), {
+        title: `🏁 ${who?.display_name ?? 'Protivnik'} je odigrao`,
+        body: `${res} ${first.score}:${second.score} – ${d.kind === 'penali' ? 'Penali' : '60 sekundi'}`,
+        url: `/igre/${duelId}`,
+      });
+    }
     await Promise.all([
       awardXp(a.user_id, 'duel_play', 10, String(duelId)),
       awardXp(b.user_id, 'duel_play', 10, String(duelId)),
