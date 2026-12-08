@@ -37,6 +37,7 @@ export function SixtyFlow({ duelId }: { duelId: number }) {
       }
       setResult(r as { graded: Graded[]; score: number });
       setPhase('done');
+      router.refresh(); // nove liste izazova i rezultata, bez zapamćenih starih
     } catch {
       sent.current = false;
       setError('Slanje nije uspjelo. Provjeri internet i probaj ponovno.');

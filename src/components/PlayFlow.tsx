@@ -104,6 +104,11 @@ export function PlayFlow({
     if (phase === 'play' && !cur && !preloaded.current) load(0);
   }, [phase, cur, load]);
 
+  // kraj igre: zaboravi zapamćene stranice (rezultati, liste izazova) da se odmah vidi novo stanje
+  useEffect(() => {
+    if (phase === 'summary') router.refresh();
+  }, [phase, router]);
+
   // 3-2-1
   useEffect(() => {
     if (phase !== 'countdown') return;

@@ -13,5 +13,5 @@ export const playerHex = cache(async (userId: string) => {
     admin.from('daily_plays').select('answers').eq('user_id', userId).gte('day', since),
   ]);
   const correct = (plays ?? []).flatMap((p) => ((p.answers ?? []) as { verdict: string; points: number }[]).filter((a) => a.verdict === 'correct').map((a) => a.points));
-  return hexFromStats(stats, correct);
+  return { ...hexFromStats(stats, correct), stats };
 });

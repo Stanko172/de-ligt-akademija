@@ -39,7 +39,10 @@ export async function sixtyStart(duelId: number) {
 
 export async function sixtySubmit(duelId: number, items: string[]) {
   const { profile } = await requireMember();
-  return submitSixty(profile.id, duelId, items.map(String));
+  const r = await submitSixty(profile.id, duelId, items.map(String));
+  const { revalidatePath } = await import('next/cache');
+  revalidatePath('/', 'layout');
+  return r;
 }
 
 /** Revanš: ista igra, isti protivnik, nova pitanja. */

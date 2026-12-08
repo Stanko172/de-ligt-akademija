@@ -121,11 +121,7 @@ export default async function Ekipa() {
             const strong = m.stats.filter((s) => s.level === 'Jak').map((s) => s.topic);
             const me = m.id === profile.id;
             const lvl = levelOf(xpOf.get(m.id) ?? 0);
-            const meta = [
-              `${lvl.icon} ${lvl.name}`,
-              `⚔️ ${ratingOf.get(m.id) ?? '—'}`,
-              strong.length ? `jak: ${strong[0]}${strong.length > 1 ? ` +${strong.length - 1}` : ''}` : null,
-            ].filter(Boolean).join(' · ');
+            const meta = `${lvl.icon} ${lvl.name} · ⚔️ ${ratingOf.get(m.id) ?? '—'}`;
             const body = (
               <>
                 <Avatar name={m.display_name} size={40} ring={captain?.user_id === m.id ? 'gold' : undefined} />
@@ -137,6 +133,12 @@ export default async function Ekipa() {
                     {me && <span className="shrink-0 text-[12px] text-muted">(ti)</span>}
                   </span>
                   <span className="truncate text-[13px] text-muted">{meta}</span>
+                  {strong.length > 0 && (
+                    <span className="mt-1 flex flex-wrap gap-1">
+                      {strong.slice(0, 3).map((t) => <span key={t} className="rounded-full bg-ok/12 px-2 py-0.5 text-[11px] font-semibold text-ok">{t}</span>)}
+                      {strong.length > 3 && <span className="px-1 py-0.5 text-[11px] text-muted">+{strong.length - 3}</span>}
+                    </span>
+                  )}
                 </span>
               </>
             );
@@ -145,7 +147,7 @@ export default async function Ekipa() {
                 {me ? (
                   <div className="flex min-h-[68px] min-w-0 flex-1 items-center gap-3 py-3 pl-4">{body}</div>
                 ) : (
-                  <Link href={`/ekipa/igrac/${m.id}`} className="flex min-h-[68px] min-w-0 flex-1 items-center gap-3 rounded-[14px] py-3 pl-4 text-text transition-colors hover:bg-surface-2/60">
+                  <Link href={`/ekipa/igrac/${m.id}`} prefetch className="flex min-h-[68px] min-w-0 flex-1 items-center gap-3 rounded-[14px] py-3 pl-4 text-text transition-colors hover:bg-surface-2/60">
                     {body}
                     {!admin && <Chevron />}
                   </Link>
@@ -167,7 +169,7 @@ export default async function Ekipa() {
             );
           })}
         </ul>
-        <p className="px-1 text-[12px] text-muted">Klikni na suigrača za njegov šesterokut i usporedbu sa sobom.</p>
+        <p className="px-1 text-[12px] text-muted"><span className="text-ok">Zeleno</span> su teme u kojima je jak. Klikni na suigrača za šesterokut i usporedbu sa sobom.</p>
       </section>
 
       <section className="flex flex-col gap-3">

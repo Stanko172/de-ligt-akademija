@@ -1,4 +1,5 @@
 import 'server-only';
+import { revalidatePath } from 'next/cache';
 import { checkText } from './answers';
 import type { AnswerResult, OpenResult } from './daily-quiz';
 import { QUESTION_FIELDS, type Question } from './data';
@@ -72,6 +73,7 @@ async function question(id: number) {
 
 /** Kraj igre: XP za igru i za novi osobni rekord. Vraća je li rekord. */
 async function finishRun(run: Run, score: number) {
+  revalidatePath('/igre'); // novi rekord se odmah vidi
   const { data: best } = await db().from('solo_runs').select('score').eq('user_id', run.user_id).eq('game', run.game).not('finished_at', 'is', null).neq('id', run.id).order('score', { ascending: false }).limit(1).maybeSingle();
   const record = score > 0 && score > (best?.score ?? 0);
   await awardXp(run.user_id, 'solo_play', 5, String(run.id), run.team_id);
