@@ -1,6 +1,7 @@
 import 'server-only';
 import { normalize } from './answers';
 import { notify } from './push';
+import { eloDeltas, RATED_PER_PAIR_PER_DAY } from './rating';
 import { askJson, hasAi, MODELS } from './ai';
 import type { AnswerResult, OpenResult } from './daily-quiz';
 import { QUESTION_FIELDS, type Question } from './data';
@@ -31,6 +32,9 @@ export type Duel = {
   finished_at: string | null;
   live?: boolean;
   live_start_at?: string | null;
+  rated?: boolean;
+  delta_challenger?: number | null;
+  delta_opponent?: number | null;
 };
 type V = 'correct' | 'partial' | 'wrong';
 export type DuelPlay = {
@@ -211,6 +215,30 @@ export async function answerDuelQuestion(userId: string, duelId: number, index: 
   return { verdict: g.verdict, points: goal, score: (patch.score as number) ?? p.score, reason: 'reason' in g ? g.reason : undefined, byAi: g.byAi, listHits: 'listHits' in g ? g.listHits : undefined, question: q, finished: finishedStage, timedOut };
 }
 
+/** Promjena rejtinga nakon završenog dvoboja (jednom po dvoboju; protiv istog protivnika najviše 2 dnevno). */
+export async function applyRating(d: Pick<Duel, 'id' | 'challenger' | 'opponent'>, winner: string | null) {
+  if (!d.opponent) return;
+  const admin = db();
+  const since = new Date(Date.now() - 86400000).toISOString();
+  const { count } = await admin.from('duels').select('id', { count: 'exact', head: true }).eq('rated', true).gte('finished_at', since)
+    .or(`and(challenger.eq.${d.challenger},opponent.eq.${d.opponent}),and(challenger.eq.${d.opponent},opponent.eq.${d.challenger})`);
+  if ((count ?? 0) >= RATED_PER_PAIR_PER_DAY) return;
+  // zaključaj: samo jedan poziv smije primijeniti rejting
+  const { data: lock } = await admin.from('duels').update({ rated: true }).eq('id', d.id).eq('rated', false).select('id');
+  if (!lock?.length) return;
+  const { data: ps } = await admin.from('profiles').select('id,duel_rating,duel_games').in('id', [d.challenger, d.opponent]);
+  const a = ps?.find((p) => p.id === d.challenger);
+  const b = ps?.find((p) => p.id === d.opponent);
+  if (!a || !b) return;
+  const result = winner === null ? 0.5 : winner === a.id ? 1 : 0;
+  const { da, db: dbb } = eloDeltas(a.duel_rating, b.duel_rating, a.duel_games, b.duel_games, result);
+  await Promise.all([
+    admin.from('profiles').update({ duel_rating: a.duel_rating + da, duel_games: a.duel_games + 1 }).eq('id', a.id),
+    admin.from('profiles').update({ duel_rating: b.duel_rating + dbb, duel_games: b.duel_games + 1 }).eq('id', b.id),
+    admin.from('duels').update({ delta_challenger: da, delta_opponent: dbb }).eq('id', d.id),
+  ]);
+}
+
 /** Kad oba igrača završe: pobjednik, ili raspucavanje kod penala. */
 export async function resolveDuel(duelId: number) {
   const d = await getDuel(duelId);
@@ -222,6 +250,7 @@ export async function resolveDuel(duelId: number) {
   const done = async (winner: string | null) => {
     const { data: upd } = await db().from('duels').update({ status: 'done', winner, finished_at: new Date().toISOString() }).eq('id', duelId).neq('status', 'done').select('id');
     if (!upd?.length) return;
+    await applyRating(d, winner);
     // tko je prvi odigrao, čeka rezultat → obavijest (kod igre uživo oboje su tu pa ne treba)
     if (!d.live) {
       const first = new Date(a.finished_at!).getTime() <= new Date(b.finished_at!).getTime() ? a : b;
@@ -407,7 +436,8 @@ export async function myDuels(userId: string) {
     const winner = sa === sb ? null : sa > sb ? d.challenger : d.opponent;
     const now = new Date().toISOString();
     await db().from('duel_plays').update({ finished_at: now, q_started_at: null }).eq('duel_id', d.id).is('finished_at', null);
-    await db().from('duels').update({ status: 'done', winner, finished_at: now }).eq('id', d.id).in('status', ['open', 'sudden']);
+    const { data: closed } = await db().from('duels').update({ status: 'done', winner, finished_at: now }).eq('id', d.id).in('status', ['open', 'sudden']).select('id');
+    if (closed?.length) await applyRating(d, winner);
     d.status = 'done';
     d.winner = winner;
     for (const p of ps) if (!p.finished_at) p.finished_at = now;

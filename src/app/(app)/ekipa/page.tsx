@@ -1,4 +1,6 @@
+import Link from 'next/link';
 import { Avatar, PageHeader, Pill, SectionTitle } from '@/components/ui';
+import { ratingTier } from '@/lib/rating';
 import { CopyButton } from '@/components/CopyButton';
 import { ShareButton } from '@/components/ShareButton';
 import { isTeamAdmin, requireMember } from '@/lib/auth';
@@ -35,11 +37,15 @@ export default async function Ekipa() {
     teamOverview(supabase, team.id),
     currentCaptain(team.id),
     hallOfFame(team.id),
-    supabase.from('profiles').select('id,team_role,xp').eq('team_id', team.id),
+    supabase.from('profiles').select('id,team_role,xp,duel_rating,duel_games').eq('team_id', team.id),
     teamXpThisWeek(team.id),
   ]);
   const xpOf = new Map((roles ?? []).map((r) => [r.id, (r as { xp?: number }).xp ?? 0]));
   const potw = weekXp[0];
+  const ladder = (roles ?? [])
+    .filter((r) => ((r as { duel_games?: number }).duel_games ?? 0) > 0)
+    .map((r) => ({ id: r.id as string, rating: (r as { duel_rating?: number }).duel_rating ?? 1000 }))
+    .sort((a, b) => b.rating - a.rating);
   const role = new Map((roles ?? []).map((r) => [r.id, r.team_role]));
   const name = new Map(members.map((m) => [m.id, m.display_name]));
 
@@ -103,7 +109,7 @@ export default async function Ekipa() {
                 <Avatar name={m.display_name} size={40} ring={captain?.user_id === m.id ? 'gold' : undefined} />
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <span className="flex flex-wrap items-center gap-2">
-                    <span className="text-[16px] font-semibold">{m.display_name}</span>
+                    {m.id === profile.id ? <span className="text-[16px] font-semibold">{m.display_name}</span> : <Link href={`/ekipa/igrac/${m.id}`} className="text-[16px] font-semibold text-text underline decoration-line-strong underline-offset-4 hover:decoration-text">{m.display_name}</Link>}
                     {captain?.user_id === m.id && <span className="rounded-full bg-[#f2c14e]/15 px-2 py-0.5 text-[11px] font-bold text-[#f2c14e]">© Kapetan</span>}
                     {role.get(m.id) === 'admin' && <Pill tone="info">Admin</Pill>}
                     {m.id === profile.id && <span className="text-[12px] text-muted">(ti)</span>}
@@ -135,8 +141,26 @@ export default async function Ekipa() {
             );
           })}
         </ul>
-        <p className="px-1 text-[12px] text-muted"><span className="text-ok">Zeleno</span> je jaka tema, bijelo solidna.</p>
+        <p className="px-1 text-[12px] text-muted"><span className="text-ok">Zeleno</span> je jaka tema, bijelo solidna. Klikni na ime za šesterokut i usporedbu sa sobom.</p>
       </section>
+
+      {ladder.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <SectionTitle>⚔️ Rejting dvoboja</SectionTitle>
+          <ol className="card flex flex-col p-0">
+            {ladder.map((r, i) => (
+              <li key={r.id} className={`flex min-h-[52px] items-center gap-3 border-b border-line px-4 py-2 last:border-b-0 ${r.id === profile.id ? 'bg-red/8' : ''}`}>
+                <span className="w-6 text-[15px] font-bold text-muted">{i + 1}.</span>
+                <Avatar name={name.get(r.id) ?? '?'} size={30} />
+                <span className="flex-1 truncate text-[15px] font-semibold">{name.get(r.id) ?? '?'}</span>
+                <span className="text-[12px] text-muted">{ratingTier(r.rating).icon}</span>
+                <span className="w-14 text-right text-[16px] font-bold tabular-nums">{r.rating}</span>
+              </li>
+            ))}
+          </ol>
+          <p className="px-1 text-[12px] text-muted">Pobjeda nad jačim donosi više, poraz od slabijeg više oduzima. Kreće se od 1000.</p>
+        </section>
+      )}
 
       <section className="flex flex-col gap-3">
         <SectionTitle>Kuća slavnih</SectionTitle>

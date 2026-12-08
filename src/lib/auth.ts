@@ -15,6 +15,8 @@ export type Profile = {
   team_id: number | null;
   team_role: 'admin' | 'member';
   xp?: number;
+  duel_rating?: number;
+  duel_games?: number;
 };
 
 const DOMAIN = process.env.AUTH_EMAIL_DOMAIN || 'clan.deligt.app';

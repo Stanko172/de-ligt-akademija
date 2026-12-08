@@ -19,7 +19,7 @@ export default async function Duel({ params, searchParams }: { params: Promise<{
   if (!d || (d.challenger !== profile.id && d.opponent !== profile.id)) notFound();
   const plays = await duelPlays(id);
   const ids = [d.challenger, d.opponent].filter(Boolean) as string[];
-  const { data: people } = await createAdminClient().from('profiles').select('id,display_name').in('id', ids);
+  const { data: people } = await createAdminClient().from('profiles').select('id,display_name,duel_rating').in('id', ids);
   const name = new Map((people ?? []).map((p) => [p.id, p.display_name]));
   const mine = plays.find((p) => p.user_id === profile.id);
   const otherId = d.challenger === profile.id ? d.opponent : d.challenger;
@@ -80,6 +80,18 @@ export default async function Duel({ params, searchParams }: { params: Promise<{
             <span className="line-clamp-1 text-[14px] font-semibold">{theirName}</span>
           </div>
         </div>
+
+        {d.status === 'done' && (() => {
+          const myDelta = d.challenger === profile.id ? d.delta_challenger : d.delta_opponent;
+          const myRating = people?.find((p) => p.id === profile.id)?.duel_rating;
+          if (myDelta == null) return null;
+          return (
+            <p className="mt-4 text-center text-[14px] text-text-soft">
+              ⚔️ Rejting <span className={`font-bold tabular-nums ${myDelta > 0 ? 'text-ok' : myDelta < 0 ? 'text-red-text' : ''}`}>{myDelta > 0 ? `+${myDelta}` : myDelta}</span>
+              {myRating != null && <span className="tabular-nums"> → {myRating}</span>}
+            </p>
+          );
+        })()}
 
         {penali && (mine?.answers.length || theirs?.answers.length) ? (
           <div className="mt-6 flex flex-col gap-3 border-t border-line pt-5">

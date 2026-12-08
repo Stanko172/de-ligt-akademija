@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Avatar } from '@/components/ui';
 import { requireMember } from '@/lib/auth';
+import { ratingTier } from '@/lib/rating';
 import { AI_GAMES_PER_DAY, aiGamesToday, EXPIRE_MS, myDuels } from '@/lib/duels';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { teamMembers } from '@/lib/teams';
@@ -29,6 +30,8 @@ export default async function Igre({ searchParams }: { searchParams: Promise<{ g
   const { data: people } = otherIds.length ? await createAdminClient().from('profiles').select('id,display_name').in('id', otherIds) : { data: [] };
   const name = new Map((people ?? []).map((p) => [p.id, p.display_name]));
   const nm = (id: string | null) => (id ? name.get(id) ?? '?' : 'Bilo tko');
+  const rating = profile.duel_rating ?? 1000;
+  const tier = ratingTier(rating);
 
   const myTurn = duels.filter((d) => d.myTurn);
   const waiting = duels.filter((d) => !d.myTurn && d.status !== 'done' && d.status !== 'declined');
@@ -120,12 +123,12 @@ export default async function Igre({ searchParams }: { searchParams: Promise<{ g
           <h1 className="h-display text-[28px] leading-tight">Igre</h1>
           <p className="text-[14px] text-muted">1 na 1 s ekipom ili bilo kim preko linka</p>
         </div>
-        {wins + losses + draws > 0 && (
-          <span className="flex shrink-0 flex-col items-end rounded-[14px] bg-surface px-3 py-1.5 leading-tight">
-            <span className="h-display text-[18px] tabular-nums"><span className="text-ok">{wins}</span><span className="text-muted"> – </span><span className="text-red-text">{losses}</span></span>
-            <span className="text-[11px] text-muted">pobjede – porazi{draws ? ` · ${draws} nerij.` : ''}</span>
+        <span className="flex shrink-0 flex-col items-end rounded-[14px] bg-surface px-3 py-1.5 leading-tight" title={`${tier.name} · rejting dvoboja`}>
+          <span className="h-display text-[18px] tabular-nums">⚔️ {rating}</span>
+          <span className="text-[11px] text-muted">
+            {(profile.duel_games ?? 0) < 1 ? 'rejting · kreće od 1000' : <>{tier.icon} {tier.name} · <span className="text-ok">{wins}</span>–<span className="text-red-text">{losses}</span>{draws ? `–${draws}` : ''}</>}
           </span>
-        )}
+        </span>
       </header>
 
       {myTurn.length > 0 && (
