@@ -54,7 +54,15 @@ export async function pickMiniContent(game: MiniGame, forDuel = false): Promise<
     // jedna kategorija po igri, nasumičan niz
     const cats = [...new Set(all.map((i) => i.payload.cat as string))];
     const cat = cats[Math.floor(Math.random() * cats.length)];
-    return shuffle(all.filter((i) => i.payload.cat === cat)).map((i) => i.id).slice(0, 40);
+    // izbjegni dva ista broja zaredom (inače je „jednako” prečesto i dosadno)
+    const pool = shuffle(all.filter((i) => i.payload.cat === cat));
+    const seq: Item[] = [];
+    while (pool.length) {
+      const prev = seq[seq.length - 1]?.payload.value;
+      const k = pool.findIndex((i) => i.payload.value !== prev);
+      seq.push(pool.splice(k >= 0 ? k : 0, 1)[0]);
+    }
+    return seq.map((i) => i.id).slice(0, 40);
   }
   if (game === 'redoslijed') {
     // 5 rundi po 4 događaja; u rundi su godine različite
@@ -120,7 +128,7 @@ export async function holView(userId: string, runId: number) {
   const a = map.get(run.question_ids[i]);
   const b = map.get(run.question_ids[i + 1]);
   const cat = (a?.cat as string) ?? 'lp';
-  const history = (run.answers as unknown as { a: string; b: string; av: number; bv: number; ok: boolean }[]) ?? [];
+  const history = (run.answers as unknown as { a: string; b: string; av: number; bv: number; ok: boolean; late?: boolean }[]) ?? [];
   if (run.finished_at || !a || !b) return { done: true as const, score: run.score, cat, meta: HOL_CATS[cat], history, duelId: run.duel_id };
   if (!run.q_started_at) run = await startClock(run);
   return {
@@ -147,7 +155,7 @@ export async function holGuess(userId: string, runId: number, index: number, gue
   const bv = b.value as number;
   const late = Date.now() - new Date(run.q_started_at).getTime() > HOL_MS + GRACE_MS;
   const ok = !late && guess !== 'isteklo' && (bv === av || (guess === 'vise' ? bv > av : bv < av));
-  const answers = [...(run.answers as unknown[]), { a: a.label, b: b.label, av, bv, ok }];
+  const answers = [...(run.answers as unknown[]), { a: a.label, b: b.label, av, bv, ok, late: late || guess === 'isteklo' }];
   const score = run.score + (ok ? 1 : 0);
   const last = index + 2 >= run.question_ids.length;
   if (!ok || last) {

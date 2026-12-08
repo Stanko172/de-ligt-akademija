@@ -100,6 +100,7 @@ export function HigherLower({ runId, back, fresh }: { runId: number; back: strin
   const [started, setStarted] = useState(!fresh);
   const [v, setV] = useState<HolV | null>(null);
   const [reveal, setReveal] = useState<{ bv: number; ok: boolean; guess: string } | null>(null);
+  const [chosen, setChosen] = useState<string | null>(null);
   const [record, setRecord] = useState(false);
   const busy = useRef(false);
 
@@ -109,17 +110,19 @@ export function HigherLower({ runId, back, fresh }: { runId: number; back: strin
   const guess = async (g: 'vise' | 'manje' | 'isteklo') => {
     if (!v || v.done || busy.current) return;
     busy.current = true;
+    setChosen(g);
     const r = await holTry(runId, v.index, g);
     if (r && 'ok' in r) {
       setReveal({ bv: r.bv, ok: r.ok, guess: g });
       if (r.record) setRecord(true);
       await new Promise((res) => setTimeout(res, r.ok ? 1100 : 1900));
     }
-    setReveal(null);
     await load();
+    setReveal(null);
+    setChosen(null);
     busy.current = false;
   };
-  const left = useClock(v && !v.done && !reveal ? v.remainingMs : null, () => guess('isteklo'));
+  const left = useClock(v && !v.done && !reveal && !chosen ? v.remainingMs : null, () => guess('isteklo'));
 
   if (!started) return <Intro back={back} eyebrow="⬆️ Viša ili niža" title="Više ili manje?" rules={['Vidiš broj za prvi pojam – je li drugi veći ili manji?', 'Ista kategorija cijelu igru, 15 sekundi po odluci.', 'Jednako se računa kao pogodak. Prva greška – kraj.']} onStart={() => setStarted(true)} />;
   if (!v) return <Spinner />;
@@ -130,10 +133,10 @@ export function HigherLower({ runId, back, fresh }: { runId: number; back: strin
           <ul className="card flex flex-col divide-y divide-line p-0">
             {v.history.slice(-6).map((h, i) => (
               <li key={i} className="flex items-center gap-3 px-4 py-2.5 text-[14px]">
-                <span aria-hidden>{h.ok ? '✅' : '❌'}</span>
+                <span aria-hidden>{h.ok ? '✅' : h.late ? '⏱' : '❌'}</span>
                 <span className="min-w-0 flex-1 truncate">{h.b}</span>
                 <span className="font-bold tabular-nums">{h.bv}</span>
-                <span className="text-muted">vs {h.av}</span>
+                <span className="text-muted">{h.late && !h.ok ? 'isteklo' : `vs ${h.av}`}</span>
               </li>
             ))}
           </ul>
@@ -153,8 +156,8 @@ export function HigherLower({ runId, back, fresh }: { runId: number; back: strin
       <Card label={v.a.label} value={v.a.value} />
       <Card label={v.b.label} value={reveal?.bv ?? null} hidden={!reveal} tone={reveal ? (reveal.ok ? 'border-ok/50 bg-ok/10' : 'border-red/50 bg-red/10') : undefined} />
       <div className="grid grid-cols-2 gap-3">
-        <button type="button" disabled={!!reveal} onClick={() => guess('manje')} className="btn-ghost min-h-[60px] text-[17px]">⬇️ {v.meta?.less}</button>
-        <button type="button" disabled={!!reveal} onClick={() => guess('vise')} className="btn-primary min-h-[60px] text-[17px]">⬆️ {v.meta?.more}</button>
+        <button type="button" disabled={!!reveal || !!chosen} onClick={() => guess('manje')} className={`btn-ghost min-h-[60px] text-[17px] ${chosen === 'manje' ? 'ring-2 ring-text' : ''}`}>⬇️ {v.meta?.less}</button>
+        <button type="button" disabled={!!reveal || !!chosen} onClick={() => guess('vise')} className={`btn-primary min-h-[60px] text-[17px] ${chosen === 'vise' ? 'ring-2 ring-text' : ''}`}>⬆️ {v.meta?.more}</button>
       </div>
     </Shell>
   );
