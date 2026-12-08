@@ -36,6 +36,8 @@ export async function createTeam(_: SignupState, form: FormData): Promise<Signup
   const { input, error } = validateSignup(form);
   if (!input) return { error };
   const admin = createAdminClient();
+  const { count: waiting } = await admin.from('teams').select('id', { count: 'exact', head: true }).eq('status', 'pending');
+  if ((waiting ?? 0) >= 30) return { error: 'Trenutno puno ekipa čeka odobrenje. Probaj malo kasnije.' };
   const { data: team, error: tErr } = await admin.from('teams').insert({ name: teamName, status: 'pending' }).select('id').single();
   if (tErr || !team) return { error: 'Ekipa se nije mogla napraviti. Probaj ponovno.' };
   const r = await createAccountAndSignIn(input, team.id, 'admin');

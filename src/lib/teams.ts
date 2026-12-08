@@ -41,6 +41,9 @@ export function validateSignup(form: FormData): { input?: SignupInput; error?: s
 /** Napravi račun, upiši ga u ekipu i odmah prijavi. */
 export async function createAccountAndSignIn(input: SignupInput, teamId: number | null, teamRole: 'admin' | 'member'): Promise<{ error?: string; userId?: string }> {
   const admin = createAdminClient();
+  // kočnica protiv masovnog otvaranja računa (botovi): najviše 60 novih računa u sat vremena
+  const { count: recent } = await admin.from('profiles').select('id', { count: 'exact', head: true }).gte('created_at', new Date(Date.now() - 3600000).toISOString());
+  if ((recent ?? 0) >= 60) return { error: 'Trenutno se otvara previše računa. Probaj za sat vremena.' };
   const email = usernameToEmail(input.username);
   const { data, error } = await admin.auth.admin.createUser({ email, password: input.password, email_confirm: true });
   if (error || !data.user) return { error: error?.message.toLowerCase().includes('already') ? 'To korisničko ime je zauzeto, probaj drugo.' : 'Račun se nije mogao napraviti. Probaj ponovno.' };

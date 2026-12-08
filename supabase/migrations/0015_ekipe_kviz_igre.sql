@@ -211,3 +211,47 @@ alter table public.team_quiz_plays
   add column if not exists current_index int not null default 0,
   add column if not exists q_started_at timestamptz,
   add column if not exists started_at timestamptz not null default now();
+
+-- ───────────────────────── Sigurnost i indeksi (primijenjeno odvojeno) ─────────────────────────
+alter table public.team_quiz_questions add column if not exists ai_checked_at timestamptz;
+drop policy if exists teams_read on public.teams;
+create or replace function public.my_team_id() returns bigint
+language sql stable security definer set search_path = public
+as $$ select team_id from public.profiles where id = auth.uid() $$;
+revoke execute on function public.my_team_id() from public, anon;
+grant execute on function public.my_team_id() to authenticated;
+drop policy if exists profiles_read on public.profiles;
+create policy profiles_read on public.profiles for select to authenticated
+  using (id = (select auth.uid()) or team_id = (select public.my_team_id()));
+drop policy if exists reviews_read on public.reviews;
+create policy reviews_read on public.reviews for select to authenticated
+  using (user_id = (select auth.uid()) or (select public.is_admin()) or user_id in (select p.id from public.profiles p where p.team_id = (select public.my_team_id())));
+drop policy if exists reviews_write on public.reviews;
+create policy reviews_write on public.reviews for insert to authenticated with check (user_id = (select auth.uid()));
+drop policy if exists reviews_update on public.reviews;
+create policy reviews_update on public.reviews for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+drop policy if exists attempts_read on public.attempts;
+create policy attempts_read on public.attempts for select to authenticated using (user_id = (select auth.uid()) or (select public.is_admin()));
+drop policy if exists attempts_write on public.attempts;
+create policy attempts_write on public.attempts for insert to authenticated with check (user_id = (select auth.uid()));
+drop policy if exists flags_insert_own on public.question_flags;
+create policy flags_insert_own on public.question_flags for insert to authenticated with check (user_id = (select auth.uid()));
+drop policy if exists flags_read on public.question_flags;
+create policy flags_read on public.question_flags for select to authenticated using (user_id = (select auth.uid()) or (select public.is_admin()));
+drop policy if exists flags_update on public.question_flags;
+create policy flags_update on public.question_flags for update to authenticated using (user_id = (select auth.uid()) or (select public.is_admin())) with check (user_id = (select auth.uid()) or (select public.is_admin()));
+drop policy if exists quizzes_read on public.quizzes;
+drop policy if exists rsvps_read on public.rsvps;
+drop policy if exists rsvps_write on public.rsvps;
+drop policy if exists rsvps_update on public.rsvps;
+alter function public.guess_kind(text, text) set search_path = public;
+alter function public.questions_set_kind() set search_path = public;
+create index if not exists daily_plays_user_idx on public.daily_plays (user_id, day);
+create index if not exists daily_plays_day_idx on public.daily_plays (day, score) where finished_at is not null;
+create index if not exists duel_plays_user_idx on public.duel_plays (user_id, started_at);
+create index if not exists duels_task_idx on public.duels (task_id);
+create index if not exists team_quiz_plays_user_idx on public.team_quiz_plays (user_id);
+create index if not exists reviews_question_idx on public.reviews (question_id);
+create index if not exists attempts_question_idx on public.attempts (question_id);
+create index if not exists ai_judgements_question_idx on public.ai_judgements (question_id);
+create index if not exists team_captains_user_idx on public.team_captains (user_id);

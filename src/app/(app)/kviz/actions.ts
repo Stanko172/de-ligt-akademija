@@ -66,6 +66,11 @@ export async function addQuestion(quizId: number, _: QState, form: FormData): Pr
   }
 
   if (format === 'Slika') {
+    // zacrnjivanje koristi AI na slici: najviše 15 slika dnevno po članu
+    const since = new Date(Date.now() - 86400000).toISOString();
+    const { data: mineQuizzes } = await createAdminClient().from('team_quizzes').select('id').eq('created_by', ctx.profile.id);
+    const { count: imgs } = await createAdminClient().from('team_quiz_questions').select('id', { count: 'exact', head: true }).in('quiz_id', (mineQuizzes ?? []).map((q) => q.id)).not('image_url', 'is', null).gte('created_at', since);
+    if ((imgs ?? 0) >= 15) return { error: 'Danas si dodao najviše slika (15). Nastavi sutra ili dodaj pitanje bez slike.' };
     const file = form.get('image');
     if (!(file instanceof File) || !file.size) return { error: 'Dodaj sliku (screenshot ili grb).' };
     if (file.size > 7 * 1024 * 1024) return { error: 'Slika je prevelika (najviše 7 MB).' };
@@ -123,9 +128,13 @@ export async function publishQuiz(quizId: number, force: boolean, _: QState): Pr
   const { count } = await admin.from('team_quizzes').select('id', { count: 'exact', head: true }).eq('team_id', ctx.quiz.team_id).eq('status', 'published').gte('published_at', since);
   if ((count ?? 0) >= WEEKLY_PUBLISH_LIMIT) return { error: `Ekipa je ovaj tjedan već objavila ${WEEKLY_PUBLISH_LIMIT} kviza. Novi može za par dana.` };
   if (!force) {
-    const bad = await checkTeamQuiz(ctx.questions);
+    // AI provjera samo za pitanja koja još nisu provjerena (ponovni klik ne troši ništa)
+    const unchecked = ctx.questions.filter((q) => !q.ai_checked_at);
+    const bad = unchecked.length ? await checkTeamQuiz(unchecked) : [];
+    const stillBad = ctx.questions.filter((q) => q.ai_note && !unchecked.includes(q));
     revalidatePath(`/kviz/novi/${quizId}`);
-    if (bad.length) return { error: `AI sumnja u ${bad.length} ${bad.length === 1 ? 'pitanje' : 'pitanja'} (označeno ispod). Ispravi ili objavi svejedno.` };
+    const n = bad.length + stillBad.length;
+    if (n) return { error: `AI sumnja u ${n} ${n === 1 ? 'pitanje' : 'pitanja'} (označeno ispod). Ispravi ili objavi svejedno.` };
   }
   await admin.from('team_quizzes').update({ status: 'published', published_at: new Date().toISOString() }).eq('id', quizId);
   redirect(`/kviz/ekipa/${quizId}`);

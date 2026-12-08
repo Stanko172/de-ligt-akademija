@@ -25,6 +25,7 @@ export type TQQ = {
   image_url: string | null;
   explanation: string | null;
   ai_note: string | null;
+  ai_checked_at?: string | null;
 };
 
 export type TeamQuiz = { id: number; team_id: number; title: string; created_by: string | null; status: 'draft' | 'published' | 'archived'; created_at: string; published_at: string | null };
@@ -207,7 +208,7 @@ export async function checkTeamQuiz(questions: TQQ[]) {
       const q = questions[it.n - 1];
       if (!q) continue;
       const acc = [...new Set([...(q.accepted ?? []), ...it.accepted.map((a) => a.trim()).filter(Boolean)])].slice(0, 12);
-      await admin.from('team_quiz_questions').update({ ai_note: it.ok ? null : it.note || 'AI sumnja u točnost', accepted: q.format === 'Otvoreno' || q.format === 'Slika' ? acc : q.accepted }).eq('id', q.id);
+      await admin.from('team_quiz_questions').update({ ai_checked_at: new Date().toISOString(), ai_note: it.ok ? null : it.note || 'AI sumnja u točnost', accepted: q.format === 'Otvoreno' || q.format === 'Slika' ? acc : q.accepted }).eq('id', q.id);
       if (!it.ok) bad.push({ id: q.id, note: it.note || 'AI sumnja u točnost' });
     }
     return bad;
