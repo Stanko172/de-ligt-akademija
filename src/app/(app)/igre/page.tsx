@@ -26,7 +26,7 @@ export default async function Igre({ searchParams }: { searchParams: Promise<{ g
 
   const myTurn = duels.filter((d) => d.myTurn);
   const waiting = duels.filter((d) => !d.myTurn && d.status !== 'done' && d.status !== 'declined');
-  const done = duels.filter((d) => d.status === 'done').slice(0, 15);
+  const done = duels.filter((d) => d.status === 'done').slice(0, 30);
   const wins = duels.filter((d) => d.status === 'done' && d.winner === profile.id).length;
   const losses = duels.filter((d) => d.status === 'done' && d.winner && d.winner !== profile.id).length;
   const draws = duels.filter((d) => d.status === 'done' && !d.winner).length;
@@ -73,6 +73,39 @@ export default async function Igre({ searchParams }: { searchParams: Promise<{ g
     );
   };
 
+  /** Kompaktan red za popise koji mogu narasti (čekanje, odigrano). */
+  const Row = ({ d }: { d: (typeof duels)[number] }) => {
+    const result = d.status === 'done' ? (!d.winner ? 'draw' : d.winner === profile.id ? 'win' : 'loss') : null;
+    const chip = result === 'win' ? ['P', 'bg-ok/15 text-ok'] : result === 'loss' ? ['I', 'bg-red/15 text-red-text'] : result === 'draw' ? ['N', 'bg-surface-2 text-muted'] : null;
+    return (
+      <li>
+        <Link href={`/igre/${d.id}`} className="flex min-h-[56px] items-center gap-3 px-4 py-2.5 text-text transition-colors hover:bg-surface-2/60">
+          <span aria-hidden className="w-5 text-center text-[16px]">{KIND[d.kind].icon}</span>
+          {d.other ? <Avatar name={nm(d.other)} size={30} /> : <span aria-hidden className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-surface-2 text-[13px]">🔗</span>}
+          <span className="flex min-w-0 flex-1 flex-col leading-tight">
+            <span className="truncate text-[15px] font-semibold">{nm(d.other)}</span>
+            {!result && <span className="truncate text-[12px] text-muted">{d.other ? 'još nije odigrao' : 'link još nitko nije otvorio'}</span>}
+          </span>
+          <span className="h-display text-[17px] tabular-nums">{d.myScore ?? '–'}<span className="mx-0.5 text-muted">:</span>{result ? d.theirScore ?? '–' : '?'}</span>
+          {chip && <span aria-label={result === 'win' ? 'pobjeda' : result === 'loss' ? 'poraz' : 'neriješeno'} className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold ${chip[1]}`}>{chip[0]}</span>}
+        </Link>
+      </li>
+    );
+  };
+  const List = ({ items, show }: { items: (typeof duels)[number][]; show: number }) => (
+    <div className="card overflow-hidden p-0">
+      <ul className="divide-y divide-line">{items.slice(0, show).map((d) => <Row key={d.id} d={d} />)}</ul>
+      {items.length > show && (
+        <details className="group border-t border-line">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center text-[13px] font-semibold text-muted hover:text-text [&::-webkit-details-marker]:hidden">
+            <span className="group-open:hidden">Prikaži još {items.length - show}</span><span className="hidden group-open:inline">Sakrij</span>
+          </summary>
+          <ul className="divide-y divide-line border-t border-line">{items.slice(show).map((d) => <Row key={d.id} d={d} />)}</ul>
+        </details>
+      )}
+    </div>
+  );
+
   return (
     <div className="stagger flex flex-col gap-7">
       {greska && <p role="alert" className="card border border-warn/30 text-[15px] text-warn">{greska}</p>}
@@ -95,7 +128,15 @@ export default async function Igre({ searchParams }: { searchParams: Promise<{ g
             <span aria-hidden className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red opacity-60" /><span className="relative inline-flex h-2 w-2 rounded-full bg-red" /></span>
             Na tebi je red · {myTurn.length}
           </h2>
-          <ul className="flex flex-col gap-2.5">{myTurn.map((d) => <Duel key={d.id} d={d} emphasis />)}</ul>
+          <ul className="flex flex-col gap-2.5">{myTurn.slice(0, 3).map((d) => <Duel key={d.id} d={d} emphasis />)}</ul>
+          {myTurn.length > 3 && (
+            <details className="group">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center rounded-[14px] border border-line text-[13px] font-semibold text-muted hover:text-text [&::-webkit-details-marker]:hidden">
+                <span className="group-open:hidden">Još {myTurn.length - 3} izazova čeka tebe</span><span className="hidden group-open:inline">Sakrij</span>
+              </summary>
+              <ul className="mt-2.5 flex flex-col gap-2.5">{myTurn.slice(3).map((d) => <Duel key={d.id} d={d} emphasis />)}</ul>
+            </details>
+          )}
         </section>
       )}
 
@@ -132,7 +173,7 @@ export default async function Igre({ searchParams }: { searchParams: Promise<{ g
       {waiting.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Čeka se protivnik · {waiting.length}</h2>
-          <ul className="flex flex-col gap-2.5">{waiting.map((d) => <Duel key={d.id} d={d} />)}</ul>
+          <List items={waiting} show={3} />
         </section>
       )}
 
@@ -155,7 +196,7 @@ export default async function Igre({ searchParams }: { searchParams: Promise<{ g
       {done.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Odigrano</h2>
-          <ul className="flex flex-col gap-2.5">{done.map((d) => <Duel key={d.id} d={d} />)}</ul>
+          <List items={done} show={5} />
         </section>
       )}
     </div>

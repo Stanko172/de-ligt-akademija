@@ -353,6 +353,8 @@ export async function submitSixty(userId: string, duelId: number, items: string[
 
 // ───────────────────────── Pregled za karticu Igre ─────────────────────────
 
+export const EXPIRE_MS = 7 * 86400000;
+
 export async function myDuels(userId: string) {
   const { data } = await db().from('duels').select('*').or(`challenger.eq.${userId},opponent.eq.${userId}`).order('created_at', { ascending: false }).limit(60);
   const duels = (data ?? []) as Duel[];
@@ -364,6 +366,12 @@ export async function myDuels(userId: string) {
   }
   const ids = duels.map((d) => d.id);
   const { data: plays } = ids.length ? await db().from('duel_plays').select('duel_id,user_id,score,finished_at,sudden').in('duel_id', ids) : { data: [] };
+  // izazov koji 7 dana nitko nije prihvatio/odigrao istječe
+  const expired = duels.filter((d) => d.status === 'open' && Date.now() - new Date(d.created_at).getTime() > EXPIRE_MS && !(d.opponent && (plays ?? []).some((p) => p.duel_id === d.id && p.user_id === d.opponent)));
+  if (expired.length) {
+    await db().from('duels').update({ status: 'declined' }).in('id', expired.map((d) => d.id)).eq('status', 'open');
+    for (const d of expired) d.status = 'declined';
+  }
   return duels.map((d) => {
     const ps = (plays ?? []).filter((p) => p.duel_id === d.id);
     const mine = ps.find((p) => p.user_id === userId);
