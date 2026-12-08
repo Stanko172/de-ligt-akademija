@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { RatingBoard, type RatingRowData } from '@/components/RatingBoard';
 import { Tabs } from '@/components/Tabs';
 import { Avatar, EmptyState } from '@/components/ui';
 import { requireMember } from '@/lib/auth';
@@ -29,8 +30,17 @@ export default async function Igre({ searchParams }: { searchParams: Promise<{ g
     teamMembers(profile.team_id),
     aiGamesToday(profile.id),
     soloRecords(profile.id, profile.team_id),
-    profile.team_id ? createAdminClient().from('profiles').select('id,display_name,duel_rating,duel_games').eq('team_id', profile.team_id).gt('duel_games', 0).order('duel_rating', { ascending: false }) : Promise.resolve({ data: [] as { id: string; display_name: string; duel_rating: number; duel_games: number }[] }),
+    profile.team_id ? createAdminClient().from('profiles').select('id,display_name,duel_rating,duel_games').eq('team_id', profile.team_id) : Promise.resolve({ data: [] as { id: string; display_name: string; duel_rating: number; duel_games: number }[] }),
   ]);
+  const admin = createAdminClient();
+  const myRating = profile.duel_rating ?? 1000;
+  const [{ data: top }, { count: above }, { count: totalRated }] = await Promise.all([
+    admin.from('profiles').select('id,display_name,duel_rating,duel_games,team:teams!profiles_team_id_fkey(name)').gt('duel_games', 0).order('duel_rating', { ascending: false }).limit(50),
+    admin.from('profiles').select('id', { count: 'exact', head: true }).gt('duel_games', 0).gt('duel_rating', myRating),
+    admin.from('profiles').select('id', { count: 'exact', head: true }).gt('duel_games', 0),
+  ]);
+  const globalTop: RatingRowData[] = (top ?? []).map((r) => ({ id: r.id, display_name: r.display_name, duel_rating: r.duel_rating, duel_games: r.duel_games, team: (r.team as { name?: string } | null)?.name ?? null }));
+  const myGlobalRank = (profile.duel_games ?? 0) > 0 ? (above ?? 0) + 1 : null;
   const memberName = new Map(members.map((m) => [m.id, m.display_name]));
   const others = members.filter((m) => m.id !== profile.id);
   const otherIds = [...new Set(duels.map((d) => d.other).filter(Boolean))] as string[];
@@ -228,40 +238,7 @@ export default async function Igre({ searchParams }: { searchParams: Promise<{ g
             label: 'Ljestvica',
             panel: (
               <div className="flex flex-col gap-7">
-      {(ratings ?? []).length > 1 && (() => {
-        const list = ratings ?? [];
-        const myPos = list.findIndex((r) => r.id === profile.id);
-        const top = list.slice(0, 5);
-        const RatingRow = ({ r, i }: { r: (typeof list)[number]; i: number }) => {
-          const t = ratingTier(r.duel_rating);
-          const me = r.id === profile.id;
-          const inner = (
-            <>
-              <span className={`w-6 text-center text-[14px] font-bold tabular-nums ${i < 3 ? 'text-text' : 'text-muted'}`}>{i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`}</span>
-              <Avatar name={r.display_name} size={30} />
-              <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                <span className="truncate text-[15px] font-semibold">{r.display_name}{me && <span className="ml-1.5 text-[12px] font-normal text-muted">(ti)</span>}</span>
-                <span className="text-[12px] text-muted">{t.icon} {t.name}</span>
-              </span>
-              <span className="h-display text-[18px] tabular-nums">{r.duel_rating}</span>
-            </>
-          );
-          const cls = `flex min-h-[56px] items-center gap-3 px-4 py-2 ${me ? 'bg-red/8' : ''}`;
-          return <li>{me ? <div className={cls}>{inner}</div> : <Link href={`/ekipa/igrac/${r.id}`} className={`${cls} text-text transition-colors hover:bg-surface-2/60`}>{inner}</Link>}</li>;
-        };
-        return (
-          <section className="flex flex-col gap-3">
-            <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">⚔️ Rejting ekipe</h2>
-            <div className="card overflow-hidden p-0">
-              <ol className="divide-y divide-line">
-                {top.map((r, i) => <RatingRow key={r.id} r={r} i={i} />)}
-                {myPos >= 5 && <RatingRow r={list[myPos]} i={myPos} />}
-              </ol>
-            </div>
-            <p className="px-1 text-[12px] text-muted">Pobjeda nad jačim donosi više, poraz od slabijeg više oduzima. Svi kreću od 1000.</p>
-          </section>
-        );
-      })()}
+      <RatingBoard meId={profile.id} team={(ratings ?? []) as RatingRowData[]} global={globalTop} myGlobalRank={myGlobalRank} totalRated={totalRated ?? 0} />
       {h2h.size > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Međusobni omjer</h2>
@@ -277,7 +254,6 @@ export default async function Igre({ searchParams }: { searchParams: Promise<{ g
           </div>
         </section>
       )}
-                {(ratings ?? []).length <= 1 && !h2h.size && <EmptyState title="Ljestvica je još prazna" text="Rejting se računa od prvog odigranog dvoboja. Svi kreću od 1000." />}
               </div>
             ),
           },
