@@ -40,3 +40,19 @@ export async function answerTeamQuiz(quizId: number, index: number, typed: strin
   const { profile } = await me();
   return answerTeamQuizQuestion(profile.id, profile.team_id, quizId, index, typed, slots);
 }
+
+/** Stanje igre uživo: koliko je tko odigrao i koliko golova (za traku tijekom igre). */
+export async function liveStatus(duelId: number) {
+  const { profile } = await me();
+  const { getDuel, duelPlays } = await import('@/lib/duels');
+  const d = await getDuel(duelId);
+  if (!d || (d.challenger !== profile.id && d.opponent !== profile.id)) return null;
+  const plays = await duelPlays(duelId);
+  const view = (uid: string | null) => {
+    const p = plays.find((x) => x.user_id === uid);
+    const answers = (p?.answers ?? []) as { verdict?: string }[];
+    return { played: answers.length, score: p?.score ?? 0, done: !!p?.finished_at };
+  };
+  const other = d.challenger === profile.id ? d.opponent : d.challenger;
+  return { me: view(profile.id), opp: view(other), status: d.status };
+}

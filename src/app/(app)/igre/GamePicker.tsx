@@ -1,9 +1,11 @@
 'use client';
 
-import { useActionState, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useActionState, useEffect, useState, useTransition } from 'react';
 import { createPortal } from 'react-dom';
 import { Avatar } from '@/components/ui';
-import { newDuel } from './actions';
+import { useLive } from '@/components/LiveProvider';
+import { createLiveDuel, newDuel } from './actions';
 
 type Member = { id: string; display_name: string };
 type Game = 'penali' | 'sezdeset';
@@ -24,7 +26,11 @@ const GAMES: Record<Game, { icon: string; title: string; tagline: string; rules:
 };
 
 /** Odabir igre → donji list s protivnikom (avatari ekipe ili link za bilo koga). */
-export function GamePicker({ members, sixtyLeft }: { members: Member[]; sixtyLeft: number }) {
+export function GamePicker({ members, sixtyLeft, me }: { members: Member[]; sixtyLeft: number; me: { id: string; name: string } }) {
+  const router = useRouter();
+  const { online, invite } = useLive();
+  const [livePending, startTransition] = useTransition();
+  const [liveError, setLiveError] = useState('');
   const [game, setGame] = useState<Game | null>(null);
   const [who, setWho] = useState<string>('link');
   const [state, action, pending] = useActionState(newDuel, undefined);
@@ -91,16 +97,33 @@ export function GamePicker({ members, sixtyLeft }: { members: Member[]; sixtyLef
                 {members.map((m) => (
                   <label key={m.id} className="flex cursor-pointer flex-col items-center gap-1.5 rounded-[16px] border border-line p-2 text-center has-[:checked]:border-red-text has-[:checked]:bg-red/10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-red-text">
                     <input type="radio" name="who" value={m.id} checked={who === m.id} onChange={() => setWho(m.id)} className="sr-only" />
-                    <Avatar name={m.display_name} size={44} />
+                    <span className="relative"><Avatar name={m.display_name} size={44} />{online.has(m.id) && <span aria-label="online" className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-bg bg-ok" />}</span>
                     <span className="line-clamp-1 w-full text-[12px] font-semibold leading-tight">{m.display_name}</span>
                   </label>
                 ))}
               </div>
-              <p className="text-[13px] text-muted">{who === 'link' ? 'Dobit ćeš link koji možeš poslati bilo kome – i onima koji još nemaju račun.' : `${target?.display_name} vidi izazov na svojoj kartici Igre.`}</p>
+              <p className="text-[13px] text-muted">{who === 'link' ? 'Dobit ćeš link koji možeš poslati bilo kome – i onima koji još nemaju račun.' : online.has(who) ? `${target?.display_name} je sad u aplikaciji – možete igrati uživo, u isto vrijeme.` : `${target?.display_name} vidi izazov na svojoj kartici Igre.`}</p>
             </fieldset>
 
-            {(state?.error || blocked) && <p role="alert" className="text-[14px] text-warn">{blocked ? 'Za danas si potrošio igre „60 sekundi”. Nove sutra – penali su neograničeni.' : state?.error}</p>}
-            <button disabled={pending || blocked} className="btn-primary w-full text-[17px]">
+            {(state?.error || blocked || liveError) && <p role="alert" className="text-[14px] text-warn">{blocked ? 'Za danas si potrošio igre „60 sekundi”. Nove sutra – penali su neograničeni.' : liveError || state?.error}</p>}
+            {target && online.has(target.id) && !blocked && (
+              <button
+                type="button"
+                disabled={livePending}
+                onClick={() => startTransition(async () => {
+                  setLiveError('');
+                  const r = await createLiveDuel(game, target.id);
+                  if (!r.id) { setLiveError(r.error ?? 'Nije uspjelo.'); return; }
+                  invite({ duelId: r.id, from: me.id, fromName: me.name, kind: game, to: target.id });
+                  router.push(`/igraj/uzivo/${r.id}`);
+                })}
+                className="btn-primary w-full text-[17px]"
+              >
+                <span aria-hidden className="mr-1.5 inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-white" />
+                {livePending ? 'Šaljem poziv…' : `Igraj uživo s ${target.display_name}`}
+              </button>
+            )}
+            <button disabled={pending || blocked} className={`${target && online.has(target.id) ? 'btn-ghost' : 'btn-primary'} w-full text-[17px]`}>
               {pending ? 'Slažem igru…' : who === 'link' ? 'Igraj prvi, pa pošalji link' : `Izazovi ${target?.display_name ?? ''} – igraj prvi`}
             </button>
           </form>

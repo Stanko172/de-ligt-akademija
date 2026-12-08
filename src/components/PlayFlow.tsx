@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Question } from '@/lib/data';
 import { AnswerInput } from './AnswerInput';
@@ -44,6 +45,7 @@ export function PlayFlow({
   style = 'points',
   intro,
   fresh = true,
+  aside,
 }: {
   title: string;
   open: (index: number) => Promise<Open>;
@@ -55,6 +57,8 @@ export function PlayFlow({
   intro?: Intro;
   /** false = igra je već započeta (nastavak): bez uvoda, sat već teče */
   fresh?: boolean;
+  /** npr. traka uživo s rezultatom protivnika */
+  aside?: React.ReactNode;
 }) {
   const router = useRouter();
   const [phase, setPhase] = useState<'intro' | 'countdown' | 'play' | 'summary'>(intro && fresh ? 'intro' : 'play');
@@ -263,6 +267,7 @@ export function PlayFlow({
             <span className={`w-9 text-right text-[15px] font-bold tabular-nums ${urgent ? 'animate-pulse text-red-text' : 'text-text-soft'}`}>{secs}s</span>
           </div>
         )}
+        {aside}
       </header>
 
       <div key={`${q.id}-${cur.index}`} className="flex flex-1 animate-enter flex-col gap-5">

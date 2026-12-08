@@ -28,6 +28,8 @@ export type Duel = {
   winner: string | null;
   created_at: string;
   finished_at: string | null;
+  live?: boolean;
+  live_start_at?: string | null;
 };
 type V = 'correct' | 'partial' | 'wrong';
 export type DuelPlay = {

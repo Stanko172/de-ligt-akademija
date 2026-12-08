@@ -45,3 +45,33 @@ export async function rematch(duelId: number) {
   if (r.error || !r.duel) redirect(`/igre/${duelId}?greska=${encodeURIComponent(r.error ?? 'Nije uspjelo.')}`);
   redirect(d.kind === 'penali' ? `/igraj/penali/${r.duel.id}` : `/igraj/60/${r.duel.id}`);
 }
+
+/** Igra uživo: napravi dvoboj (protivnik je poznat), poziv šalje preglednik preko Realtimea. */
+export async function createLiveDuel(kind: Kind, opponent: string): Promise<{ id?: number; error?: string }> {
+  const { profile } = await requireMember();
+  const r = await createDuel(profile.id, kind, opponent);
+  if (r.error || !r.duel) return { error: r.error ?? 'Nije uspjelo.' };
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  await createAdminClient().from('duels').update({ live: true }).eq('id', r.duel.id);
+  return { id: r.duel.id };
+}
+
+/** Domaćin pokreće igru: zajedničko vrijeme starta za oba igrača (za 4 sekunde). */
+export async function startLive(duelId: number): Promise<{ at?: string }> {
+  const { profile } = await requireMember();
+  const { getDuel } = await import('@/lib/duels');
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const d = await getDuel(duelId);
+  if (!d || !d.live || (d.challenger !== profile.id && d.opponent !== profile.id)) return {};
+  if (d.live_start_at) return { at: d.live_start_at };
+  const at = new Date(Date.now() + 4000).toISOString();
+  const { data } = await createAdminClient().from('duels').update({ live_start_at: at }).eq('id', duelId).is('live_start_at', null).select('live_start_at').maybeSingle();
+  return { at: data?.live_start_at ?? (await getDuel(duelId))?.live_start_at ?? at };
+}
+
+/** Protivnik nije došao: igra se nastavlja bez čekanja (kao običan izazov). */
+export async function liveToAsync(duelId: number) {
+  const { profile } = await requireMember();
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  await createAdminClient().from('duels').update({ live: false }).eq('id', duelId).eq('challenger', profile.id);
+}

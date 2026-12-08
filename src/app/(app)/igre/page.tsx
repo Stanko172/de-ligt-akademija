@@ -95,7 +95,7 @@ export default async function Igre({ searchParams }: { searchParams: Promise<{ g
 
       <section className="flex flex-col gap-3">
         <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Nova igra</h2>
-        <GamePicker members={others} sixtyLeft={AI_GAMES_PER_DAY - used} />
+        <GamePicker members={others} sixtyLeft={AI_GAMES_PER_DAY - used} me={{ id: profile.id, name: profile.display_name }} />
       </section>
 
       <section className="flex flex-col gap-3">
