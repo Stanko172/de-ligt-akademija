@@ -286,7 +286,7 @@ export default async function Kviz() {
         <section className="card flex items-center gap-3.5 p-4">
           <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-surface-2 text-[24px]">🧩</span>
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="flex items-center gap-2 text-[16px] font-semibold leading-tight">Veze dana{!veze.runId && <span className="rounded-full bg-red px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-white">novo</span>}</span>
+            <span className="flex items-center gap-2 text-[16px] font-semibold leading-tight">Veze dana</span>
             <span className="text-[13px] text-muted">{veze.done ? `${veze.solved}/4 veze · ${veze.score} bodova · nova sutra` : veze.runId ? `U tijeku · ${veze.solved}/4 veze` : '16 pojmova, 4 skupine – ista za sve'}</span>
           </div>
           {veze.runId ? (

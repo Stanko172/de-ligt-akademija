@@ -94,7 +94,7 @@ export function GamePicker({ members, sixtyLeft, me, records }: { members: Membe
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="flex items-center gap-2 text-[16px] font-semibold leading-tight">
                     {x.label}
-                    {x.isNew && !r?.played && <span className="rounded-full bg-red px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-white">novo</span>}
+                    
                   </span>
                   <span className="truncate text-[12px] text-muted">{leader ? `Rekord ekipe ${leader.score} · ${leader.name}` : x.id === 'sezdeset' ? `${x.desc} · još ${Math.max(0, sixtyLeft)} danas` : x.desc}</span>
                 </span>
