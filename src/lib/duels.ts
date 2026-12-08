@@ -356,6 +356,12 @@ export async function submitSixty(userId: string, duelId: number, items: string[
 export async function myDuels(userId: string) {
   const { data } = await db().from('duels').select('*').or(`challenger.eq.${userId},opponent.eq.${userId}`).order('created_at', { ascending: false }).limit(60);
   const duels = (data ?? []) as Duel[];
+  // poziv uživo na koji nitko nije došao u 3 minute postaje običan izazov
+  const stale = duels.filter((d) => d.live && !d.live_start_at && Date.now() - new Date(d.created_at).getTime() > 180000);
+  if (stale.length) {
+    await db().from('duels').update({ live: false }).in('id', stale.map((d) => d.id));
+    for (const d of stale) d.live = false;
+  }
   const ids = duels.map((d) => d.id);
   const { data: plays } = ids.length ? await db().from('duel_plays').select('duel_id,user_id,score,finished_at,sudden').in('duel_id', ids) : { data: [] };
   return duels.map((d) => {
@@ -366,6 +372,22 @@ export async function myDuels(userId: string) {
     const myTurn =
       d.status !== 'done' && d.status !== 'declined' && (d.opponent !== null || d.challenger === userId) &&
       (!mine?.finished_at || (d.status === 'sudden' && (mine.sudden?.length ?? 0) < SUDDEN));
-    return { ...d, other, myScore: mine?.score ?? null, theirScore: theirs?.score ?? null, myDone: !!mine?.finished_at, theirDone: !!theirs?.finished_at, myTurn };
+    return { ...d, other, myScore: mine?.score ?? null, theirScore: theirs?.score ?? null, myDone: !!mine?.finished_at, theirDone: !!theirs?.finished_at, myTurn, closable: canClose(d, userId, ps) };
   });
+}
+
+/** Izazov se može povući (izazivač) ili odbiti (izazvani) dok ga izazvani nije počeo igrati. */
+export function canClose(d: Pick<Duel, 'status' | 'challenger' | 'opponent'>, userId: string, plays: { user_id: string }[]) {
+  if (d.status !== 'open') return false;
+  if (d.challenger !== userId && d.opponent !== userId) return false;
+  return !d.opponent || !plays.some((p) => p.user_id === d.opponent);
+}
+
+export async function closeDuel(userId: string, duelId: number) {
+  const d = await getDuel(duelId);
+  if (!d) return false;
+  const plays = await duelPlays(duelId);
+  if (!canClose(d, userId, plays)) return false;
+  await db().from('duels').update({ status: 'declined', live: false }).eq('id', duelId).eq('status', 'open');
+  return true;
 }

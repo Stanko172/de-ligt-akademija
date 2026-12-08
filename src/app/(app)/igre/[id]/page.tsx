@@ -4,10 +4,10 @@ import { notFound } from 'next/navigation';
 import { ShareButton } from '@/components/ShareButton';
 import { Avatar } from '@/components/ui';
 import { requireMember } from '@/lib/auth';
-import { duelPlays, getDuel, PENALTIES, SUDDEN } from '@/lib/duels';
+import { canClose, duelPlays, getDuel, PENALTIES, SUDDEN } from '@/lib/duels';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { siteUrl } from '@/lib/teams';
-import { rematch } from '../actions';
+import { closeDuelAction, rematch } from '../actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -103,6 +103,10 @@ export default async function Duel({ params, searchParams }: { params: Promise<{
           {myTurn && <Link href={playHref} className="btn-primary text-[17px]">{d.status === 'sudden' ? 'Na raspucavanje' : mine ? 'Nastavi' : 'Igraj'}</Link>}
           {!myTurn && !both && mine?.finished_at && otherId && <p className="text-center text-[14px] text-muted">{d.live ? <>🔴 {theirName} još igra uživo{theirs?.answers?.length ? ` (${theirs.answers.length}/${d.question_ids?.length ?? 5})` : ''} – rezultat se sam osvježi.</> : <>{theirName} još nije odigrao. Rezultat vidiš čim odigra.</>}</p>}
           {d.live && d.status !== 'done' && <AutoRefresh />}
+          {canClose(d, profile.id, plays) && (
+            <form action={closeDuelAction.bind(null, d.id)}><button className="w-full py-2 text-[14px] text-muted underline hover:text-text">{d.challenger === profile.id ? 'Povuci izazov' : 'Odbij izazov'}</button></form>
+          )}
+          {d.status === 'declined' && <p className="text-center text-[14px] text-muted">Izazov je povučen ili odbijen.</p>}
           {d.status === 'done' && otherId && (
             <form action={rematch.bind(null, d.id)}><button className="btn-ghost w-full">↻ Revanš</button></form>
           )}

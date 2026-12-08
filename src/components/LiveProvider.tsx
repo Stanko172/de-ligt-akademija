@@ -3,7 +3,7 @@
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { pendingLiveInvite } from '@/app/(app)/igre/actions';
+import { liveToAsync, pendingLiveInvite } from '@/app/(app)/igre/actions';
 import { createClient } from '@/lib/supabase/client';
 
 export type Invite = { duelId: number; from: string; fromName: string; kind: 'penali' | 'sezdeset'; to: string };
@@ -76,7 +76,7 @@ export function LiveProvider({ channel, me, children }: { channel: string | null
             <p id="live-invite" className="flex-1 text-[15px]"><strong>{incoming.fromName}</strong> te izaziva <strong>uživo</strong> – {incoming.kind === 'penali' ? '⚽ Penali' : '⏱ 60 sekundi'}</p>
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => { dismissed.current.add(incoming.duelId); value.decline(incoming); setIncoming(null); }} className="btn-ghost btn-sm">Ne sad</button>
+            <button type="button" onClick={() => { dismissed.current.add(incoming.duelId); value.decline(incoming); liveToAsync(incoming.duelId).then(() => router.refresh()); setIncoming(null); }} className="btn-ghost btn-sm">Ne sad</button>
             <button type="button" onClick={() => { const d = incoming.duelId; dismissed.current.add(d); setIncoming(null); router.push(`/igraj/uzivo/${d}`); }} className="btn-primary btn-sm">Prihvati</button>
           </div>
         </div>

@@ -6,6 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { teamMembers } from '@/lib/teams';
 import { soloRecords } from '@/lib/solo';
 import { startSoloGame } from '@/app/igraj/solo/actions';
+import { closeDuelAction } from './actions';
 import { GamePicker } from './GamePicker';
 
 export const dynamic = 'force-dynamic';
@@ -63,6 +64,11 @@ export default async function Igre({ searchParams }: { searchParams: Promise<{ g
             <span className="min-w-0 flex-1 truncate text-right text-[15px] font-semibold">{nm(d.other)}</span>
           </span>
         </Link>
+        {d.closable && (
+          <form action={closeDuelAction.bind(null, d.id)} className="-mt-1 flex justify-end px-2">
+            <button className="min-h-9 px-2 text-[13px] text-muted underline hover:text-text">{d.challenger === profile.id ? 'Povuci izazov' : 'Odbij izazov'}</button>
+          </form>
+        )}
       </li>
     );
   };

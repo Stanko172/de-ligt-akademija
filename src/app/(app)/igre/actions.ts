@@ -2,7 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { requireMember } from '@/lib/auth';
-import { acceptDuel, createDuel, duelByCode, startSixty, submitSixty, type Kind } from '@/lib/duels';
+import { acceptDuel, closeDuel, createDuel, duelByCode, startSixty, submitSixty, type Kind } from '@/lib/duels';
 
 export type NewDuelState = { error?: string } | undefined;
 
@@ -90,4 +90,14 @@ export async function pendingLiveInvite() {
   ]);
   if (played) return null;
   return { duelId: d.id as number, from: d.challenger as string, fromName: who?.display_name ?? 'Suigrač', kind: d.kind as 'penali' | 'sezdeset', to: profile.id };
+}
+
+/** Povuci svoj izazov ili odbij tuđi. */
+export async function closeDuelAction(duelId: number) {
+  const { profile } = await requireMember();
+  await closeDuel(profile.id, duelId);
+  const { revalidatePath } = await import('next/cache');
+  revalidatePath('/igre');
+  revalidatePath('/');
+  redirect('/igre');
 }
