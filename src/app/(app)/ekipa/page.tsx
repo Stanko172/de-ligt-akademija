@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { Avatar, PageHeader, Pill, SectionTitle } from '@/components/ui';
-import { ratingTier } from '@/lib/rating';
 import { CopyButton } from '@/components/CopyButton';
 import { ShareButton } from '@/components/ShareButton';
 import { isTeamAdmin, requireMember } from '@/lib/auth';
@@ -42,10 +41,7 @@ export default async function Ekipa() {
   ]);
   const xpOf = new Map((roles ?? []).map((r) => [r.id, (r as { xp?: number }).xp ?? 0]));
   const potw = weekXp[0];
-  const ladder = (roles ?? [])
-    .filter((r) => ((r as { duel_games?: number }).duel_games ?? 0) > 0)
-    .map((r) => ({ id: r.id as string, rating: (r as { duel_rating?: number }).duel_rating ?? 1000 }))
-    .sort((a, b) => b.rating - a.rating);
+  const ratingOf = new Map((roles ?? []).filter((r) => ((r as { duel_games?: number }).duel_games ?? 0) > 0).map((r) => [r.id as string, (r as { duel_rating?: number }).duel_rating ?? 1000]));
   const role = new Map((roles ?? []).map((r) => [r.id, r.team_role]));
   const name = new Map(members.map((m) => [m.id, m.display_name]));
 
@@ -114,6 +110,7 @@ export default async function Ekipa() {
                     {role.get(m.id) === 'admin' && <Pill tone="info">Admin</Pill>}
                     {m.id === profile.id && <span className="text-[12px] text-muted">(ti)</span>}
                     <LevelChip xp={xpOf.get(m.id) ?? 0} />
+                    {ratingOf.has(m.id) && <span className="inline-flex items-center rounded-full bg-surface px-2.5 py-1 text-[12px] font-semibold tabular-nums text-text-soft" title="Rejting dvoboja">⚔️ {ratingOf.get(m.id)}</span>}
                   </span>
                   {strong.length || solid.length ? (
                     <span className="flex flex-wrap gap-1.5">
@@ -144,23 +141,6 @@ export default async function Ekipa() {
         <p className="px-1 text-[12px] text-muted"><span className="text-ok">Zeleno</span> je jaka tema, bijelo solidna. Klikni na ime za šesterokut i usporedbu sa sobom.</p>
       </section>
 
-      {ladder.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <SectionTitle>⚔️ Rejting dvoboja</SectionTitle>
-          <ol className="card flex flex-col p-0">
-            {ladder.map((r, i) => (
-              <li key={r.id} className={`flex min-h-[52px] items-center gap-3 border-b border-line px-4 py-2 last:border-b-0 ${r.id === profile.id ? 'bg-red/8' : ''}`}>
-                <span className="w-6 text-[15px] font-bold text-muted">{i + 1}.</span>
-                <Avatar name={name.get(r.id) ?? '?'} size={30} />
-                <span className="flex-1 truncate text-[15px] font-semibold">{name.get(r.id) ?? '?'}</span>
-                <span className="text-[12px] text-muted">{ratingTier(r.rating).icon}</span>
-                <span className="w-14 text-right text-[16px] font-bold tabular-nums">{r.rating}</span>
-              </li>
-            ))}
-          </ol>
-          <p className="px-1 text-[12px] text-muted">Pobjeda nad jačim donosi više, poraz od slabijeg više oduzima. Kreće se od 1000.</p>
-        </section>
-      )}
 
       <section className="flex flex-col gap-3">
         <SectionTitle>Kuća slavnih</SectionTitle>
