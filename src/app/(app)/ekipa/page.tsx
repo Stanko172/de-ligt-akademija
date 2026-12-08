@@ -110,7 +110,7 @@ export default async function Ekipa() {
                     {role.get(m.id) === 'admin' && <Pill tone="info">Admin</Pill>}
                     {m.id === profile.id && <span className="text-[12px] text-muted">(ti)</span>}
                     <LevelChip xp={xpOf.get(m.id) ?? 0} />
-                    {ratingOf.has(m.id) && <span className="inline-flex items-center rounded-full bg-surface px-2.5 py-1 text-[12px] font-semibold tabular-nums text-text-soft" title="Rejting dvoboja">⚔️ {ratingOf.get(m.id)}</span>}
+                    <span className={`inline-flex items-center rounded-full bg-surface px-2.5 py-1 text-[12px] font-semibold tabular-nums ${ratingOf.has(m.id) ? 'text-text-soft' : 'text-muted'}`} title={ratingOf.has(m.id) ? 'Rejting dvoboja' : 'Još nije odigrao dvoboj'}>⚔️ {ratingOf.get(m.id) ?? '—'}</span>
                   </span>
                   {strong.length || solid.length ? (
                     <span className="flex flex-wrap gap-1.5">
