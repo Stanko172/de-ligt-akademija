@@ -38,13 +38,14 @@ export function Lobby({ duelId, kind, channel, teamChannel, me, opp, host, start
   useEffect(() => {
     if (!teamChannel) return;
     const sb = createClient();
-    const c = sb.channel(teamChannel);
+    // i u svlačionici se igrač drugima u ekipi vidi kao online
+    const c = sb.channel(teamChannel, { config: { presence: { key: me.id } } });
     c.on('broadcast', { event: 'decline' }, ({ payload }) => {
       if ((payload as { duelId: number }).duelId === duelId) setDeclined(true);
-    }).subscribe();
+    }).subscribe(async (st) => { if (st === 'SUBSCRIBED') await c.track({ name: me.name }); });
     team.current = c;
     return () => { team.current = null; sb.removeChannel(c); };
-  }, [teamChannel, duelId]);
+  }, [teamChannel, duelId, me.id, me.name]);
 
   const both = here.has(me.id) && here.has(opp.id);
 
