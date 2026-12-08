@@ -12,6 +12,8 @@ export const viewport: Viewport = {
   themeColor: '#141416',
   width: 'device-width',
   initialScale: 1,
+  // iOS inače zumira kad dodirneš polje za unos i ostane zumiran; ručno zumiranje prstima i dalje radi
+  maximumScale: 1,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
