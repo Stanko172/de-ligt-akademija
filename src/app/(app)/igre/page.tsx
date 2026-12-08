@@ -71,8 +71,9 @@ export default async function Igre() {
           <p className="text-[14px] text-muted">1 na 1 s ekipom ili bilo kim preko linka</p>
         </div>
         {wins + losses + draws > 0 && (
-          <span className="flex items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-[13px] font-semibold tabular-nums" aria-label={`${wins} pobjeda, ${draws} neriješeno, ${losses} poraza`}>
-            <span className="text-ok">{wins}P</span><span className="text-muted">{draws}N</span><span className="text-red-text">{losses}I</span>
+          <span className="flex shrink-0 flex-col items-end rounded-[14px] bg-surface px-3 py-1.5 leading-tight">
+            <span className="h-display text-[18px] tabular-nums"><span className="text-ok">{wins}</span><span className="text-muted"> – </span><span className="text-red-text">{losses}</span></span>
+            <span className="text-[11px] text-muted">pobjede – porazi{draws ? ` · ${draws} nerij.` : ''}</span>
           </span>
         )}
       </header>

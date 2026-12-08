@@ -1,6 +1,7 @@
 'use client';
 
 import { useActionState, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Avatar } from '@/components/ui';
 import { newDuel } from './actions';
 
@@ -64,7 +65,7 @@ export function GamePicker({ members, sixtyLeft }: { members: Member[]; sixtyLef
         ))}
       </div>
 
-      {g && game && (
+      {g && game && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-labelledby="game-title">
           <button type="button" aria-label="Zatvori" onClick={() => setGame(null)} className="absolute inset-0 animate-fade bg-black/60 backdrop-blur-[2px]" />
           <form action={action} className="relative flex max-h-[90dvh] w-full max-w-[520px] animate-sheet flex-col gap-5 overflow-y-auto rounded-t-[28px] border border-line bg-bg px-5 pb-[max(env(safe-area-inset-bottom),20px)] pt-3 sm:rounded-[28px] sm:pb-6">
@@ -103,7 +104,8 @@ export function GamePicker({ members, sixtyLeft }: { members: Member[]; sixtyLef
               {pending ? 'Slažem igru…' : who === 'link' ? 'Igraj prvi, pa pošalji link' : `Izazovi ${target?.display_name ?? ''} – igraj prvi`}
             </button>
           </form>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );
