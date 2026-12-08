@@ -1,12 +1,13 @@
 'use client';
 
 import type { RealtimeChannel } from '@supabase/supabase-js';
+import { gameMeta } from '@/lib/games';
 import { useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { liveToAsync, pendingLiveInvite } from '@/app/(app)/igre/actions';
 import { createClient } from '@/lib/supabase/client';
 
-export type Invite = { duelId: number; from: string; fromName: string; kind: 'penali' | 'sezdeset'; to: string };
+export type Invite = { duelId: number; from: string; fromName: string; kind: string; to: string };
 type Ctx = { online: Set<string>; invite: (i: Invite) => void; decline: (i: Invite) => void };
 
 const LiveCtx = createContext<Ctx>({ online: new Set(), invite: () => {}, decline: () => {} });
@@ -73,7 +74,7 @@ export function LiveProvider({ channel, me, children }: { channel: string | null
         <div role="alertdialog" aria-labelledby="live-invite" className="fixed inset-x-3 top-3 z-[60] mx-auto max-w-[480px] animate-enter rounded-[22px] border border-red/40 bg-bg/95 p-4 shadow-2xl backdrop-blur">
           <div className="flex items-center gap-3">
             <span aria-hidden className="relative flex h-3 w-3"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red opacity-70" /><span className="relative inline-flex h-3 w-3 rounded-full bg-red" /></span>
-            <p id="live-invite" className="flex-1 text-[15px]"><strong>{incoming.fromName}</strong> te izaziva <strong>uživo</strong> – {incoming.kind === 'penali' ? '⚽ Penali' : '⏱ 60 sekundi'}</p>
+            <p id="live-invite" className="flex-1 text-[15px]"><strong>{incoming.fromName}</strong> te izaziva <strong>uživo</strong> – {gameMeta(incoming.kind)?.icon} {gameMeta(incoming.kind)?.label}</p>
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button type="button" onClick={() => { dismissed.current.add(incoming.duelId); value.decline(incoming); liveToAsync(incoming.duelId).then(() => router.refresh()); setIncoming(null); }} className="btn-ghost btn-sm">Ne sad</button>

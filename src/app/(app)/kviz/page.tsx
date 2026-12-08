@@ -1,3 +1,5 @@
+import { vezeDaily } from '@/lib/minigames';
+import { startSoloGame } from '@/app/igraj/solo/actions';
 import { NotifyPrompt } from '@/components/NotifyPrompt';
 import Link from 'next/link';
 import { Countdown } from '@/components/Countdown';
@@ -22,7 +24,7 @@ export default async function Kviz() {
   const today = localDay();
   const month = today.slice(0, 7);
   const admin = createAdminClient();
-  const [daily, team, members, history, captain, weekTeams, quizzes, { data: myRow }, plays, { data: startedToday }] = await Promise.all([
+  const [daily, team, members, history, captain, weekTeams, quizzes, { data: myRow }, plays, { data: startedToday }, veze] = await Promise.all([
     getOrCreateDaily(today),
     Promise.resolve(myTeam),
     teamMembers(profile.team_id),
@@ -33,6 +35,7 @@ export default async function Kviz() {
     admin.from('daily_plays').select('*').eq('day', today).eq('user_id', profile.id).maybeSingle(),
     profile.team_id ? teamPlays(profile.team_id, `${month}-01`, today) : Promise.resolve([]),
     profile.team_id ? admin.from('daily_plays').select('user_id,finished_at').eq('day', today).eq('team_id', profile.team_id) : Promise.resolve({ data: [] as { user_id: string; finished_at: string | null }[] }),
+    vezeDaily(profile.id),
   ]);
   const finished = !!myRow?.finished_at;
   const answers = (myRow?.answers ?? []) as Answer[];
@@ -278,6 +281,21 @@ export default async function Kviz() {
           </div>
         )}
       </section>
+
+      {veze && (
+        <section className="card flex items-center gap-3.5 p-4">
+          <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-surface-2 text-[24px]">🧩</span>
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="flex items-center gap-2 text-[16px] font-semibold leading-tight">Veze dana{!veze.runId && <span className="rounded-full bg-red px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-white">novo</span>}</span>
+            <span className="text-[13px] text-muted">{veze.done ? `${veze.solved}/4 veze · ${veze.score} bodova · nova sutra` : veze.runId ? `U tijeku · ${veze.solved}/4 veze` : '16 pojmova, 4 skupine – ista za sve'}</span>
+          </div>
+          {veze.runId ? (
+            <Link href={`/igraj/solo/${veze.runId}`} className={`${veze.done ? 'btn-ghost' : 'btn-primary'} btn-sm shrink-0`}>{veze.done ? 'Pogledaj' : 'Nastavi'}</Link>
+          ) : (
+            <form action={startSoloGame.bind(null, 'veze')}><button className="btn-primary btn-sm shrink-0">Igraj</button></form>
+          )}
+        </section>
+      )}
 
       {!team && (
         <section className="card flex flex-col gap-3">

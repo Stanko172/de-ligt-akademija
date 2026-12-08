@@ -8,7 +8,7 @@ import { sixtyStart, sixtySubmit } from '@/app/(app)/igre/actions';
 type Graded = { text: string; verdict: 'correct' | 'wrong'; reason?: string; canonical?: string };
 
 /** 60 sekundi: zadatak, odbrojavanje, upis jedan po jedan (Enter), na kraju jedna AI provjera. */
-export function SixtyFlow({ duelId, autoStart = false }: { duelId: number; autoStart?: boolean }) {
+export function SixtyFlow({ duelId, autoStart = false , solo = false}: { duelId: number; autoStart?: boolean ; solo?: boolean }) {
   const router = useRouter();
   const [phase, setPhase] = useState<'intro' | 'play' | 'grading' | 'done'>('intro');
   const [task, setTask] = useState<{ prompt: string; example: string | null } | null>(null);
@@ -99,7 +99,7 @@ export function SixtyFlow({ duelId, autoStart = false }: { duelId: number; autoS
       )}
       {phase === 'intro' && (!autoStart || error) && (
         <div className="flex flex-1 flex-col">
-          <Link href={`/igre/${duelId}`} className="w-fit text-[14px] text-muted hover:text-text">← Natrag</Link>
+          <Link href={solo ? '/igre' : `/igre/${duelId}`} className="w-fit text-[14px] text-muted hover:text-text">← Natrag</Link>
           <div className="flex flex-1 flex-col justify-center gap-8 py-10">
             <div className="flex flex-col gap-3">
               <span className="eyebrow">⏱ 60 sekundi</span>
@@ -174,7 +174,12 @@ export function SixtyFlow({ duelId, autoStart = false }: { duelId: number; autoS
               {result.graded.filter((g) => g.verdict !== 'correct' && g.reason).map((g, i) => <li key={i}><strong className="text-text-soft">{g.text}</strong> – {g.reason}</li>)}
             </ul>
           )}
-          <Link href={`/igre/${duelId}`} replace className="btn-primary">Rezultat dvoboja</Link>
+          {solo ? (
+            <div className="flex flex-col gap-2.5">
+              <Link href="/igre" replace className="btn-primary">Natrag na igre</Link>
+              <p className="text-center text-[13px] text-muted">Želiš izazvati nekoga na istu temu? Odaberi je u Igrama → 60 sekundi.</p>
+            </div>
+          ) : <Link href={`/igre/${duelId}`} replace className="btn-primary">Rezultat dvoboja</Link>}
         </div>
       )}
     </div>

@@ -7,7 +7,7 @@ import { lineupEnd, lineupGet, lineupGo, lineupType } from '../actions';
 type View = NonNullable<Awaited<ReturnType<typeof lineupGet>>> & { hit?: boolean; record?: boolean };
 
 /** Imenuj postavu: 2 minute, upisuj igrače (prezime je dovoljno), pronađeni se pojavljuju na terenu. */
-export function LineupGame({ runId }: { runId: number }) {
+export function LineupGame({ runId, back = '/igre' }: { runId: number; back?: string }) {
   const [v, setV] = useState<View | null>(null);
   const [typed, setTyped] = useState('');
   const [left, setLeft] = useState(0);
@@ -70,7 +70,7 @@ export function LineupGame({ runId }: { runId: number }) {
   if (!v.started) {
     return (
       <div className="mx-auto flex min-h-dvh max-w-[560px] flex-col px-6 pb-8 pt-6">
-        <Link href="/igre" className="w-fit text-[14px] text-muted">← Natrag</Link>
+        <Link href={back} className="w-fit text-[14px] text-muted">← Natrag</Link>
         <div className="flex flex-1 flex-col justify-center gap-6 py-10">
           <span className="eyebrow">📋 Imenuj postavu</span>
           <h1 className="h-display text-[30px] leading-tight">{v.title}</h1>
@@ -84,7 +84,7 @@ export function LineupGame({ runId }: { runId: number }) {
   return (
     <div className="mx-auto flex min-h-dvh max-w-[640px] flex-col gap-4 px-5 pb-8 pt-4">
       <header className="flex items-center justify-between gap-3">
-        <Link href="/igre" aria-label="Izađi" className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-muted hover:bg-surface">✕</Link>
+        <Link href={back} aria-label="Izađi" className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-muted hover:bg-surface">✕</Link>
         <span className="truncate text-[14px] font-semibold text-text-soft">{v.title}</span>
         <span className="h-display text-[18px] tabular-nums">{v.found}/{v.total}</span>
       </header>
@@ -126,7 +126,7 @@ export function LineupGame({ runId }: { runId: number }) {
           <span className="h-display text-[48px] leading-none">{v.found}/{v.total}</span>
           {v.record && <span className="rounded-full bg-[#f2c14e]/15 px-3 py-1 text-[13px] font-bold text-[#f2c14e]">🏆 Novi osobni rekord!</span>}
           <p className="text-[15px] text-text-soft">{v.found === v.total ? 'Cijela postava! Majstorski.' : v.found >= 8 ? 'Odlično pamćenje.' : 'Žuto su oni koje nisi pogodio.'}</p>
-          <Link href="/igre" className="btn-primary w-full">Natrag na igre</Link>
+          <Link href={back} className="btn-primary w-full">{back === '/igre' ? 'Natrag na igre' : 'Rezultat dvoboja'}</Link>
         </div>
       )}
     </div>

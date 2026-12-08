@@ -1,6 +1,7 @@
 import { notFound, redirect } from 'next/navigation';
 import { requireMember } from '@/lib/auth';
-import { duelPlays, getDuel } from '@/lib/duels';
+import { anyPlays, getDuel } from '@/lib/duels';
+import { playHref as hrefFor } from '@/lib/games';
 import { channelName } from '@/lib/live';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { Lobby } from './Lobby';
@@ -12,8 +13,8 @@ export default async function Uzivo({ params }: { params: Promise<{ id: string }
   const id = Number((await params).id);
   const d = await getDuel(id);
   if (!d || (d.challenger !== profile.id && d.opponent !== profile.id)) notFound();
-  const playHref = d.kind === 'penali' ? `/igraj/penali/${id}?uzivo=1` : `/igraj/60/${id}?uzivo=1`;
-  const mine = (await duelPlays(id)).find((p) => p.user_id === profile.id);
+  const playHref = `${hrefFor(d.kind, id)}?uzivo=1`;
+  const mine = (await anyPlays(d)).find((p) => p.user_id === profile.id);
   // već igra ili igra više nije uživo → ravno u igru / rezultat
   if (mine?.finished_at || d.status === 'done') redirect(`/igre/${id}`);
   if (!d.live) redirect(playHref.replace('?uzivo=1', ''));

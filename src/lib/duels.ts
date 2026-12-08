@@ -16,7 +16,15 @@ export const SIXTY_MS = 60000;
 /** Koliko igara s AI provjerom (60 sekundi) igrač smije započeti dnevno. */
 export const AI_GAMES_PER_DAY = 10;
 
-export type Kind = 'penali' | 'sezdeset';
+export type Kind = 'penali' | 'sezdeset' | 'prezivljavanje' | 'karijera' | 'toplista' | 'visanize' | 'redoslijed' | 'uljez' | 'veze';
+/** Igre koje se igraju kroz "solo" motor (svaki igrač ima svoj run s istim sadržajem). */
+export const RUN_KINDS = ['prezivljavanje', 'karijera', 'toplista', 'visanize', 'redoslijed', 'uljez', 'veze'] as const;
+export const isRunKind = (k: string): k is (typeof RUN_KINDS)[number] => (RUN_KINDS as readonly string[]).includes(k);
+export const KIND_LABEL: Record<Kind, string> = {
+  penali: 'Penali', sezdeset: '60 sekundi', prezivljavanje: 'Preživljavanje', karijera: 'Pogodi karijeru', toplista: 'Imenuj postavu',
+  visanize: 'Viša ili niža', redoslijed: 'Redoslijed', uljez: 'Uljez', veze: 'Veze',
+};
+export { playHref } from './games';
 export type Duel = {
   id: number;
   kind: Kind;
@@ -33,6 +41,7 @@ export type Duel = {
   live?: boolean;
   live_start_at?: string | null;
   rated?: boolean;
+  solo?: boolean;
   delta_challenger?: number | null;
   delta_opponent?: number | null;
 };
@@ -82,16 +91,29 @@ export async function aiGamesToday(userId: string) {
   return count ?? 0;
 }
 
-export async function createDuel(userId: string, kind: Kind, opponent: string | null): Promise<{ error?: string; duel?: Duel }> {
+export async function createDuel(userId: string, kind: Kind, opponent: string | null, opts: { taskId?: number; solo?: boolean } = {}): Promise<{ error?: string; duel?: Duel }> {
   if (opponent === userId) return { error: 'Ne možeš izazvati sam sebe.' };
-  const row: Record<string, unknown> = { kind, challenger: userId, opponent };
-  if (kind === 'penali') {
+  const row: Record<string, unknown> = { kind, challenger: userId, opponent: opts.solo ? null : opponent, solo: !!opts.solo };
+  if (isRunKind(kind)) {
+    const { pickContent } = await import('./solo');
+    const ids = await pickContent(kind, true);
+    if (!ids.length) return { error: 'Nema dovoljno sadržaja za ovu igru.' };
+    row.question_ids = ids;
+  } else if (kind === 'penali') {
     const { main, sudden } = await penaltyQuestions();
     if (main.length < PENALTIES) return { error: 'Nema dovoljno pitanja.' };
     row.question_ids = main;
     row.sudden_ids = sudden;
   } else {
-    if ((await aiGamesToday(userId)) >= AI_GAMES_PER_DAY) return { error: `Danas si odigrao ${AI_GAMES_PER_DAY} igara „60 sekundi”. Nove sutra – penali su i dalje neograničeni.` };
+    if ((await aiGamesToday(userId)) >= AI_GAMES_PER_DAY) return { error: `Danas si odigrao ${AI_GAMES_PER_DAY} igara „60 sekundi”. Nove sutra – ostale igre su neograničene.` };
+    if (opts.taskId) {
+      const { data: t } = await db().from('game_tasks').select('id').eq('id', opts.taskId).eq('status', 'active').maybeSingle();
+      if (!t) return { error: 'Ta tema više ne postoji.' };
+      row.task_id = t.id;
+      const { data, error } = await db().from('duels').insert(row).select('*').single<Duel>();
+      if (error || !data) return { error: 'Izazov se nije mogao napraviti.' };
+      return { duel: data };
+    }
     const { data: tasks } = await db().from('game_tasks').select('id').eq('status', 'active');
     // izbjegni zadatke koje je igrač nedavno imao
     const { data: recent } = await db().from('duels').select('task_id').eq('kind', 'sezdeset').or(`challenger.eq.${userId},opponent.eq.${userId}`).order('created_at', { ascending: false }).limit(40);
@@ -129,6 +151,13 @@ export async function acceptDuel(userId: string, duel: Duel): Promise<{ error?: 
 export async function duelPlays(duelId: number) {
   const { data } = await db().from('duel_plays').select('*').eq('duel_id', duelId);
   return (data ?? []) as DuelPlay[];
+}
+
+/** Rezultati obaju igrača u istom obliku za sve igre (run-igre čitaju solo_runs). */
+export async function anyPlays(d: Pick<Duel, 'id' | 'kind'>): Promise<DuelPlay[]> {
+  if (!isRunKind(d.kind)) return duelPlays(d.id);
+  const { data } = await db().from('solo_runs').select('user_id,score,finished_at,q_started_at,answers,state,current_index').eq('duel_id', d.id);
+  return (data ?? []).map((r) => ({ ...r, duel_id: d.id, answers: [], sudden: [], run: r })) as unknown as DuelPlay[];
 }
 
 async function myDuelPlay(duelId: number, userId: string) {
@@ -240,6 +269,49 @@ export async function applyRating(d: Pick<Duel, 'id' | 'challenger' | 'opponent'
 }
 
 /** Kad oba igrača završe: pobjednik, ili raspucavanje kod penala. */
+type Side = { user_id: string; score: number; finished_at: string | null };
+
+/** Zatvori dvoboj: pobjednik, rejting, obavijest onome tko je prvi odigrao, XP. */
+async function completeDuel(d: Duel, winner: string | null, a: Side, b: Side) {
+  const { data: upd } = await db().from('duels').update({ status: 'done', winner, finished_at: new Date().toISOString() }).eq('id', d.id).neq('status', 'done').select('id');
+  if (!upd?.length) return;
+  await applyRating(d, winner);
+  // tko je prvi odigrao, čeka rezultat → obavijest (kod igre uživo oboje su tu pa ne treba)
+  if (!d.live) {
+    const first = new Date(a.finished_at!).getTime() <= new Date(b.finished_at!).getTime() ? a : b;
+    const second = first === a ? b : a;
+    const { data: who } = await db().from('profiles').select('display_name').eq('id', second.user_id).maybeSingle();
+    const res = !winner ? 'Neriješeno' : winner === first.user_id ? 'Pobijedio si' : 'Izgubio si';
+    await notify(first.user_id, 'result', String(d.id), {
+      title: `🏁 ${who?.display_name ?? 'Protivnik'} je odigrao`,
+      body: `${res} ${first.score}:${second.score} – ${KIND_LABEL[d.kind as Kind] ?? 'Dvoboj'}`,
+      url: `/igre/${d.id}`,
+    });
+  }
+  await Promise.all([
+    awardXp(a.user_id, 'duel_play', 10, String(d.id)),
+    awardXp(b.user_id, 'duel_play', 10, String(d.id)),
+    winner ? awardXp(winner, 'duel_win', 30, String(d.id)) : null,
+  ]);
+}
+
+/** Dvoboj u "run" igrama: kad oba igrača završe, više bodova pobjeđuje (Veze: kod jednakih bodova brže). */
+export async function resolveRunDuel(duelId: number) {
+  const d = await getDuel(duelId);
+  if (!d || !d.opponent || d.status === 'done') return;
+  const { data: runs } = await db().from('solo_runs').select('user_id,score,finished_at,state').eq('duel_id', duelId);
+  const a = runs?.find((r) => r.user_id === d.challenger);
+  const b = runs?.find((r) => r.user_id === d.opponent);
+  if (!a?.finished_at || !b?.finished_at) return;
+  let winner: string | null = a.score === b.score ? null : a.score > b.score ? a.user_id : b.user_id;
+  if (!winner && d.kind === 'veze') {
+    const ma = (a.state as { ms?: number })?.ms ?? Infinity;
+    const mb = (b.state as { ms?: number })?.ms ?? Infinity;
+    if (ma !== mb) winner = ma < mb ? a.user_id : b.user_id;
+  }
+  await completeDuel(d, winner, a as Side, b as Side);
+}
+
 export async function resolveDuel(duelId: number) {
   const d = await getDuel(duelId);
   if (!d || !d.opponent || d.status === 'done') return;
@@ -247,28 +319,7 @@ export async function resolveDuel(duelId: number) {
   const a = plays.find((x) => x.user_id === d.challenger);
   const b = plays.find((x) => x.user_id === d.opponent);
   if (!a?.finished_at || !b?.finished_at) return;
-  const done = async (winner: string | null) => {
-    const { data: upd } = await db().from('duels').update({ status: 'done', winner, finished_at: new Date().toISOString() }).eq('id', duelId).neq('status', 'done').select('id');
-    if (!upd?.length) return;
-    await applyRating(d, winner);
-    // tko je prvi odigrao, čeka rezultat → obavijest (kod igre uživo oboje su tu pa ne treba)
-    if (!d.live) {
-      const first = new Date(a.finished_at!).getTime() <= new Date(b.finished_at!).getTime() ? a : b;
-      const second = first === a ? b : a;
-      const { data: who } = await db().from('profiles').select('display_name').eq('id', second.user_id).maybeSingle();
-      const res = !winner ? 'Neriješeno' : winner === first.user_id ? 'Pobijedio si' : 'Izgubio si';
-      await notify(first.user_id, 'result', String(duelId), {
-        title: `🏁 ${who?.display_name ?? 'Protivnik'} je odigrao`,
-        body: `${res} ${first.score}:${second.score} – ${d.kind === 'penali' ? 'Penali' : '60 sekundi'}`,
-        url: `/igre/${duelId}`,
-      });
-    }
-    await Promise.all([
-      awardXp(a.user_id, 'duel_play', 10, String(duelId)),
-      awardXp(b.user_id, 'duel_play', 10, String(duelId)),
-      winner ? awardXp(winner, 'duel_win', 30, String(duelId)) : null,
-    ]);
-  };
+  const done = (winner: string | null) => completeDuel(d, winner, a, b);
   if (a.score !== b.score) return done(a.score > b.score ? a.user_id : b.user_id);
   if (d.kind === 'sezdeset') return done(null);
   if (d.status === 'open') {
@@ -400,7 +451,8 @@ export async function submitSixty(userId: string, duelId: number, items: string[
     .is('finished_at', null)
     .select('duel_id');
   if (!upd?.length) return { error: 'Igra je već završena.' };
-  await resolveDuel(duelId);
+  if (d.solo) await db().from('duels').update({ status: 'done', finished_at: new Date().toISOString() }).eq('id', duelId);
+  else await resolveDuel(duelId);
   return { graded, score };
 }
 
@@ -409,7 +461,7 @@ export async function submitSixty(userId: string, duelId: number, items: string[
 export const EXPIRE_MS = 7 * 86400000;
 
 export async function myDuels(userId: string) {
-  const { data } = await db().from('duels').select('*').or(`challenger.eq.${userId},opponent.eq.${userId}`).order('created_at', { ascending: false }).limit(60);
+  const { data } = await db().from('duels').select('*').or(`challenger.eq.${userId},opponent.eq.${userId}`).eq('solo', false).order('created_at', { ascending: false }).limit(60);
   const duels = (data ?? []) as Duel[];
   // poziv uživo na koji nitko nije došao u 3 minute postaje običan izazov
   const stale = duels.filter((d) => d.live && !d.live_start_at && Date.now() - new Date(d.created_at).getTime() > 180000);
@@ -418,7 +470,13 @@ export async function myDuels(userId: string) {
     for (const d of stale) d.live = false;
   }
   const ids = duels.map((d) => d.id);
-  const { data: plays } = ids.length ? await db().from('duel_plays').select('duel_id,user_id,score,finished_at,sudden').in('duel_id', ids) : { data: [] };
+  const runIds = duels.filter((d) => isRunKind(d.kind)).map((d) => d.id);
+  const [{ data: dp }, { data: runs }] = await Promise.all([
+    ids.length ? db().from('duel_plays').select('duel_id,user_id,score,finished_at,sudden').in('duel_id', ids) : Promise.resolve({ data: [] as { duel_id: number; user_id: string; score: number; finished_at: string | null; sudden: unknown[] }[] }),
+    runIds.length ? db().from('solo_runs').select('duel_id,user_id,score,finished_at').in('duel_id', runIds) : Promise.resolve({ data: [] as { duel_id: number; user_id: string; score: number; finished_at: string | null }[] }),
+  ]);
+  // run-igre (Preživljavanje, Veze…) imaju rezultate u solo_runs – spoji u isti oblik
+  const plays = [...(dp ?? []), ...(runs ?? []).map((r) => ({ ...r, sudden: [] as unknown[] }))];
   // izazov koji 7 dana nitko nije prihvatio/odigrao istječe
   const expired = duels.filter((d) => d.status === 'open' && Date.now() - new Date(d.created_at).getTime() > EXPIRE_MS && !(d.opponent && (plays ?? []).some((p) => p.duel_id === d.id && p.user_id === d.opponent)));
   if (expired.length) {
@@ -428,6 +486,12 @@ export async function myDuels(userId: string) {
   // započet dvoboj koji netko nije dovršio 7 dana: zatvori ga s rezultatom kakav jest (nedovršeno = promašeno)
   const abandoned = duels.filter((d) => (d.status === 'open' || d.status === 'sudden') && Date.now() - new Date(d.created_at).getTime() > EXPIRE_MS && !expired.includes(d));
   for (const d of abandoned) {
+    if (isRunKind(d.kind)) {
+      await db().from('solo_runs').update({ finished_at: new Date().toISOString(), q_started_at: null }).eq('duel_id', d.id).is('finished_at', null);
+      if (d.opponent && (plays ?? []).some((p) => p.duel_id === d.id && p.user_id === d.opponent)) await resolveRunDuel(d.id);
+      else await db().from('duels').update({ status: 'declined' }).eq('id', d.id).eq('status', 'open');
+      continue;
+    }
     const ps = (plays ?? []).filter((p) => p.duel_id === d.id);
     const a = ps.find((p) => p.user_id === d.challenger);
     const b = ps.find((p) => p.user_id === d.opponent);
@@ -464,7 +528,7 @@ export function canClose(d: Pick<Duel, 'status' | 'challenger' | 'opponent'>, us
 export async function closeDuel(userId: string, duelId: number) {
   const d = await getDuel(duelId);
   if (!d) return false;
-  const plays = await duelPlays(duelId);
+  const plays = isRunKind(d.kind) ? ((await db().from('solo_runs').select('user_id').eq('duel_id', duelId)).data ?? []) : await duelPlays(duelId);
   if (!canClose(d, userId, plays)) return false;
   await db().from('duels').update({ status: 'declined', live: false }).eq('id', duelId).eq('status', 'open');
   return true;

@@ -1,0 +1,313 @@
+import 'server-only';
+import { localDay } from './league';
+import { finishRun, getRun, type Run } from './solo';
+import { GRACE_MS } from './grade';
+import { createAdminClient } from './supabase/admin';
+
+/**
+ * Igre bez AI-ja tijekom igranja: Viša ili niža, Redoslijed, Uljez, Veze.
+ * Sadržaj je u tablici game_items; točnost se provjerava odmah na serveru.
+ */
+export type MiniGame = 'visanize' | 'redoslijed' | 'uljez' | 'veze';
+
+const db = () => createAdminClient();
+
+export const HOL_MS = 15000;
+export const ORDER_MS = 45000;
+export const ODD_MS = 15000;
+export const ORDER_ROUNDS = 5;
+export const ORDER_SIZE = 4;
+export const ODD_ROUNDS = 10;
+export const VEZE_MAX_MISTAKES = 4;
+
+export const HOL_CATS: Record<string, { title: string; unit: string; more: string; less: string }> = {
+  lp: { title: 'Naslovi prvaka Europe', unit: 'naslova LP', more: 'Više', less: 'Manje' },
+  zlatna: { title: 'Zlatne lopte', unit: 'Zlatnih lopti', more: 'Više', less: 'Manje' },
+  sp: { title: 'Naslovi prvaka svijeta', unit: 'naslova SP', more: 'Više', less: 'Manje' },
+  osnovan: { title: 'Godina osnutka kluba', unit: 'osnovan', more: 'Kasnije', less: 'Ranije' },
+};
+
+type Item = { id: number; payload: Record<string, unknown> };
+
+function shuffle<T>(a: T[]) {
+  const b = [...a];
+  for (let i = b.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [b[i], b[j]] = [b[j], b[i]];
+  }
+  return b;
+}
+
+async function items(game: MiniGame): Promise<Item[]> {
+  const { data } = await db().from('game_items').select('id,payload').eq('game', game).eq('status', 'active').order('id');
+  return (data ?? []) as Item[];
+}
+
+async function itemsById(ids: number[]): Promise<Map<number, Record<string, unknown>>> {
+  const { data } = await db().from('game_items').select('id,payload').in('id', ids);
+  return new Map((data ?? []).map((r) => [r.id as number, r.payload as Record<string, unknown>]));
+}
+
+export async function pickMiniContent(game: MiniGame, forDuel = false): Promise<number[]> {
+  const all = await items(game);
+  if (game === 'visanize') {
+    // jedna kategorija po igri, nasumičan niz
+    const cats = [...new Set(all.map((i) => i.payload.cat as string))];
+    const cat = cats[Math.floor(Math.random() * cats.length)];
+    return shuffle(all.filter((i) => i.payload.cat === cat)).map((i) => i.id).slice(0, 40);
+  }
+  if (game === 'redoslijed') {
+    // 5 rundi po 4 događaja; u rundi su godine različite
+    const pool = shuffle(all);
+    const rounds: number[][] = [];
+    for (let r = 0; r < ORDER_ROUNDS; r++) {
+      const round: Item[] = [];
+      for (const it of pool) {
+        if (round.length === ORDER_SIZE) break;
+        if (rounds.flat().includes(it.id) || round.some((x) => x.payload.year === it.payload.year)) continue;
+        round.push(it);
+      }
+      if (round.length < ORDER_SIZE) break;
+      rounds.push(round.map((x) => x.id));
+    }
+    return rounds.flat();
+  }
+  if (game === 'uljez') return shuffle(all).map((i) => i.id).slice(0, ODD_ROUNDS);
+  // veze: ista slagalica za sve taj dan; dvoboj dobiva neku drugu (da je nitko nije već riješio danas)
+  if (!all.length) return [];
+  const dayNo = Math.floor(new Date(`${localDay()}T00:00:00Z`).getTime() / 86400000);
+  const today = all[dayNo % all.length].id;
+  if (!forDuel || all.length < 2) return [today];
+  const others = all.filter((i) => i.id !== today);
+  return [others[Math.floor(Math.random() * others.length)].id];
+}
+
+/** Puzzle "Veze" za danas (za prikaz na Kvizu). */
+export async function vezeToday() {
+  const ids = await pickMiniContent('veze');
+  return ids[0] ?? null;
+}
+
+async function runFor(userId: string, runId: number, game: MiniGame) {
+  const run = await getRun(runId, userId);
+  return run && run.game === game ? run : null;
+}
+
+function remaining(run: Run, limit: number) {
+  return run.q_started_at ? Math.max(0, limit - (Date.now() - new Date(run.q_started_at).getTime())) : limit;
+}
+
+async function startClock(run: Run) {
+  if (run.q_started_at || run.finished_at) return run;
+  const now = new Date().toISOString();
+  await db().from('solo_runs').update({ q_started_at: now }).eq('id', run.id).is('q_started_at', null);
+  return { ...run, q_started_at: now };
+}
+
+async function finish(run: Run, score: number, patch: Record<string, unknown>) {
+  const { data } = await db().from('solo_runs').update({ ...patch, score, q_started_at: null, finished_at: new Date().toISOString() }).eq('id', run.id).is('finished_at', null).select('id');
+  if (!data?.length) return false;
+  return finishRun(run, score);
+}
+
+// ───────────────────────── Viša ili niža ─────────────────────────
+
+export async function holView(userId: string, runId: number) {
+  let run = await runFor(userId, runId, 'visanize');
+  if (!run) return null;
+  const map = await itemsById(run.question_ids);
+  const i = run.current_index; // a = i, b = i+1
+  const a = map.get(run.question_ids[i]);
+  const b = map.get(run.question_ids[i + 1]);
+  const cat = (a?.cat as string) ?? 'lp';
+  const history = (run.answers as unknown as { a: string; b: string; av: number; bv: number; ok: boolean }[]) ?? [];
+  if (run.finished_at || !a || !b) return { done: true as const, score: run.score, cat, meta: HOL_CATS[cat], history, duelId: run.duel_id };
+  if (!run.q_started_at) run = await startClock(run);
+  return {
+    done: false as const,
+    index: i,
+    cat,
+    meta: HOL_CATS[cat],
+    a: { label: a.label as string, value: a.value as number },
+    b: { label: b.label as string },
+    score: run.score,
+    remainingMs: remaining(run, HOL_MS),
+    limitMs: HOL_MS,
+    duelId: run.duel_id,
+  };
+}
+
+export async function holGuess(userId: string, runId: number, index: number, guess: 'vise' | 'manje' | 'isteklo') {
+  const run = await runFor(userId, runId, 'visanize');
+  if (!run || run.finished_at || run.current_index !== index || !run.q_started_at) return holView(userId, runId);
+  const map = await itemsById(run.question_ids);
+  const a = map.get(run.question_ids[index])!;
+  const b = map.get(run.question_ids[index + 1])!;
+  const av = a.value as number;
+  const bv = b.value as number;
+  const late = Date.now() - new Date(run.q_started_at).getTime() > HOL_MS + GRACE_MS;
+  const ok = !late && guess !== 'isteklo' && (bv === av || (guess === 'vise' ? bv > av : bv < av));
+  const answers = [...(run.answers as unknown[]), { a: a.label, b: b.label, av, bv, ok }];
+  const score = run.score + (ok ? 1 : 0);
+  const last = index + 2 >= run.question_ids.length;
+  if (!ok || last) {
+    const record = await finish(run, score, { answers, current_index: index + 1 });
+    return { ok, late, bv, score, finished: true, record };
+  }
+  await db().from('solo_runs').update({ answers, score, current_index: index + 1, q_started_at: null }).eq('id', runId).eq('current_index', index);
+  return { ok, late, bv, score, finished: false, record: false };
+}
+
+// ───────────────────────── Redoslijed ─────────────────────────
+
+export async function orderView(userId: string, runId: number) {
+  let run = await runFor(userId, runId, 'redoslijed');
+  if (!run) return null;
+  const map = await itemsById(run.question_ids);
+  const rounds = Math.floor(run.question_ids.length / ORDER_SIZE);
+  const history = (run.answers as unknown as { points: number; items: { label: string; year: number }[] }[]) ?? [];
+  if (run.finished_at || run.current_index >= rounds) return { done: true as const, score: run.score, max: rounds * ORDER_SIZE, history, duelId: run.duel_id };
+  if (!run.q_started_at) run = await startClock(run);
+  const ids = run.question_ids.slice(run.current_index * ORDER_SIZE, run.current_index * ORDER_SIZE + ORDER_SIZE);
+  // prikazni redoslijed ne smije otkrivati rješenje: poredaj po id-u (nevezano uz godinu)
+  const shown = [...ids].sort((x, y) => ((x * 7919) % 101) - ((y * 7919) % 101)).map((id) => ({ id, label: map.get(id)?.label as string }));
+  return { done: false as const, round: run.current_index, rounds, items: shown, score: run.score, max: rounds * ORDER_SIZE, remainingMs: remaining(run, ORDER_MS), limitMs: ORDER_MS, duelId: run.duel_id };
+}
+
+export async function orderSubmit(userId: string, runId: number, round: number, order: number[]) {
+  const run = await runFor(userId, runId, 'redoslijed');
+  if (!run || run.finished_at || run.current_index !== round || !run.q_started_at) return null;
+  const map = await itemsById(run.question_ids);
+  const ids = run.question_ids.slice(round * ORDER_SIZE, round * ORDER_SIZE + ORDER_SIZE);
+  const late = Date.now() - new Date(run.q_started_at).getTime() > ORDER_MS + GRACE_MS;
+  const correct = [...ids].sort((x, y) => (map.get(x)!.year as number) - (map.get(y)!.year as number));
+  const clean = order.filter((id) => ids.includes(id)).slice(0, ORDER_SIZE);
+  const points = late || clean.length !== ORDER_SIZE ? 0 : clean.filter((id, i) => id === correct[i]).length;
+  const solution = correct.map((id) => ({ id, label: map.get(id)!.label as string, year: map.get(id)!.year as number }));
+  const answers = [...(run.answers as unknown[]), { points, items: solution }];
+  const score = run.score + points;
+  const rounds = Math.floor(run.question_ids.length / ORDER_SIZE);
+  const finished = round + 1 >= rounds;
+  if (finished) {
+    const record = await finish(run, score, { answers, current_index: round + 1 });
+    return { points, late, solution, mine: clean, score, finished, record };
+  }
+  await db().from('solo_runs').update({ answers, score, current_index: round + 1, q_started_at: null }).eq('id', runId).eq('current_index', round);
+  return { points, late, solution, mine: clean, score, finished, record: false };
+}
+
+// ───────────────────────── Uljez ─────────────────────────
+
+export async function oddView(userId: string, runId: number) {
+  let run = await runFor(userId, runId, 'uljez');
+  if (!run) return null;
+  const map = await itemsById(run.question_ids);
+  const total = run.question_ids.length;
+  if (run.finished_at || run.current_index >= total) return { done: true as const, score: run.score, total, duelId: run.duel_id };
+  if (!run.q_started_at) run = await startClock(run);
+  const it = map.get(run.question_ids[run.current_index])!;
+  return { done: false as const, index: run.current_index, total, options: it.options as string[], score: run.score, remainingMs: remaining(run, ODD_MS), limitMs: ODD_MS, duelId: run.duel_id };
+}
+
+export async function oddPick(userId: string, runId: number, index: number, pick: number) {
+  const run = await runFor(userId, runId, 'uljez');
+  if (!run || run.finished_at || run.current_index !== index || !run.q_started_at) return null;
+  const map = await itemsById(run.question_ids);
+  const it = map.get(run.question_ids[index])!;
+  const late = pick < 0 || Date.now() - new Date(run.q_started_at).getTime() > ODD_MS + GRACE_MS;
+  const ok = !late && pick === (it.odd as number);
+  const answers = [...(run.answers as unknown[]), { ok, pick }];
+  const score = run.score + (ok ? 1 : 0);
+  const finished = index + 1 >= run.question_ids.length;
+  if (finished) {
+    const record = await finish(run, score, { answers, current_index: index + 1 });
+    return { ok, late, odd: it.odd as number, why: it.why as string, score, finished, record };
+  }
+  await db().from('solo_runs').update({ answers, score, current_index: index + 1, q_started_at: null }).eq('id', runId).eq('current_index', index);
+  return { ok, late, odd: it.odd as number, why: it.why as string, score, finished, record: false };
+}
+
+// ───────────────────────── Veze ─────────────────────────
+
+type VezeState = { solved?: number[]; mistakes?: number; tries?: string[][] };
+type Group = { name: string; items: string[] };
+
+function vezeScore(solved: number, mistakes: number) {
+  return Math.max(0, solved * 100 - mistakes * 20);
+}
+
+export async function vezeView(userId: string, runId: number) {
+  let run = await runFor(userId, runId, 'veze');
+  if (!run) return null;
+  const map = await itemsById(run.question_ids);
+  const groups = (map.get(run.question_ids[0])?.groups ?? []) as Group[];
+  const st = run.state as VezeState;
+  const solved = st.solved ?? [];
+  const mistakes = st.mistakes ?? 0;
+  const done = !!run.finished_at;
+  if (!run.q_started_at && !done) run = await startClock(run);
+  // svi pojmovi izmiješani istim redom za ovu igru (po id-u igre)
+  const rest = groups.flatMap((g, gi) => (solved.includes(gi) ? [] : g.items));
+  const seed = run.id;
+  const shuffled = [...rest].sort((a, b) => hash(`${seed}:${a}`) - hash(`${seed}:${b}`));
+  return {
+    done,
+    solved: solved.map((gi) => groups[gi]),
+    unsolved: done ? groups.filter((_, gi) => !solved.includes(gi)) : [],
+    items: done ? [] : shuffled,
+    mistakes,
+    maxMistakes: VEZE_MAX_MISTAKES,
+    score: run.score,
+    ms: (run.state as { ms?: number }).ms ?? null,
+    duelId: run.duel_id,
+  };
+}
+
+function hash(s: string) {
+  let h = 2166136261;
+  for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return h >>> 0;
+}
+
+export async function vezeTry(userId: string, runId: number, picks: string[]) {
+  const run = await runFor(userId, runId, 'veze');
+  if (!run || run.finished_at || picks.length !== 4) return null;
+  const map = await itemsById(run.question_ids);
+  const groups = (map.get(run.question_ids[0])?.groups ?? []) as Group[];
+  const st = run.state as VezeState;
+  const solved = [...(st.solved ?? [])];
+  let mistakes = st.mistakes ?? 0;
+  const tries = [...(st.tries ?? [])];
+  const key = [...picks].sort().join('|');
+  if (tries.some((t) => [...t].sort().join('|') === key)) return { ...(await vezeView(userId, runId)), already: true };
+  tries.push(picks);
+  const gi = groups.findIndex((g, i) => !solved.includes(i) && picks.every((p) => g.items.includes(p)));
+  let oneAway = false;
+  if (gi >= 0) solved.push(gi);
+  else {
+    mistakes += 1;
+    oneAway = groups.some((g, i) => !solved.includes(i) && picks.filter((p) => g.items.includes(p)).length === 3);
+  }
+  const finished = solved.length === groups.length || mistakes >= VEZE_MAX_MISTAKES;
+  const score = vezeScore(solved.length, mistakes);
+  const ms = run.q_started_at ? Date.now() - new Date(run.q_started_at).getTime() : null;
+  const state = { solved, mistakes, tries, ms: finished ? ms : undefined };
+  if (finished) {
+    const record = await finish(run, score, { state, answers: tries.map((t) => ({ t })) });
+    const v = await vezeView(userId, runId);
+    return { ...v, hit: gi >= 0, oneAway, record };
+  }
+  await db().from('solo_runs').update({ state, score }).eq('id', runId).is('finished_at', null);
+  const v = await vezeView(userId, runId);
+  return { ...v, hit: gi >= 0, oneAway, record: false };
+}
+
+/** Status današnje slagalice „Veze” za igrača (za karticu na Kvizu). */
+export async function vezeDaily(userId: string) {
+  const id = await vezeToday();
+  if (!id) return null;
+  const since = new Date(Date.now() - 20 * 3600000).toISOString();
+  const { data } = await db().from('solo_runs').select('id,score,finished_at,state').eq('user_id', userId).eq('game', 'veze').is('duel_id', null).gte('started_at', since).contains('question_ids', [id]).limit(1).maybeSingle();
+  const st = (data?.state ?? {}) as { solved?: number[]; mistakes?: number };
+  return { runId: data?.id as number | undefined, done: !!data?.finished_at, score: data?.score ?? 0, solved: st.solved?.length ?? 0, mistakes: st.mistakes ?? 0 };
+}

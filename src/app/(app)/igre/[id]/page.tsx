@@ -4,7 +4,8 @@ import { notFound } from 'next/navigation';
 import { ShareButton } from '@/components/ShareButton';
 import { Avatar } from '@/components/ui';
 import { requireMember } from '@/lib/auth';
-import { canClose, duelPlays, getDuel, PENALTIES, SUDDEN } from '@/lib/duels';
+import { anyPlays, canClose, getDuel, isRunKind, PENALTIES, SUDDEN } from '@/lib/duels';
+import { gameMeta, playHref as hrefFor } from '@/lib/games';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { siteUrl } from '@/lib/teams';
 import { closeDuelAction, rematch } from '../actions';
@@ -17,7 +18,7 @@ export default async function Duel({ params, searchParams }: { params: Promise<{
   const { greska } = await searchParams;
   const d = await getDuel(id);
   if (!d || (d.challenger !== profile.id && d.opponent !== profile.id)) notFound();
-  const plays = await duelPlays(id);
+  const plays = await anyPlays(d);
   const ids = [d.challenger, d.opponent].filter(Boolean) as string[];
   const { data: people } = await createAdminClient().from('profiles').select('id,display_name,duel_rating').in('id', ids);
   const name = new Map((people ?? []).map((p) => [p.id, p.display_name]));
@@ -26,14 +27,16 @@ export default async function Duel({ params, searchParams }: { params: Promise<{
   const theirs = plays.find((p) => p.user_id === otherId);
   const both = !!mine?.finished_at && !!theirs?.finished_at;
   const penali = d.kind === 'penali';
-  const title = penali ? 'Penali' : '60 sekundi';
-  const playHref = penali ? `/igraj/penali/${d.id}` : `/igraj/60/${d.id}`;
+  const run = isRunKind(d.kind);
+  const meta = gameMeta(d.kind);
+  const title = meta?.label ?? 'Dvoboj';
+  const playHref = hrefFor(d.kind, d.id);
   const myTurn = d.status !== 'done' && (!mine?.finished_at || (d.status === 'sudden' && (mine.sudden?.length ?? 0) < SUDDEN));
   const link = `${siteUrl()}/izazov/${d.code}`;
   const showTheirs = both || d.status === 'done';
   const showTheirSudden = d.status === 'done' || (mine?.sudden?.length ?? 0) >= SUDDEN;
   let task: string | null = null;
-  if (!penali && d.task_id && mine?.finished_at) {
+  if (d.kind === 'sezdeset' && d.task_id && mine?.finished_at) {
     const { data } = await createAdminClient().from('game_tasks').select('prompt').eq('id', d.task_id).single();
     task = data?.prompt ?? null;
   }
@@ -62,7 +65,7 @@ export default async function Duel({ params, searchParams }: { params: Promise<{
 
       <section className={`relative overflow-hidden rounded-[24px] border p-6 ${result === 'win' ? 'border-ok/30 bg-[radial-gradient(100%_80%_at_50%_0%,rgba(95,208,138,0.18),rgba(31,31,35,1)_60%)]' : result === 'loss' ? 'border-red/25 bg-surface' : 'border-line bg-surface'}`}>
         <div className="flex flex-col items-center gap-1 text-center">
-          <span className="text-[13px] font-semibold text-muted">{penali ? '⚽' : '⏱'} {title}</span>
+          <span className="text-[13px] font-semibold text-muted">{meta?.icon} {title}</span>
           <h1 className={`h-display text-[30px] leading-tight ${result === 'win' ? 'text-ok' : ''}`}>{headline}</h1>
         </div>
         <div className="mt-6 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
@@ -113,7 +116,8 @@ export default async function Duel({ params, searchParams }: { params: Promise<{
 
         <div className="mt-6 flex flex-col gap-2.5">
           {myTurn && <Link href={playHref} className="btn-primary text-[17px]">{d.status === 'sudden' ? 'Na raspucavanje' : mine ? 'Nastavi' : 'Igraj'}</Link>}
-          {!myTurn && !both && mine?.finished_at && otherId && <p className="text-center text-[14px] text-muted">{d.live ? <>🔴 {theirName} još igra uživo{theirs?.answers?.length ? ` (${theirs.answers.length}/${d.question_ids?.length ?? 5})` : ''} – rezultat se sam osvježi.</> : <>{theirName} još nije odigrao. Rezultat vidiš čim odigra.</>}</p>}
+          {run && <p className="text-center text-[13px] text-muted">{meta?.rules[0]} Isti sadržaj za oboje – više bodova pobjeđuje.</p>}
+          {!myTurn && !both && mine?.finished_at && otherId && <p className="text-center text-[14px] text-muted">{d.live ? <>🔴 {theirName} još igra uživo{!run && theirs?.answers?.length ? ` (${theirs.answers.length}/${d.question_ids?.length ?? 5})` : ''} – rezultat se sam osvježi.</> : <>{theirName} još nije odigrao. Rezultat vidiš čim odigra.</>}</p>}
           {d.live && d.status !== 'done' && <AutoRefresh />}
           {canClose(d, profile.id, plays) && (
             <form action={closeDuelAction.bind(null, d.id)}><button className="w-full py-2 text-[14px] text-muted underline hover:text-text">{d.challenger === profile.id ? 'Povuci izazov' : 'Odbij izazov'}</button></form>
@@ -131,14 +135,14 @@ export default async function Duel({ params, searchParams }: { params: Promise<{
           <p className="text-[15px] leading-relaxed text-text-soft">Tko prvi otvori link, igra protiv tebe – može i bez računa, napravi ga u par sekundi.</p>
           <ShareButton
             title={`${title} – izazov`}
-            text={`${myName} te izaziva na ${title} u De Ligt Akademiji${mine?.finished_at ? ` (${mine.score}${penali ? '/5' : ' točnih'})` : ''}. Možeš li bolje? ⚽`}
+            text={`${myName} te izaziva na ${title} u De Ligt Akademiji${mine?.finished_at ? ` (${mine.score}${penali ? '/5' : ` ${meta?.unit ?? 'bodova'}`})` : ''}. Možeš li bolje? ⚽`}
             url={link}
             label="Pošalji link"
           />
         </section>
       )}
 
-      {!penali && mine?.finished_at && (
+      {d.kind === 'sezdeset' && mine?.finished_at && (
         <section className="flex flex-col gap-3">
           {task && <p className="text-[15px] text-text-soft">Zadatak: <strong className="text-text">{task}</strong></p>}
           <div className="grid grid-cols-2 gap-3">

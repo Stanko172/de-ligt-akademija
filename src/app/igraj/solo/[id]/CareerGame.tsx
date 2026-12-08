@@ -38,7 +38,7 @@ function Table({ rows, hidden = 0 }: { rows: Row[]; hidden?: number }) {
 }
 
 /** Pogodi karijeru: klubovi se otkrivaju jedan po jedan – što ranije pogodiš, više bodova. */
-export function CareerGame({ runId }: { runId: number }) {
+export function CareerGame({ runId, back = '/igre' }: { runId: number; back?: string }) {
   const [view, setView] = useState<View>(null);
   const [guess, setGuess] = useState<Guess>(null);
   const [typed, setTyped] = useState('');
@@ -67,7 +67,7 @@ export function CareerGame({ runId }: { runId: number }) {
             </li>
           ))}
         </ul>
-        <Link href="/igre" className="btn-primary w-full">Natrag na igre</Link>
+        <Link href={back} className="btn-primary w-full">{back === '/igre' ? 'Natrag na igre' : 'Rezultat dvoboja'}</Link>
       </div>
     );
   }
@@ -100,7 +100,7 @@ export function CareerGame({ runId }: { runId: number }) {
   return (
     <div className="mx-auto flex min-h-dvh max-w-[640px] flex-col gap-5 px-5 pb-8 pt-4">
       <header className="flex items-center justify-between gap-3">
-        <Link href="/igre" aria-label="Izađi" className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-muted hover:bg-surface">✕</Link>
+        <Link href={back} aria-label="Izađi" className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-muted hover:bg-surface">✕</Link>
         <span className="text-[14px] font-semibold text-text-soft">Karijera {v.index + 1}/{v.total}</span>
         <span className="h-display text-[18px] tabular-nums">{guess ? guess.score : v.score} b</span>
       </header>

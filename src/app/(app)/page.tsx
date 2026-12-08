@@ -1,3 +1,4 @@
+import { playHref } from '@/lib/games';
 import Link from 'next/link';
 import { LevelChip } from '@/components/LevelCard';
 import { StreakBadge } from '@/components/StreakBadge';
@@ -94,7 +95,7 @@ export default async function Pocetna() {
               />
               {turns.length > 0 && (
                 <Item
-                  href={turns.length === 1 ? (turns[0].kind === 'penali' ? `/igraj/penali/${turns[0].id}` : `/igraj/60/${turns[0].id}`) : '/igre'}
+                  href={turns.length === 1 ? playHref(turns[0].kind, turns[0].id) : '/igre'}
                   icon="⚽"
                   title={turns.length === 1 ? 'Izazov čeka tvoj potez' : `${turns.length} izazova čekaju`}
                   sub={turns.length === 1 ? (turns[0].kind === 'penali' ? 'Penali' : '60 sekundi') : 'Igre 1 na 1'}

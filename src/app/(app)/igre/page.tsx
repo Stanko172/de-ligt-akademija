@@ -8,14 +8,14 @@ import { AI_GAMES_PER_DAY, aiGamesToday, EXPIRE_MS, myDuels } from '@/lib/duels'
 import { createAdminClient } from '@/lib/supabase/admin';
 import { teamMembers } from '@/lib/teams';
 import { soloRecords } from '@/lib/solo';
-import { startSoloGame } from '@/app/igraj/solo/actions';
+import { gameMeta, playHref, type GameId } from '@/lib/games';
 import { NotifyPrompt } from '@/components/NotifyPrompt';
 import { closeDuelAction } from './actions';
 import { GamePicker } from './GamePicker';
 
 export const dynamic = 'force-dynamic';
 
-const KIND = { penali: { label: 'Penali', icon: '⚽' }, sezdeset: { label: '60 sekundi', icon: '⏱' } } as const;
+const KIND = (k: string) => ({ label: gameMeta(k)?.label ?? k, icon: gameMeta(k)?.icon ?? '🎮' });
 
 function expiresIn(created: string) {
   const left = Math.max(0, Math.ceil((new Date(created).getTime() + EXPIRE_MS - Date.now()) / 86400000));
@@ -25,12 +25,13 @@ function expiresIn(created: string) {
 export default async function Igre({ searchParams }: { searchParams: Promise<{ greska?: string }> }) {
   const { profile } = await requireMember();
   const { greska } = await searchParams;
-  const [duels, members, used, records, { data: ratings }] = await Promise.all([
+  const [duels, members, used, records, { data: ratings }, { data: sixtySolo }] = await Promise.all([
     myDuels(profile.id),
     teamMembers(profile.team_id),
     aiGamesToday(profile.id),
     soloRecords(profile.id, profile.team_id),
     profile.team_id ? createAdminClient().from('profiles').select('id,display_name,duel_rating,duel_games').eq('team_id', profile.team_id) : Promise.resolve({ data: [] as { id: string; display_name: string; duel_rating: number; duel_games: number }[] }),
+    createAdminClient().from('duel_plays').select('score, duels!inner(solo)').eq('user_id', profile.id).eq('duels.solo', true).not('finished_at', 'is', null),
   ]);
   const admin = createAdminClient();
   const myRating = profile.duel_rating ?? 1000;
@@ -49,6 +50,10 @@ export default async function Igre({ searchParams }: { searchParams: Promise<{ g
   const nm = (id: string | null) => (id ? name.get(id) ?? '?' : 'Bilo tko');
   const rating = profile.duel_rating ?? 1000;
   const tier = ratingTier(rating);
+
+  const recs: Partial<Record<GameId, { mine: number; played: number; team: { score: number; name: string } | null }>> = {};
+  for (const [g, r] of Object.entries(records)) recs[g as GameId] = { mine: r.mine, played: r.played, team: r.team ? { score: r.team.score, name: memberName.get(r.team.user_id) ?? '?' } : null };
+  if (sixtySolo?.length) recs.sezdeset = { mine: Math.max(...sixtySolo.map((x) => x.score)), played: sixtySolo.length, team: null };
 
   const myTurn = duels.filter((d) => d.myTurn);
   const waiting = duels.filter((d) => !d.myTurn && d.status !== 'done' && d.status !== 'declined');
@@ -76,9 +81,9 @@ export default async function Igre({ searchParams }: { searchParams: Promise<{ g
     const tone = result === 'win' ? 'bg-ok/15 text-ok' : result === 'loss' ? 'bg-red/15 text-red-text' : d.myTurn ? 'bg-red text-white' : 'bg-surface-2 text-muted';
     return (
       <li>
-        <Link href={d.myTurn ? (d.kind === 'penali' ? `/igraj/penali/${d.id}` : `/igraj/60/${d.id}`) : `/igre/${d.id}`} className={`card card-link flex flex-col gap-3 p-4 text-text ${emphasis ? 'border border-red/40' : ''}`}>
+        <Link href={d.myTurn ? playHref(d.kind, d.id) : `/igre/${d.id}`} className={`card card-link flex flex-col gap-3 p-4 text-text ${emphasis ? 'border border-red/40' : ''}`}>
           <span className="flex items-center justify-between gap-2 text-[12px] font-semibold text-muted">
-            <span>{KIND[d.kind].icon} {KIND[d.kind].label}</span>
+            <span>{KIND(d.kind).icon} {KIND(d.kind).label}</span>
             <span className={`rounded-full px-2.5 py-1 text-[12px] font-bold ${tone}`}>{status}</span>
           </span>
           <span className="flex items-center gap-3">
@@ -106,7 +111,7 @@ export default async function Igre({ searchParams }: { searchParams: Promise<{ g
     return (
       <li>
         <Link href={`/igre/${d.id}`} className="flex min-h-[56px] items-center gap-3 px-4 py-2.5 text-text transition-colors hover:bg-surface-2/60">
-          <span aria-hidden className="w-5 text-center text-[16px]">{KIND[d.kind].icon}</span>
+          <span aria-hidden className="w-5 text-center text-[16px]">{KIND(d.kind).icon}</span>
           {d.other ? <Avatar name={nm(d.other)} size={30} /> : <span aria-hidden className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-surface-2 text-[13px]">🔗</span>}
           <span className="flex min-w-0 flex-1 flex-col leading-tight">
             <span className="truncate text-[15px] font-semibold">{nm(d.other)}</span>
@@ -181,44 +186,8 @@ export default async function Igre({ searchParams }: { searchParams: Promise<{ g
             panel: (
               <div className="flex flex-col gap-7">
       <section className="flex flex-col gap-3">
-        <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Nova igra</h2>
-        <GamePicker members={others} sixtyLeft={AI_GAMES_PER_DAY - used} me={{ id: profile.id, name: profile.display_name }} />
-      </section>
-      <section className="flex flex-col gap-3">
-        <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Solo · obori rekord</h2>
-        <ul className="card flex flex-col divide-y divide-line p-0">
-          {([
-            { g: 'prezivljavanje', icon: '🔥', title: 'Preživljavanje', hint: 'Pitanja dok ne promašiš', unit: 'zaredom' },
-            { g: 'karijera', icon: '🔎', title: 'Pogodi karijeru', hint: 'Igrač po klubovima', unit: 'bodova' },
-            { g: 'toplista', icon: '📋', title: 'Imenuj postavu', hint: '11 igrača u 2 minute', unit: 'od 11' },
-          ] as const).map((x) => {
-            const r = records[x.g];
-            const leader = r.team && r.team.user_id !== profile.id ? r.team : null;
-            return (
-              <li key={x.g}>
-                <form action={startSoloGame.bind(null, x.g)}>
-                  <button className="flex min-h-[72px] w-full items-center gap-3.5 px-4 py-3 text-left transition-colors hover:bg-surface-2/60 active:bg-surface-2">
-                    <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-surface-2 text-[22px]">{x.icon}</span>
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="text-[16px] font-semibold leading-tight">{x.title}</span>
-                      <span className="truncate text-[12px] text-muted">{leader ? `Rekord ekipe ${leader.score} · ${memberName.get(leader.user_id) ?? '?'}` : x.hint}</span>
-                    </span>
-                    <span className="flex shrink-0 flex-col items-end leading-tight">
-                      {r.played ? (
-                        <>
-                          <span className="h-display text-[20px] tabular-nums">{r.mine}</span>
-                          <span className="text-[11px] text-muted">tvoj rekord</span>
-                        </>
-                      ) : (
-                        <span className="rounded-full bg-red/15 px-2.5 py-1 text-[12px] font-bold text-red-text">Igraj</span>
-                      )}
-                    </span>
-                  </button>
-                </form>
-              </li>
-            );
-          })}
-        </ul>
+        <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Odaberi igru · sam ili 1 na 1</h2>
+        <GamePicker members={others} sixtyLeft={AI_GAMES_PER_DAY - used} me={{ id: profile.id, name: profile.display_name }} records={recs} />
       </section>
               </div>
             ),

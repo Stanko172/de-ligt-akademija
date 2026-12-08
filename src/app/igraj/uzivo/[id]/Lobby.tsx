@@ -1,6 +1,7 @@
 'use client';
 
 import type { RealtimeChannel } from '@supabase/supabase-js';
+import { gameMeta } from '@/lib/games';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -90,7 +91,7 @@ export function Lobby({ duelId, kind, channel, teamChannel, me, opp, host, start
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-[520px] flex-col justify-center gap-8 px-5 py-10 text-center">
-      <span className="eyebrow text-red-text">🔴 Uživo · {kind === 'penali' ? '⚽ Penali' : '⏱ 60 sekundi'}</span>
+      <span className="eyebrow text-red-text">🔴 Uživo · {gameMeta(kind)?.icon} {gameMeta(kind)?.label}</span>
       <div className="flex items-center justify-center gap-6">
         <Player p={me} on={here.has(me.id)} />
         <span className="h-display text-[28px] text-muted">VS</span>

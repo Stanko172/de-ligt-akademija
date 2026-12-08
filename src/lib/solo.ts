@@ -7,8 +7,9 @@ import { gradeAnswer, GRACE_MS, hideAnswers, timeLimitMs } from './grade';
 import { createAdminClient } from './supabase/admin';
 import { awardXp } from './xp-server';
 
-export type SoloGame = 'prezivljavanje' | 'karijera' | 'toplista';
-export const SOLO_GAMES: SoloGame[] = ['prezivljavanje', 'karijera', 'toplista'];
+export type SoloGame = 'prezivljavanje' | 'karijera' | 'toplista' | 'visanize' | 'redoslijed' | 'uljez' | 'veze';
+export const SOLO_GAMES: SoloGame[] = ['prezivljavanje', 'karijera', 'toplista', 'visanize', 'redoslijed', 'uljez', 'veze'];
+export const isSoloGame = (g: string): g is SoloGame => (SOLO_GAMES as string[]).includes(g);
 export const CAREERS_PER_RUN = 5;
 export const LINEUP_MS = 120000;
 
@@ -24,7 +25,10 @@ type Run = {
   answers: { verdict: 'correct' | 'partial' | 'wrong'; points: number; ms: number }[];
   score: number;
   finished_at: string | null;
+  duel_id: number | null;
+  started_at?: string;
 };
+export type { Run };
 
 const db = () => createAdminClient();
 
@@ -42,21 +46,35 @@ async function activeIds(formats: string[], extra?: (q: { id: number; difficulty
   return (data ?? []).filter((q) => !extra || extra(q)) as { id: number; difficulty: number }[];
 }
 
-export async function startSolo(userId: string, teamId: number | null, game: SoloGame) {
-  let ids: number[] = [];
+/** Sadržaj jedne igre (isti se koristi i za dvoboj – oba igrača dobiju isto). */
+export async function pickContent(game: SoloGame, forDuel = false): Promise<number[]> {
   if (game === 'prezivljavanje') {
     // sve teže: lakša pitanja prva, pa promiješano unutar težine
     const qs = await activeIds(['ABC', 'Otvoreno', 'Slika', 'Tragovi']);
     const by = (d: number) => shuffle(qs.filter((q) => q.difficulty === d).map((q) => q.id));
-    ids = [...by(1), ...by(2), ...by(3), ...by(4), ...by(5)];
-    ids = [...ids.slice(0, 15), ...shuffle(ids.slice(15))].slice(0, 80);
-  } else if (game === 'karijera') {
-    ids = shuffle((await activeIds(['Karijera'])).map((q) => q.id)).slice(0, CAREERS_PER_RUN);
-  } else {
-    ids = shuffle((await activeIds(['Postava'])).map((q) => q.id)).slice(0, 1);
+    const ids = [...by(1), ...by(2), ...by(3), ...by(4), ...by(5)];
+    return [...ids.slice(0, 15), ...shuffle(ids.slice(15))].slice(0, 80);
   }
+  if (game === 'karijera') return shuffle((await activeIds(['Karijera'])).map((q) => q.id)).slice(0, CAREERS_PER_RUN);
+  if (game === 'toplista') return shuffle((await activeIds(['Postava'])).map((q) => q.id)).slice(0, 1);
+  const { pickMiniContent } = await import('./minigames');
+  return pickMiniContent(game, forDuel);
+}
+
+export async function startSolo(userId: string, teamId: number | null, game: SoloGame, duel?: { id: number; question_ids: number[] }) {
+  if (duel) {
+    const { data: existing } = await db().from('solo_runs').select('id').eq('duel_id', duel.id).eq('user_id', userId).maybeSingle();
+    if (existing) return { id: existing.id as number };
+  } else if (game === 'veze') {
+    // dnevna slagalica: jedan pokušaj na dan
+    const ids = await pickContent('veze');
+    const since = new Date(Date.now() - 20 * 3600000).toISOString();
+    const { data: done } = await db().from('solo_runs').select('id').eq('user_id', userId).eq('game', 'veze').is('duel_id', null).gte('started_at', since).contains('question_ids', ids).limit(1).maybeSingle();
+    if (done) return { id: done.id as number };
+  }
+  const ids = duel ? duel.question_ids : await pickContent(game);
   if (!ids.length) return { error: 'Nema dovoljno pitanja za ovu igru.' };
-  const { data, error } = await db().from('solo_runs').insert({ user_id: userId, team_id: teamId, game, question_ids: ids }).select('id').single();
+  const { data, error } = await db().from('solo_runs').insert({ user_id: userId, team_id: teamId, game, question_ids: ids, duel_id: duel?.id ?? null }).select('id').single();
   if (error || !data) return { error: 'Igra se nije mogla pokrenuti.' };
   return { id: data.id as number };
 }
@@ -72,9 +90,15 @@ async function question(id: number) {
 }
 
 /** Kraj igre: XP za igru i za novi osobni rekord. Vraća je li rekord. */
-async function finishRun(run: Run, score: number) {
+export async function finishRun(run: Run, score: number) {
   revalidatePath('/igre'); // novi rekord se odmah vidi
-  const { data: best } = await db().from('solo_runs').select('score').eq('user_id', run.user_id).eq('game', run.game).not('finished_at', 'is', null).neq('id', run.id).order('score', { ascending: false }).limit(1).maybeSingle();
+  if (run.duel_id) {
+    // dvoboj: rekordi i solo XP se ne računaju, nego pobjednik kad oboje završe
+    const { resolveRunDuel } = await import('./duels');
+    await resolveRunDuel(run.duel_id);
+    return false;
+  }
+  const { data: best } = await db().from('solo_runs').select('score').eq('user_id', run.user_id).eq('game', run.game).is('duel_id', null).not('finished_at', 'is', null).neq('id', run.id).order('score', { ascending: false }).limit(1).maybeSingle();
   const record = score > 0 && score > (best?.score ?? 0);
   await awardXp(run.user_id, 'solo_play', 5, String(run.id), run.team_id);
   if (record) await awardXp(run.user_id, 'solo_record', 25, String(run.id), run.team_id);
@@ -256,8 +280,8 @@ export async function lineupFinish(userId: string, runId: number) {
 export async function soloRecords(userId: string, teamId: number | null) {
   const admin = db();
   const [{ data: mine }, { data: team }] = await Promise.all([
-    admin.from('solo_runs').select('game,score').eq('user_id', userId).not('finished_at', 'is', null),
-    teamId ? admin.from('solo_runs').select('game,score,user_id').eq('team_id', teamId).not('finished_at', 'is', null).order('score', { ascending: false }).limit(200) : Promise.resolve({ data: [] as { game: string; score: number; user_id: string }[] }),
+    admin.from('solo_runs').select('game,score').eq('user_id', userId).is('duel_id', null).not('finished_at', 'is', null),
+    teamId ? admin.from('solo_runs').select('game,score,user_id').eq('team_id', teamId).is('duel_id', null).not('finished_at', 'is', null).order('score', { ascending: false }).limit(500) : Promise.resolve({ data: [] as { game: string; score: number; user_id: string }[] }),
   ]);
   const out = {} as Record<SoloGame, { mine: number; team: { score: number; user_id: string } | null; played: number }>;
   for (const g of SOLO_GAMES) {
