@@ -60,7 +60,7 @@ export async function notify(userId: string, kind: NotifyKind, ref: string, payl
     ]);
     if (!(prof?.notify as NotifyPrefs | undefined)?.[kind] || !subs?.length) return false;
     const dayStart = startOfLocalDay().toISOString();
-    const { count } = await admin.from('notification_log').select('id', { count: 'exact', head: true }).eq('user_id', userId).gte('sent_at', dayStart);
+    const { count } = await admin.from('notification_log').select('id', { count: 'exact', head: true }).eq('user_id', userId).gte('sent_at', dayStart).not('ref', 'like', 'test-%');
     if ((count ?? 0) >= DAILY_CAP) return false;
     const { error } = await admin.from('notification_log').insert({ user_id: userId, kind, ref });
     if (error) return false; // već poslano
