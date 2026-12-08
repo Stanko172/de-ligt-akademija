@@ -3,6 +3,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { knownCounts, pickDaily, type DailyPick, type QuestionLite } from './daily';
 import { startOfWeek, streak, topicStats, type TopicStat } from './progress';
 import type { ReviewState } from './srs';
+import { localDay } from './league';
+import { createAdminClient } from './supabase/admin';
 import { TOPICS } from './topics';
 
 export type Question = {
@@ -12,6 +14,8 @@ export type Question = {
   accepted: string[];
   explanation: string | null;
   format: string;
+  /** vrsta: što pitanje pita (Karijera, Grb…) */
+  kind?: string | null;
   options: string[] | null;
   correct_option: number | null;
   list_items: { answer: string; accepted?: string[] }[] | null;
@@ -36,7 +40,7 @@ export type Question = {
 };
 
 export const QUESTION_FIELDS =
-  'id,prompt,answer,accepted,explanation,format,options,correct_option,list_items,revealed_item,needs_full_name,image_url,topics,trick,difficulty,source_url,source_label,verified,status,origin,upload_id,created_at,published_at,lineup';
+  'id,prompt,answer,accepted,explanation,format,options,correct_option,list_items,revealed_item,needs_full_name,image_url,topics,trick,difficulty,source_url,source_label,verified,status,origin,upload_id,created_at,published_at,lineup,kind';
 
 export type ReviewRow = ReviewState & { user_id: string; question_id: number };
 
@@ -104,7 +108,14 @@ export async function buildTraining(
   me: { id: string; focus_topics: string[] },
   opts: { extra?: boolean; topic?: string; format?: string } = {},
 ): Promise<{ questions: (Question & { reason: DailyPick['reason'] })[]; doneToday: number }> {
-  const [qs, reviews, doneToday] = await Promise.all([allActiveLite(sb), allReviews(sb), attemptsToday(sb, me.id)]);
+  const [qs, reviews, doneToday, todaysQuiz] = await Promise.all([
+    allActiveLite(sb),
+    allReviews(sb),
+    attemptsToday(sb, me.id),
+    // pitanja današnjeg dnevnog kviza ne idu u trening isti dan (da nitko ne dobije prednost)
+    createAdminClient().from('daily_quizzes').select('question_ids').eq('day', localDay()).maybeSingle(),
+  ]);
+  const inQuiz = new Set((todaysQuiz.data?.question_ids as number[] | undefined) ?? []);
   const myReviews = new Map(reviews.filter((r) => r.user_id === me.id).map((r) => [r.question_id, r]));
   const stats = await myTopicStats(sb, me.id, qs, reviews);
   const weakTopics = stats
@@ -115,7 +126,7 @@ export async function buildTraining(
   const remaining = opts.extra || opts.topic || opts.format ? DAILY_SIZE : Math.max(0, DAILY_SIZE - doneToday);
   if (remaining === 0) return { questions: [], doneToday };
 
-  const pool = qs.filter((q) => (!opts.topic || q.topics.includes(opts.topic)) && (!opts.format || q.format === opts.format));
+  const pool = qs.filter((q) => !inQuiz.has(q.id) && (!opts.topic || q.topics.includes(opts.topic)) && (!opts.format || q.format === opts.format));
   const picks = pickDaily({
     questions: pool,
     myReviews,
@@ -173,33 +184,13 @@ export async function weekRecap(sb: SupabaseClient, userId: string): Promise<Wee
   };
 }
 
-export type NextQuiz = {
-  id: number;
-  starts_at: string;
-  venue: string;
-  note: string | null;
-  rsvps: { user_id: string; status: 'dolazim' | 'mozda' | 'ne'; reason: string | null }[];
-};
-
-export async function nextQuiz(sb: SupabaseClient): Promise<NextQuiz | null> {
-  const from = new Date(Date.now() - 6 * 3600000).toISOString();
-  const { data } = await sb
-    .from('quizzes')
-    .select('id,starts_at,venue,note,rsvps(user_id,status,reason)')
-    .gte('starts_at', from)
-    .order('starts_at')
-    .limit(1)
-    .maybeSingle();
-  return (data as NextQuiz | null) ?? null;
-}
-
 export type TeamMember = { id: string; display_name: string; stats: TopicStat[] };
 
-export async function teamOverview(sb: SupabaseClient) {
+export async function teamOverview(sb: SupabaseClient, teamId: number | null) {
   const [qs, reviews, { data: profiles }] = await Promise.all([
     allActiveLite(sb),
     allReviews(sb),
-    sb.from('profiles').select('id,display_name').order('display_name'),
+    sb.from('profiles').select('id,display_name').eq('team_id', teamId ?? -1).order('display_name'),
   ]);
   const qt = new Map(qs.map((q) => [q.id, q.topics]));
   const members: TeamMember[] = (profiles ?? []).map((p) => ({
@@ -214,13 +205,6 @@ export async function teamOverview(sb: SupabaseClient) {
   }));
   const questionCount = new Map(TOPICS.map((t) => [t, qs.filter((q) => q.topics.includes(t)).length]));
   return { members, blind, questionCount };
-}
-
-export function formatQuizDate(iso: string) {
-  const d = new Date(iso);
-  const day = d.toLocaleDateString('hr-HR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Sarajevo' });
-  const time = d.toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Sarajevo' });
-  return { day: day.charAt(0).toUpperCase() + day.slice(1), time };
 }
 
 export function daysUntil(iso: string) {

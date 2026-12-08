@@ -9,6 +9,7 @@ import { recordFeedback } from '@/lib/learning';
 import { rateQuestions } from '@/lib/quality';
 import { aiEditQuestion, processOpenFlags, restorePrevious } from '@/lib/rewrite';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { isKind } from '@/lib/kinds';
 import { FORMATS, TOPICS } from '@/lib/topics';
 
 export type ActionState = { error?: string; ok?: string } | undefined;
@@ -23,7 +24,7 @@ function tempPassword() {
 // ───────────────────────── Članovi ─────────────────────────
 
 export async function createMember(_: ActionState, form: FormData): Promise<ActionState> {
-  await requireAdmin();
+  const me = await requireAdmin();
   const name = String(form.get('name') ?? '').trim();
   const username = normalizeUsername(String(form.get('username') ?? ''));
   const password = String(form.get('password') ?? '').trim() || tempPassword();
@@ -33,7 +34,7 @@ export async function createMember(_: ActionState, form: FormData): Promise<Acti
   const admin = createAdminClient();
   const { data, error } = await admin.auth.admin.createUser({ email: usernameToEmail(username), password, email_confirm: true });
   if (error || !data.user) return { error: error?.message.includes('already') ? 'To korisničko ime je zauzeto.' : `Nije uspjelo: ${error?.message}` };
-  const { error: pErr } = await admin.from('profiles').insert({ id: data.user.id, username, display_name: name, role: 'member', must_change_password: true });
+  const { error: pErr } = await admin.from('profiles').insert({ id: data.user.id, username, display_name: name, role: 'member', must_change_password: true, team_id: me.profile.team_id, team_role: 'member' });
   if (pErr) {
     await admin.auth.admin.deleteUser(data.user.id);
     return { error: `Nije uspjelo: ${pErr.message}` };
@@ -65,39 +66,6 @@ export async function updateMember(form: FormData) {
   if (id !== me.profile.id) update.role = role;
   await createAdminClient().from('profiles').update(update).eq('id', id);
   revalidatePath('/admin/clanovi');
-}
-
-// ───────────────────────── Kviz ─────────────────────────
-
-export async function createQuiz(_: ActionState, form: FormData): Promise<ActionState> {
-  const me = await requireAdmin();
-  const date = String(form.get('date') ?? '');
-  const time = String(form.get('time') ?? '20:00');
-  const venue = String(form.get('venue') ?? '').trim();
-  const note = String(form.get('note') ?? '').trim();
-  if (!date || !venue) return { error: 'Upiši datum i lokal.' };
-  // vrijeme je lokalno (Europe/Sarajevo)
-  const startsAt = zonedToUtc(`${date}T${time}:00`, 'Europe/Sarajevo');
-  const { error } = await me.supabase.from('quizzes').insert({ starts_at: startsAt.toISOString(), venue, note: note || null, created_by: me.profile.id });
-  if (error) return { error: error.message };
-  revalidatePath('/admin/kviz');
-  revalidatePath('/kviz');
-  revalidatePath('/');
-  return { ok: 'Kviz je zakazan. Ekipa ga vidi na kartici Kviz.' };
-}
-
-export async function deleteQuiz(id: number) {
-  const me = await requireAdmin();
-  await me.supabase.from('quizzes').delete().eq('id', id);
-  revalidatePath('/admin/kviz');
-  revalidatePath('/kviz');
-}
-
-function zonedToUtc(local: string, tz: string) {
-  const guess = new Date(local + 'Z');
-  const inTz = new Date(guess.toLocaleString('en-US', { timeZone: tz }));
-  const inUtc = new Date(guess.toLocaleString('en-US', { timeZone: 'UTC' }));
-  return new Date(guess.getTime() - (inTz.getTime() - inUtc.getTime()));
 }
 
 // ───────────────────────── Pitanja ─────────────────────────
@@ -150,6 +118,8 @@ export async function saveQuestion(_: ActionState, form: FormData): Promise<Acti
     source_label: String(form.get('source_label') ?? '').trim() || null,
     verified: form.get('verified') === 'on',
     status,
+    // prazno = baza sama pogodi vrstu (okidač questions_set_kind)
+    kind: isKind(form.get('kind')) ? String(form.get('kind')) : null,
   };
 
   if (id) {
@@ -398,4 +368,62 @@ export async function sendFlagsToAi(questionId: number): Promise<{ ok: boolean }
   const r = await processOpenFlags(questionId);
   revalidateQuestionViews();
   return { ok: !!r };
+}
+
+// ───────────────────────── Ekipe ─────────────────────────
+
+export async function setTeamStatus(id: number, status: 'active' | 'rejected' | 'pending') {
+  await requireAdmin();
+  await createAdminClient().from('teams').update({ status }).eq('id', id);
+  revalidatePath('/admin/ekipe');
+  revalidatePath('/admin');
+}
+
+// ───────────────────────── Zadaci za igru 60 sekundi ─────────────────────────
+
+export async function addTask(_: ActionState, form: FormData): Promise<ActionState> {
+  await requireAdmin();
+  const prompt = String(form.get('prompt') ?? '').trim().slice(0, 200);
+  const example = String(form.get('example') ?? '').trim().slice(0, 80) || null;
+  if (prompt.length < 8) return { error: 'Upiši zadatak.' };
+  await createAdminClient().from('game_tasks').insert({ prompt, example, difficulty: Math.min(5, Math.max(1, Number(form.get('difficulty') ?? 3))) });
+  revalidatePath('/admin/zadaci');
+  return { ok: 'Zadatak dodan.' };
+}
+
+export async function setTaskStatus(id: number, status: 'active' | 'archived') {
+  await requireAdmin();
+  await createAdminClient().from('game_tasks').update({ status }).eq('id', id);
+  revalidatePath('/admin/zadaci');
+}
+
+/** AI predloži nove zadatke (jedan poziv); dodaju se kao aktivni, ti ih po potrebi arhiviraš. */
+export async function generateTasks(): Promise<ActionState> {
+  await requireAdmin();
+  const { askJson, MODELS } = await import('@/lib/ai');
+  const admin = createAdminClient();
+  const { data: existing } = await admin.from('game_tasks').select('prompt');
+  try {
+    const r = await askJson<{ tasks: { prompt: string; example: string; difficulty: number }[] }>({
+      model: MODELS.extract,
+      system: 'Smišljaš zadatke za nogometnu igru "60 sekundi": igrač u 60 sekundi nabraja što više pojmova koji ispunjavaju uvjet. Ekipa je iz Hrvatske/BiH i voli europski nogomet 1990.–danas.',
+      schema: {
+        type: 'object', additionalProperties: false, required: ['tasks'],
+        properties: { tasks: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['prompt', 'example', 'difficulty'], properties: { prompt: { type: 'string' }, example: { type: 'string' }, difficulty: { type: 'integer' } } } } },
+      },
+      maxTokens: 4000,
+      content: `Napiši 10 novih zadataka na hrvatskom. Pravila:
+- Svaki zadatak mora imati barem 10 točnih odgovora i jasan, provjerljiv uvjet (bez "najbolji", "poznati" i sl.).
+- Mješavina: klubovi, igrači, treneri, reprezentacije, stadioni, gradovi; lakši i teži.
+- "example" = jedan točan primjer u obliku "npr. …".
+- "difficulty" 1–5.
+Ne ponavljaj ove postojeće:\n${(existing ?? []).map((t) => `- ${t.prompt}`).join('\n')}`,
+    });
+    const rows = r.tasks.filter((t) => t.prompt.trim().length > 8).map((t) => ({ prompt: t.prompt.trim(), example: t.example.trim() || null, difficulty: Math.min(5, Math.max(1, t.difficulty || 3)) }));
+    if (rows.length) await admin.from('game_tasks').insert(rows);
+    revalidatePath('/admin/zadaci');
+    return { ok: `Dodano ${rows.length} zadataka.` };
+  } catch (e) {
+    return { error: `AI nije uspio: ${e instanceof Error ? e.message : 'greška'}` };
+  }
 }

@@ -10,6 +10,8 @@ export type Profile = {
   role: 'admin' | 'member';
   must_change_password: boolean;
   focus_topics: string[];
+  team_id: number | null;
+  team_role: 'admin' | 'member';
 };
 
 const DOMAIN = process.env.AUTH_EMAIL_DOMAIN || 'clan.deligt.app';
@@ -47,6 +49,11 @@ export async function requireMember() {
   if (!me) redirect('/prijava');
   if (me.profile.must_change_password) redirect('/lozinka');
   return me;
+}
+
+/** Admin ekipe (ili glavni admin aplikacije). */
+export function isTeamAdmin(p: Profile) {
+  return p.team_role === 'admin' || p.role === 'admin';
 }
 
 export async function requireAdmin() {

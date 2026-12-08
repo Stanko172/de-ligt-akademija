@@ -28,7 +28,9 @@ export async function signIn(_: FormState, form: FormData): Promise<FormState> {
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email: await emailFor(username), password });
   if (error) return { error: 'Krivo korisničko ime ili lozinka.' };
-  redirect('/');
+  const next = String(form.get('next') ?? '');
+  // samo putanje unutar aplikacije (ne vanjski linkovi)
+  redirect(/^\/[a-z0-9/_-]*$/i.test(next) && !next.startsWith('//') ? next : '/');
 }
 
 export async function signOut() {

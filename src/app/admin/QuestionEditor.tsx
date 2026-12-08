@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from 'react';
 import type { Question } from '@/lib/data';
+import { KINDS } from '@/lib/kinds';
 import { FORMATS, TOPICS } from '@/lib/topics';
 import { saveQuestion } from './actions';
 
@@ -24,7 +25,10 @@ export function QuestionEditor({ q, back, compact = false }: { q?: Partial<Quest
         <label className="flex flex-col gap-2"><span className="label">Prihvaćene varijante (zarezom)</span><input name="accepted" defaultValue={q?.accepted?.join(', ')} placeholder="Man Utd, United" className="field" /></label>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-4">
+        <label className="flex flex-col gap-2"><span className="label">Vrsta</span>
+          <select name="kind" defaultValue={(q as { kind?: string } | undefined)?.kind ?? ''} className="field"><option value="">Automatski</option>{KINDS.map((k) => <option key={k}>{k}</option>)}</select>
+        </label>
         <label className="flex flex-col gap-2"><span className="label">Format</span>
           <select name="format" value={format} onChange={(e) => setFormat(e.target.value)} className="field">{FORMATS.map((f) => <option key={f}>{f}</option>)}</select>
         </label>

@@ -1,0 +1,218 @@
+import 'server-only';
+import { askJson, hasAi, MODELS } from './ai';
+import type { Question } from './data';
+import type { AnswerResult, OpenResult } from './daily-quiz';
+import { gradeAnswer, GRACE_MS, hideAnswers, timeLimitMs } from './grade';
+import { answerPoints } from './league';
+import { createAdminClient } from './supabase/admin';
+
+export const TEAM_QUIZ_FORMATS = ['Otvoreno', 'ABC', 'Nabrajanje', 'Slika'] as const;
+export const MAX_QUESTIONS = 15;
+export const WEEKLY_PUBLISH_LIMIT = 3;
+
+export type TQQ = {
+  id: number;
+  quiz_id: number;
+  position: number;
+  format: string;
+  kind: string;
+  prompt: string;
+  answer: string;
+  accepted: string[];
+  options: string[] | null;
+  correct_option: number | null;
+  list_items: { answer: string; accepted?: string[] }[] | null;
+  image_url: string | null;
+  explanation: string | null;
+  ai_note: string | null;
+};
+
+export type TeamQuiz = { id: number; team_id: number; title: string; created_by: string | null; status: 'draft' | 'published' | 'archived'; created_at: string; published_at: string | null };
+
+/** Pitanje kviza ekipe u obliku običnog pitanja (da ga prikaže isti ekran). Negativan id = nije iz baze pitanja. */
+export function asQuestion(t: TQQ): Question {
+  return {
+    id: -t.id,
+    prompt: t.prompt,
+    answer: t.answer,
+    accepted: t.accepted ?? [],
+    explanation: t.explanation,
+    format: t.format,
+    kind: t.kind,
+    options: t.options,
+    correct_option: t.correct_option,
+    list_items: t.list_items,
+    revealed_item: null,
+    needs_full_name: false,
+    image_url: t.image_url,
+    topics: [],
+    trick: null,
+    difficulty: 3,
+    source_url: null,
+    source_label: null,
+    verified: false,
+    status: 'active',
+    origin: 'manual',
+    upload_id: null,
+    created_at: '',
+    published_at: null,
+    lineup: null,
+  };
+}
+
+export async function teamQuizList(teamId: number | null, userId: string) {
+  if (!teamId) return [];
+  const admin = createAdminClient();
+  const { data: quizzes } = await admin
+    .from('team_quizzes')
+    .select('id,title,status,created_by,published_at,created_at')
+    .eq('team_id', teamId)
+    .or(`status.eq.published,and(status.eq.draft,created_by.eq.${userId})`)
+    .order('created_at', { ascending: false })
+    .limit(30);
+  const ids = (quizzes ?? []).map((q) => q.id);
+  if (!ids.length) return [];
+  const [{ data: qs }, { data: plays }, { data: people }] = await Promise.all([
+    admin.from('team_quiz_questions').select('quiz_id').in('quiz_id', ids),
+    admin.from('team_quiz_plays').select('quiz_id,score,finished_at').in('quiz_id', ids).eq('user_id', userId),
+    admin.from('profiles').select('id,display_name').in('id', (quizzes ?? []).map((q) => q.created_by).filter(Boolean)),
+  ]);
+  const names = new Map((people ?? []).map((p) => [p.id, p.display_name]));
+  return (quizzes ?? []).map((z) => {
+    const mine = (plays ?? []).find((p) => p.quiz_id === z.id && p.finished_at);
+    return {
+      id: z.id,
+      title: z.title,
+      status: z.status as TeamQuiz['status'],
+      author: z.created_by ? names.get(z.created_by) ?? null : null,
+      mine: z.created_by === userId,
+      questions: (qs ?? []).filter((q) => q.quiz_id === z.id).length,
+      myScore: mine ? mine.score : null,
+    };
+  });
+}
+
+export async function getTeamQuiz(id: number) {
+  const admin = createAdminClient();
+  const [{ data: quiz }, { data: questions }] = await Promise.all([
+    admin.from('team_quizzes').select('*').eq('id', id).maybeSingle<TeamQuiz>(),
+    admin.from('team_quiz_questions').select('*').eq('quiz_id', id).order('position').order('id'),
+  ]);
+  return { quiz, questions: (questions ?? []) as TQQ[] };
+}
+
+// ───────────────────────── Igranje (jedan pokušaj, sat na serveru) ─────────────────────────
+
+type PlayRow = { quiz_id: number; user_id: string; current_index: number; q_started_at: string | null; answers: { verdict: 'correct' | 'partial' | 'wrong'; points: number; ms: number }[]; score: number; correct: number; finished_at: string | null };
+
+async function loadPlay(quizId: number, userId: string) {
+  const { data } = await createAdminClient().from('team_quiz_plays').select('*').eq('quiz_id', quizId).eq('user_id', userId).maybeSingle<PlayRow>();
+  return data;
+}
+
+export async function openTeamQuizQuestion(userId: string, teamId: number | null, quizId: number, _index: number): Promise<OpenResult> {
+  const admin = createAdminClient();
+  const { quiz, questions } = await getTeamQuiz(quizId);
+  if (!quiz || quiz.status !== 'published' || quiz.team_id !== teamId || !questions.length) return { done: true };
+  let play = await loadPlay(quizId, userId);
+  if (!play) {
+    await admin.from('team_quiz_plays').upsert({ quiz_id: quizId, user_id: userId }, { onConflict: 'quiz_id,user_id', ignoreDuplicates: true });
+    play = await loadPlay(quizId, userId);
+  }
+  if (!play || play.finished_at || play.current_index >= questions.length) return { done: true };
+  const i = play.current_index;
+  let started = play.q_started_at;
+  if (!started) {
+    started = new Date().toISOString();
+    await admin.from('team_quiz_plays').update({ q_started_at: started }).eq('quiz_id', quizId).eq('user_id', userId);
+  }
+  const q = asQuestion(questions[i]);
+  const limitMs = timeLimitMs(q.format);
+  return { index: i, total: questions.length, question: hideAnswers(q), limitMs, remainingMs: Math.max(0, limitMs - (Date.now() - new Date(started).getTime())), score: play.score, answers: play.answers };
+}
+
+export async function answerTeamQuizQuestion(userId: string, teamId: number | null, quizId: number, index: number, typed: string, slots?: string[]): Promise<AnswerResult | null> {
+  const admin = createAdminClient();
+  const { quiz, questions } = await getTeamQuiz(quizId);
+  if (!quiz || quiz.team_id !== teamId) return null;
+  const play = await loadPlay(quizId, userId);
+  if (!play || play.finished_at || play.current_index !== index || !play.q_started_at || !questions[index]) return null;
+  const q = asQuestion(questions[index]);
+  const limitMs = timeLimitMs(q.format);
+  const elapsed = Date.now() - new Date(play.q_started_at).getTime();
+  const timedOut = elapsed > limitMs + GRACE_MS;
+  // pitanja ekipe ne uče iz odgovora (nisu u bazi pitanja)
+  const g = timedOut ? { verdict: 'wrong' as const, byAi: false } : await gradeAnswer(q, typed.slice(0, 600), slots, userId, { learn: false });
+  const points = answerPoints(g.verdict, Math.min(elapsed, limitMs), limitMs);
+  const finished = index + 1 >= questions.length;
+  const { data: updated } = await admin
+    .from('team_quiz_plays')
+    .update({
+      answers: [...play.answers, { verdict: g.verdict, points, ms: Math.min(elapsed, limitMs) }],
+      score: play.score + points,
+      correct: play.correct + (g.verdict === 'correct' ? 1 : 0),
+      current_index: index + 1,
+      q_started_at: null,
+      finished_at: finished ? new Date().toISOString() : null,
+    })
+    .eq('quiz_id', quizId)
+    .eq('user_id', userId)
+    .eq('current_index', index)
+    .select('quiz_id');
+  if (!updated?.length) return null;
+  return { verdict: g.verdict, points, score: play.score + points, reason: 'reason' in g ? g.reason : undefined, byAi: g.byAi, listHits: 'listHits' in g ? g.listHits : undefined, question: q, finished, timedOut };
+}
+
+// ───────────────────────── AI provjera pri objavi (jedan poziv za cijeli kviz) ─────────────────────────
+
+const CHECK_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['items'],
+  properties: {
+    items: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['n', 'ok', 'note', 'accepted'],
+        properties: {
+          n: { type: 'integer' },
+          ok: { type: 'boolean', description: 'false samo ako je činjenica netočna, odgovor ne odgovara pitanju ili pitanje nema smisla' },
+          note: { type: 'string', description: 'kratko na hrvatskom: što ne valja (prazno ako je ok)' },
+          accepted: { type: 'array', items: { type: 'string' }, description: 'uobičajene varijante točnog odgovora (prezime, nadimak, bez kvačica)' },
+        },
+      },
+    },
+  },
+};
+
+/** Provjeri pitanja kviza i dopuni varijante odgovora. Vraća pitanja s problemom. */
+export async function checkTeamQuiz(questions: TQQ[]) {
+  if (!hasAi() || !questions.length) return [] as { id: number; note: string }[];
+  const text = questions
+    .map((q, i) => `${i + 1}. [${q.format}${q.image_url ? ', uz sliku' : ''}] ${q.prompt}\nOdgovor: ${q.format === 'ABC' && q.options ? q.options[q.correct_option ?? 0] : q.format === 'Nabrajanje' ? (q.list_items ?? []).map((x) => x.answer).join(', ') : q.answer}`)
+    .join('\n\n');
+  try {
+    const r = await askJson<{ items: { n: number; ok: boolean; note: string; accepted: string[] }[] }>({
+      model: MODELS.judge,
+      system: 'Provjeravaš pitanja za nogometni kviz koja je napisao član ekipe. Budi strog samo za činjenice: označi pitanje kao neispravno samo ako je činjenica sigurno netočna ili odgovor ne odgovara pitanju. Stil i težinu ne ocjenjuješ. Za pitanja uz sliku ne vidiš sliku – njih ocijeni samo po tekstu.',
+      schema: CHECK_SCHEMA,
+      maxTokens: 3000,
+      content: text,
+    });
+    const admin = createAdminClient();
+    const bad: { id: number; note: string }[] = [];
+    for (const it of r.items) {
+      const q = questions[it.n - 1];
+      if (!q) continue;
+      const acc = [...new Set([...(q.accepted ?? []), ...it.accepted.map((a) => a.trim()).filter(Boolean)])].slice(0, 12);
+      await admin.from('team_quiz_questions').update({ ai_note: it.ok ? null : it.note || 'AI sumnja u točnost', accepted: q.format === 'Otvoreno' || q.format === 'Slika' ? acc : q.accepted }).eq('id', q.id);
+      if (!it.ok) bad.push({ id: q.id, note: it.note || 'AI sumnja u točnost' });
+    }
+    return bad;
+  } catch (e) {
+    console.error('Provjera kviza ekipe nije uspjela', e);
+    return [];
+  }
+}

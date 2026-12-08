@@ -4,16 +4,33 @@ import { Chevron } from '@/components/Chevron';
 import { Avatar, LevelPill, Meter, Pill, SectionTitle } from '@/components/ui';
 import { requireMember } from '@/lib/auth';
 import { myStreak, myTopicStats, weekRecap } from '@/lib/data';
+import { DAILY_COUNT, myDailyHistory } from '@/lib/daily-quiz';
+import { bestStreak, dayStreak, monthLabel } from '@/lib/league';
+import { createAdminClient } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Profil() {
   const { supabase, profile } = await requireMember();
-  const [stats, week, days] = await Promise.all([
+  const [stats, week, days, history, { data: titles }] = await Promise.all([
     myTopicStats(supabase, profile.id),
     weekRecap(supabase, profile.id),
     myStreak(supabase, profile.id),
+    myDailyHistory(profile.id),
+    createAdminClient().from('team_captains').select('month').eq('user_id', profile.id).order('month', { ascending: false }),
   ]);
+  const quizDays = history.map((h) => h.day);
+  const best = bestStreak(quizDays);
+  const now = dayStreak(quizDays);
+  const perfect = history.filter((h) => h.correct >= DAILY_COUNT).length;
+  const captainMonths = (titles ?? []).map((t) => t.month.slice(0, 7));
+  const badges = [
+    { icon: '🔥', name: '7 dana zaredom', got: best >= 7, hint: `najbolji niz ${best}` },
+    { icon: '🔥', name: '30 dana zaredom', got: best >= 30, hint: `najbolji niz ${best}` },
+    { icon: '💯', name: '100 dana zaredom', got: best >= 100, hint: `najbolji niz ${best}` },
+    { icon: '🎯', name: 'Savršen dan', got: perfect > 0, hint: perfect > 1 ? `${perfect} puta` : 'svih 7 točno' },
+    { icon: '©', name: 'Kapetan', got: captainMonths.length > 0, hint: captainMonths.length ? captainMonths.map(monthLabel).join(', ') : 'pobijedi ligu mjeseca' },
+  ];
   const sorted = [...stats].sort((a, b) => b.seen - a.seen);
 
   return (
@@ -29,6 +46,19 @@ export default async function Profil() {
           </div>
         </div>
       </header>
+
+      <section className="flex flex-col gap-3">
+        <SectionTitle actions={<span className="text-[13px] text-muted">Dnevni kviz: {history.length} {history.length === 1 ? 'dan' : 'dana'}{now > 0 ? ` · niz ${now}` : ''}</span>}>Značke</SectionTitle>
+        <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+          {badges.map((b) => (
+            <li key={b.name} className={`card flex flex-col items-center gap-1 p-3 text-center ${b.got ? 'border border-ok/30' : 'opacity-55'}`}>
+              <span aria-hidden className={`text-[26px] ${b.got ? '' : 'grayscale'}`}>{b.icon}</span>
+              <span className="text-[13px] font-semibold">{b.name}</span>
+              <span className="text-[11px] text-muted">{b.got ? '✓ ' : ''}{b.hint}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:items-start">
         <section className="flex flex-col gap-3">

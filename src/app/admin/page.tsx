@@ -1,23 +1,23 @@
 import Link from 'next/link';
 import { requireAdmin } from '@/lib/auth';
-import { formatQuizDate, nextQuiz } from '@/lib/data';
 import { PageHeader, Pill, SectionTitle } from './_components/ui';
 
 const RUN = { running: ['U tijeku', 'warn'], done: ['Gotovo', 'ok'], failed: ['Nije uspjelo', 'bad'], cancelled: ['Zaustavljeno', 'neutral'] } as const;
 
 export default async function Pregled() {
   const { supabase } = await requireAdmin();
-  const [active, drafts, members, quiz, toReview, lastRun, rules] = await Promise.all([
+  const [active, drafts, members, pendingTeams, toReview, lastRun, rules] = await Promise.all([
     supabase.from('questions').select('id', { count: 'exact', head: true }).eq('status', 'active'),
     supabase.from('questions').select('id', { count: 'exact', head: true }).eq('status', 'draft'),
     supabase.from('profiles').select('id', { count: 'exact', head: true }),
-    nextQuiz(supabase),
+    supabase.from('teams').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
     supabase.from('question_flags').select('question_id', { count: 'exact', head: true }).not('ai_action', 'is', null).is('reviewed_at', null),
     supabase.from('generation_runs').select('id,status,started_at,added_active,added_draft').order('started_at', { ascending: false }).limit(1).maybeSingle(),
     supabase.from('ai_rules').select('id', { count: 'exact', head: true }).eq('status', 'active'),
   ]);
 
   const todo = [
+    { n: pendingTeams.count ?? 0, label: 'novih ekipa čeka odobrenje', text: 'Pogledaj tko se prijavio i odobri ih.', href: '/admin/ekipe' },
     { n: toReview.count ?? 0, label: 'prijava za pregled', text: 'Pogledaj što je AI napravio s prijavljenim pitanjima.', href: '/admin/prijave' },
     { n: drafts.count ?? 0, label: 'pitanja u nacrtima', text: 'AI ih nije pustio u trening – ti odluči.', href: '/admin/pitanja?status=draft' },
   ].filter((t) => t.n > 0);
@@ -84,23 +84,9 @@ export default async function Pregled() {
         </div>
 
         <div className="card flex flex-col gap-3">
-          <span className="eyebrow">Sljedeći kviz</span>
-          {quiz ? (
-            <>
-              <h2 className="h-display text-[20px]">{formatQuizDate(quiz.starts_at).day} · {quiz.venue}</h2>
-              <div className="flex flex-wrap gap-2">
-                <Pill tone="ok">Dolazi {quiz.rsvps.filter((r) => r.status === 'dolazim').length}</Pill>
-                <Pill tone="warn">Možda {quiz.rsvps.filter((r) => r.status === 'mozda').length}</Pill>
-                <Pill tone="neutral">Ne može {quiz.rsvps.filter((r) => r.status === 'ne').length}</Pill>
-              </div>
-              <Link href="/admin/kviz" className="mt-auto w-fit text-[14px] font-semibold">Odgovori ekipe →</Link>
-            </>
-          ) : (
-            <>
-              <p className="text-[15px] text-text-soft">Nije zakazan.</p>
-              <Link href="/admin/kviz" className="btn-primary btn-sm mt-auto w-fit">Zakaži kviz</Link>
-            </>
-          )}
+          <span className="eyebrow">Ekipe</span>
+          <p className="text-[15px] text-text-soft">{(pendingTeams.count ?? 0) > 0 ? `${pendingTeams.count} nova ekipa čeka odobrenje.` : 'Nema novih ekipa na čekanju.'}</p>
+          <Link href="/admin/ekipe" className="mt-auto w-fit text-[14px] font-semibold">Sve ekipe →</Link>
         </div>
       </section>
     </div>

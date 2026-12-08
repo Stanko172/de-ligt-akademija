@@ -3,27 +3,29 @@ import { Chevron } from '@/components/Chevron';
 import { StreakBadge } from '@/components/StreakBadge';
 import { Avatar, LevelPill, Meter, SectionTitle } from '@/components/ui';
 import { requireMember } from '@/lib/auth';
-import { attemptsToday, DAILY_SIZE, daysUntil, formatQuizDate, myStreak, myTopicStats, nextQuiz, weekRecap } from '@/lib/data';
+import { attemptsToday, DAILY_SIZE, myStreak, myTopicStats, weekRecap } from '@/lib/data';
+import { myPlay } from '@/lib/daily-quiz';
+import { myDuels } from '@/lib/duels';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Pocetna() {
   const { supabase, profile } = await requireMember();
-  const [done, days, quiz, week, stats] = await Promise.all([
+  const [done, days, daily, duels, week, stats] = await Promise.all([
     attemptsToday(supabase, profile.id),
     myStreak(supabase, profile.id),
-    nextQuiz(supabase),
+    myPlay(profile.id),
+    myDuels(profile.id),
     weekRecap(supabase, profile.id),
     myTopicStats(supabase, profile.id),
   ]);
   const left = Math.max(0, DAILY_SIZE - done);
   const finished = left === 0;
   const today = new Date().toLocaleDateString('hr-HR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Sarajevo' });
-  const myRsvp = quiz?.rsvps.find((r) => r.user_id === profile.id);
-  const coming = quiz?.rsvps.filter((r) => r.status === 'dolazim').length ?? 0;
+  const dailyDone = !!daily?.finished_at;
+  const turns = duels.filter((d) => d.myTurn).length;
   // teme za vježbu: najslabije koje je već vidio, inače one koje još nije
   const focus = [...stats].sort((a, b) => (a.seen === 0 ? 1 : 0) - (b.seen === 0 ? 1 : 0) || a.mastery - b.mastery).slice(0, 3);
-  const when = quiz ? (() => { const d = daysUntil(quiz.starts_at); return d <= 0 ? 'danas' : d === 1 ? 'sutra' : `za ${d} dana`; })() : '';
 
   return (
     <div className="stagger flex flex-col gap-7">
@@ -53,12 +55,23 @@ export default async function Pocetna() {
             </Link>
           </section>
 
-          {quiz && !myRsvp && (
+          {!dailyDone && (
             <Link href="/kviz" className="card card-link flex items-center gap-4 border border-red/30 text-text">
               <span aria-hidden className="relative flex h-3 w-3 shrink-0"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red opacity-60" /><span className="relative inline-flex h-3 w-3 rounded-full bg-red" /></span>
               <span className="flex flex-1 flex-col gap-0.5">
-                <span className="text-[15px] font-semibold">Dolaziš na kviz {formatQuizDate(quiz.starts_at).day.toLowerCase()}?</span>
-                <span className="text-[13px] text-muted">{coming > 0 ? `${coming} već dolazi` : 'Javi ekipi'}</span>
+                <span className="text-[15px] font-semibold">{daily ? 'Dnevni kviz te čeka – nastavi' : 'Dnevni kviz te čeka'}</span>
+                <span className="text-[13px] text-muted">Isti za cijelu ekipu · bodovi za ligu mjeseca</span>
+              </span>
+              <Chevron />
+            </Link>
+          )}
+
+          {turns > 0 && (
+            <Link href="/igre" className="card card-link flex items-center gap-4 text-text">
+              <span aria-hidden className="text-[22px]">⚽</span>
+              <span className="flex flex-1 flex-col gap-0.5">
+                <span className="text-[15px] font-semibold">{turns === 1 ? 'Jedan izazov čeka tvoj potez' : `${turns} izazova čeka tvoj potez`}</span>
+                <span className="text-[13px] text-muted">Igre 1 na 1</span>
               </span>
               <Chevron />
             </Link>
@@ -77,22 +90,14 @@ export default async function Pocetna() {
         </div>
 
         <div className="flex flex-col gap-5">
-          {quiz ? (
-            <Link href="/kviz" className="card card-link flex flex-col gap-2 text-text">
-              <span className="eyebrow">Sljedeći kviz · {when}</span>
-              <span className="h-display text-[20px] leading-tight">{formatQuizDate(quiz.starts_at).day}</span>
-              <span className="text-[14px] text-text-soft">{formatQuizDate(quiz.starts_at).time} · {quiz.venue}</span>
-              <span className="mt-1 flex items-center justify-between text-[14px] font-semibold text-red-text">
-                {myRsvp ? (myRsvp.status === 'dolazim' ? 'Dolaziš' : myRsvp.status === 'mozda' ? 'Možda dolaziš' : 'Ne možeš doći') : 'Potvrdi dolazak'}
-                <Chevron />
-              </span>
-            </Link>
-          ) : (
-            <div className="card flex flex-col gap-1">
-              <span className="eyebrow text-muted">Sljedeći kviz</span>
-              <p className="text-[14px] text-text-soft">Još nije zakazan.</p>
-            </div>
-          )}
+          <Link href="/kviz" className="card card-link flex flex-col gap-2 text-text">
+            <span className={`eyebrow ${dailyDone ? 'text-ok' : ''}`}>{dailyDone ? '✓ Dnevni kviz' : 'Dnevni kviz'}</span>
+            <span className="h-display text-[20px] leading-tight">{dailyDone ? `${daily!.score} bodova danas` : 'Još nisi igrao danas'}</span>
+            <span className="mt-1 flex items-center justify-between text-[14px] font-semibold text-red-text">
+              {dailyDone ? 'Ljestvica i liga' : 'Igraj'}
+              <Chevron />
+            </span>
+          </Link>
 
           {focus.length > 0 && (
             <section className="flex flex-col gap-3">
