@@ -147,12 +147,12 @@ export default async function Ekipa() {
                 ) : (
                   <Link href={`/ekipa/igrac/${m.id}`} className="flex min-h-[68px] min-w-0 flex-1 items-center gap-3 rounded-[14px] py-3 pl-4 text-text transition-colors hover:bg-surface-2/60">
                     {body}
-                    <Chevron />
+                    {!admin && <Chevron />}
                   </Link>
                 )}
                 {admin && !me && (
                   <details className="relative">
-                    <summary aria-label={`Radnje za ${m.display_name}`} className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-full text-[18px] text-muted hover:bg-surface-2">⋯</summary>
+                    <summary aria-label={`Radnje za ${m.display_name}`} className="flex h-10 w-9 cursor-pointer list-none items-center justify-center rounded-full text-[18px] text-muted hover:bg-surface-2">⋯</summary>
                     <div className="absolute right-0 top-11 z-20 flex w-52 flex-col gap-1 rounded-[14px] border border-line bg-bg p-1.5 shadow-xl">
                       <form action={setTeamRole.bind(null, m.id, role.get(m.id) === 'admin' ? 'member' : 'admin')}>
                         <button className="w-full rounded-[10px] px-3 py-2.5 text-left text-[14px] hover:bg-surface">{role.get(m.id) === 'admin' ? 'Makni admin prava' : 'Postavi za admina'}</button>
