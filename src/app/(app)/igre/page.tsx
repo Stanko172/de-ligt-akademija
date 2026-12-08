@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { Avatar } from '@/components/ui';
+import { Tabs } from '@/components/Tabs';
+import { Avatar, EmptyState } from '@/components/ui';
 import { requireMember } from '@/lib/auth';
 import { ratingTier } from '@/lib/rating';
 import { AI_GAMES_PER_DAY, aiGamesToday, EXPIRE_MS, myDuels } from '@/lib/duels';
@@ -155,11 +156,24 @@ export default async function Igre({ searchParams }: { searchParams: Promise<{ g
         </section>
       )}
 
+
+
+
+
+
+
+      <Tabs
+        label="Igre"
+        tabs={[
+          {
+            id: 'igraj',
+            label: 'Igraj',
+            panel: (
+              <div className="flex flex-col gap-7">
       <section className="flex flex-col gap-3">
         <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Nova igra</h2>
         <GamePicker members={others} sixtyLeft={AI_GAMES_PER_DAY - used} me={{ id: profile.id, name: profile.display_name }} />
       </section>
-
       <section className="flex flex-col gap-3">
         <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Solo · obori rekord</h2>
         <div className="grid grid-cols-3 gap-2.5">
@@ -184,32 +198,36 @@ export default async function Igre({ searchParams }: { searchParams: Promise<{ g
           })}
         </div>
       </section>
-
+              </div>
+            ),
+          },
+          {
+            id: 'izazovi',
+            label: <>Izazovi{waiting.length ? <span className="ml-1.5 rounded-full bg-surface-2 px-1.5 text-[11px] tabular-nums">{waiting.length}</span> : null}</>,
+            panel: (
+              <div className="flex flex-col gap-7">
       {(waiting.length > 0 || myTurn.length > 0) && <NotifyPrompt id="duel" title="Javiti ti kad protivnik odigra?" text="Obavijest kad te netko izazove ili kad dvoboj završi." kinds={['duel', 'result']} />}
-
       {waiting.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Čeka se protivnik · {waiting.length}</h2>
           <List items={waiting} show={3} />
         </section>
       )}
-
-      {h2h.size > 0 && (
+      {done.length > 0 && (
         <section className="flex flex-col gap-3">
-          <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Međusobni omjer</h2>
-          <div className="-mx-5 flex gap-2.5 overflow-x-auto px-5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
-            {[...h2h.entries()].sort((a, b) => b[1].w + b[1].l + b[1].d - (a[1].w + a[1].l + a[1].d)).map(([id, r]) => (
-              <div key={id} className="card flex min-w-[140px] shrink-0 flex-col items-center gap-2 p-4 text-center">
-                <Avatar name={nm(id)} size={40} />
-                <span className="line-clamp-1 text-[13px] font-semibold">{nm(id)}</span>
-                <span className="h-display text-[22px] tabular-nums"><span className={r.w >= r.l ? 'text-ok' : ''}>{r.w}</span><span className="text-muted"> : </span><span className={r.l > r.w ? 'text-red-text' : ''}>{r.l}</span></span>
-                {r.d > 0 && <span className="text-[11px] text-muted">{r.d} neriješeno</span>}
-              </div>
-            ))}
-          </div>
+          <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Odigrano</h2>
+          <List items={done} show={5} />
         </section>
       )}
-
+                {!waiting.length && !done.length && <EmptyState title="Još nema izazova" text="Izazovi nekoga iz ekipe na kartici Igraj – ovdje vidiš što čeka i rezultate." />}
+              </div>
+            ),
+          },
+          {
+            id: 'ljestvica',
+            label: 'Ljestvica',
+            panel: (
+              <div className="flex flex-col gap-7">
       {(ratings ?? []).length > 1 && (() => {
         const list = ratings ?? [];
         const myPos = list.findIndex((r) => r.id === profile.id);
@@ -244,13 +262,27 @@ export default async function Igre({ searchParams }: { searchParams: Promise<{ g
           </section>
         );
       })()}
-
-      {done.length > 0 && (
+      {h2h.size > 0 && (
         <section className="flex flex-col gap-3">
-          <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Odigrano</h2>
-          <List items={done} show={5} />
+          <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Međusobni omjer</h2>
+          <div className="-mx-5 flex gap-2.5 overflow-x-auto px-5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+            {[...h2h.entries()].sort((a, b) => b[1].w + b[1].l + b[1].d - (a[1].w + a[1].l + a[1].d)).map(([id, r]) => (
+              <div key={id} className="card flex min-w-[140px] shrink-0 flex-col items-center gap-2 p-4 text-center">
+                <Avatar name={nm(id)} size={40} />
+                <span className="line-clamp-1 text-[13px] font-semibold">{nm(id)}</span>
+                <span className="h-display text-[22px] tabular-nums"><span className={r.w >= r.l ? 'text-ok' : ''}>{r.w}</span><span className="text-muted"> : </span><span className={r.l > r.w ? 'text-red-text' : ''}>{r.l}</span></span>
+                {r.d > 0 && <span className="text-[11px] text-muted">{r.d} neriješeno</span>}
+              </div>
+            ))}
+          </div>
         </section>
       )}
+                {(ratings ?? []).length <= 1 && !h2h.size && <EmptyState title="Ljestvica je još prazna" text="Rejting se računa od prvog odigranog dvoboja. Svi kreću od 1000." />}
+              </div>
+            ),
+          },
+        ]}
+      />
     </div>
   );
 }
