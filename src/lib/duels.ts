@@ -395,6 +395,22 @@ export async function myDuels(userId: string) {
     await db().from('duels').update({ status: 'declined' }).in('id', expired.map((d) => d.id)).eq('status', 'open');
     for (const d of expired) d.status = 'declined';
   }
+  // započet dvoboj koji netko nije dovršio 7 dana: zatvori ga s rezultatom kakav jest (nedovršeno = promašeno)
+  const abandoned = duels.filter((d) => (d.status === 'open' || d.status === 'sudden') && Date.now() - new Date(d.created_at).getTime() > EXPIRE_MS && !expired.includes(d));
+  for (const d of abandoned) {
+    const ps = (plays ?? []).filter((p) => p.duel_id === d.id);
+    const a = ps.find((p) => p.user_id === d.challenger);
+    const b = ps.find((p) => p.user_id === d.opponent);
+    const sa = (a?.score ?? 0) + (d.status === 'sudden' ? ((a?.sudden ?? []) as { points: number }[]).filter((x) => x.points > 0).length : 0);
+    const sb = (b?.score ?? 0) + (d.status === 'sudden' ? ((b?.sudden ?? []) as { points: number }[]).filter((x) => x.points > 0).length : 0);
+    const winner = sa === sb ? null : sa > sb ? d.challenger : d.opponent;
+    const now = new Date().toISOString();
+    await db().from('duel_plays').update({ finished_at: now, q_started_at: null }).eq('duel_id', d.id).is('finished_at', null);
+    await db().from('duels').update({ status: 'done', winner, finished_at: now }).eq('id', d.id).in('status', ['open', 'sudden']);
+    d.status = 'done';
+    d.winner = winner;
+    for (const p of ps) if (!p.finished_at) p.finished_at = now;
+  }
   return duels.map((d) => {
     const ps = (plays ?? []).filter((p) => p.duel_id === d.id);
     const mine = ps.find((p) => p.user_id === userId);

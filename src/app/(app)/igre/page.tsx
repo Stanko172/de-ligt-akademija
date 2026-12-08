@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Avatar } from '@/components/ui';
 import { requireMember } from '@/lib/auth';
-import { AI_GAMES_PER_DAY, aiGamesToday, myDuels } from '@/lib/duels';
+import { AI_GAMES_PER_DAY, aiGamesToday, EXPIRE_MS, myDuels } from '@/lib/duels';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { teamMembers } from '@/lib/teams';
 import { soloRecords } from '@/lib/solo';
@@ -13,6 +13,11 @@ import { GamePicker } from './GamePicker';
 export const dynamic = 'force-dynamic';
 
 const KIND = { penali: { label: 'Penali', icon: '⚽' }, sezdeset: { label: '60 sekundi', icon: '⏱' } } as const;
+
+function expiresIn(created: string) {
+  const left = Math.max(0, Math.ceil((new Date(created).getTime() + EXPIRE_MS - Date.now()) / 86400000));
+  return left <= 1 ? 'istječe danas' : `istječe za ${left} d`;
+}
 
 export default async function Igre({ searchParams }: { searchParams: Promise<{ greska?: string }> }) {
   const { profile } = await requireMember();
@@ -85,7 +90,7 @@ export default async function Igre({ searchParams }: { searchParams: Promise<{ g
           {d.other ? <Avatar name={nm(d.other)} size={30} /> : <span aria-hidden className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-surface-2 text-[13px]">🔗</span>}
           <span className="flex min-w-0 flex-1 flex-col leading-tight">
             <span className="truncate text-[15px] font-semibold">{nm(d.other)}</span>
-            {!result && <span className="truncate text-[12px] text-muted">{d.other ? 'još nije odigrao' : 'link još nitko nije otvorio'}</span>}
+            {!result && <span className="truncate text-[12px] text-muted">{d.other ? 'još nije odigrao' : 'link još nitko nije otvorio'} · {expiresIn(d.created_at)}</span>}
           </span>
           <span className="h-display text-[17px] tabular-nums">{d.myScore ?? '–'}<span className="mx-0.5 text-muted">:</span>{result ? d.theirScore ?? '–' : '?'}</span>
           {chip && <span aria-label={result === 'win' ? 'pobjeda' : result === 'loss' ? 'poraz' : 'neriješeno'} className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold ${chip[1]}`}>{chip[0]}</span>}
