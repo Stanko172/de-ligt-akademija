@@ -5,10 +5,10 @@ import { KINDS } from '@/lib/kinds';
 import { addQuestion, type QState } from '../../actions';
 
 const FORMATS = [
-  { v: 'Otvoreno', l: 'Otvoreno' },
-  { v: 'ABC', l: 'ABC' },
-  { v: 'Nabrajanje', l: 'Nabrajanje' },
-  { v: 'Slika', l: 'Slika' },
+  { v: 'Otvoreno', l: 'Otvoreno', i: '✍️', d: 'Upiši odgovor' },
+  { v: 'ABC', l: 'ABC', i: '🔤', d: '4 ponuđena' },
+  { v: 'Nabrajanje', l: 'Nabrajanje', i: '📋', d: 'Više stavki' },
+  { v: 'Slika', l: 'Slika', i: '🖼️', d: 'Grb, karijera…' },
 ];
 
 export function QuestionForm({ quizId }: { quizId: number }) {
@@ -21,25 +21,30 @@ export function QuestionForm({ quizId }: { quizId: number }) {
 
   return (
     <form ref={formRef} action={action} className="card flex flex-col gap-4">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-[14px] text-muted">Format</legend>
-          <div className="flex flex-wrap gap-2">
-            {FORMATS.map((f) => (
-              <label key={f.v} className="flex min-h-10 cursor-pointer items-center rounded-full border border-line-strong px-3.5 text-[14px] has-[:checked]:border-red-text has-[:checked]:bg-red/10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-red-text">
-                <input type="radio" name="format" value={f.v} checked={format === f.v} onChange={() => setFormat(f.v)} className="sr-only" />{f.l}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <label className="flex flex-col gap-2 text-[14px] text-muted">
-          Vrsta (što pitanje pita)
-          <select name="kind" required defaultValue="" className="field min-h-11 bg-bg">
-            <option value="" disabled>Odaberi…</option>
-            {KINDS.map((k) => <option key={k}>{k}</option>)}
-          </select>
-        </label>
-      </div>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">1 · Kakvo pitanje?</legend>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {FORMATS.map((f) => (
+            <label key={f.v} className="flex cursor-pointer flex-col gap-1 rounded-[14px] border border-line-strong p-3 has-[:checked]:border-red-text has-[:checked]:bg-red/10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-red-text">
+              <input type="radio" name="format" value={f.v} checked={format === f.v} onChange={() => setFormat(f.v)} className="sr-only" />
+              <span aria-hidden className="text-[20px]">{f.i}</span>
+              <span className="text-[15px] font-semibold">{f.l}</span>
+              <span className="text-[12px] text-muted">{f.d}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">2 · Što pita? <span className="normal-case tracking-normal text-muted/80">(za statistiku i raspored)</span></legend>
+        <div className="flex flex-wrap gap-1.5">
+          {KINDS.map((k) => (
+            <label key={k} className="flex min-h-9 cursor-pointer items-center rounded-full border border-line-strong px-3 text-[13px] font-semibold text-text-soft has-[:checked]:border-red-text has-[:checked]:bg-red/10 has-[:checked]:text-text has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-red-text">
+              <input type="radio" name="kind" value={k} required className="sr-only" />{k}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <span className="-mb-2 text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">3 · Pitanje i odgovor</span>
 
       {format === 'Slika' && (
         <div className="flex flex-col gap-2 rounded-[14px] bg-surface-2 p-3">

@@ -1,9 +1,9 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ShareButton } from '@/components/ShareButton';
-import { Avatar, PageHeader } from '@/components/ui';
+import { Avatar } from '@/components/ui';
 import { requireMember } from '@/lib/auth';
-import { duelPlays, getDuel, SUDDEN } from '@/lib/duels';
+import { duelPlays, getDuel, PENALTIES, SUDDEN } from '@/lib/duels';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { siteUrl } from '@/lib/teams';
 import { rematch } from '../actions';
@@ -24,73 +24,114 @@ export default async function Duel({ params, searchParams }: { params: Promise<{
   const otherId = d.challenger === profile.id ? d.opponent : d.challenger;
   const theirs = plays.find((p) => p.user_id === otherId);
   const both = !!mine?.finished_at && !!theirs?.finished_at;
-  const title = d.kind === 'penali' ? 'Penali' : '60 sekundi';
-  const playHref = d.kind === 'penali' ? `/igraj/penali/${d.id}` : `/igraj/60/${d.id}`;
+  const penali = d.kind === 'penali';
+  const title = penali ? 'Penali' : '60 sekundi';
+  const playHref = penali ? `/igraj/penali/${d.id}` : `/igraj/60/${d.id}`;
   const myTurn = d.status !== 'done' && (!mine?.finished_at || (d.status === 'sudden' && (mine.sudden?.length ?? 0) < SUDDEN));
   const link = `${siteUrl()}/izazov/${d.code}`;
+  const showTheirs = both || d.status === 'done';
+  const showTheirSudden = d.status === 'done' || (mine?.sudden?.length ?? 0) >= SUDDEN;
   let task: string | null = null;
-  if (d.kind === 'sezdeset' && d.task_id && mine?.finished_at) {
+  if (!penali && d.task_id && mine?.finished_at) {
     const { data } = await createAdminClient().from('game_tasks').select('prompt').eq('id', d.task_id).single();
     task = data?.prompt ?? null;
   }
-  const verdictText = d.status === 'done' ? (!d.winner ? 'Neriješeno' : d.winner === profile.id ? 'Pobjeda!' : 'Poraz') : d.status === 'sudden' ? 'Neriješeno – raspucavanje' : 'U tijeku';
+  const result = d.status === 'done' ? (!d.winner ? 'draw' : d.winner === profile.id ? 'win' : 'loss') : null;
+  const headline = result === 'win' ? 'Pobjeda!' : result === 'loss' ? 'Poraz' : result === 'draw' ? 'Neriješeno' : d.status === 'sudden' ? 'Raspucavanje' : myTurn ? 'Tvoj red' : otherId ? `Čeka se ${name.get(otherId) ?? 'protivnik'}` : 'Čeka se protivnik';
+  const myName = profile.display_name;
+  const theirName = otherId ? name.get(otherId) ?? '?' : 'Bilo tko';
 
-  const Side = ({ uid, p, show }: { uid: string | null; p?: (typeof plays)[number]; show: boolean }) => (
-    <div className="flex flex-1 flex-col items-center gap-2 text-center">
-      <Avatar name={uid ? name.get(uid) ?? '?' : '?'} size={52} />
-      <span className="text-[15px] font-semibold">{uid ? name.get(uid) ?? '?' : 'Čeka se protivnik'}</span>
-      <span className="h-display text-[40px] leading-none tabular-nums">{p?.finished_at && show ? p.score : '–'}</span>
-      {d.kind === 'penali' && p && show && (
-        <span className="flex flex-col gap-1 text-[18px]" aria-hidden>
-          <span>{p.answers.map((a, i) => <span key={i}>{a.verdict === 'correct' ? '⚽' : '❌'}</span>)}</span>
-          {p.sudden.length > 0 && (d.status === 'done' || (mine?.sudden.length ?? 0) >= SUDDEN || p.user_id === profile.id) && <span className="text-[14px]">{p.sudden.map((a, i) => <span key={i}>{a.verdict === 'correct' ? '⚽' : '❌'}</span>)}</span>}
-        </span>
-      )}
+  const Row = ({ list, total, hidden }: { list?: { verdict: string }[]; total: number; hidden?: boolean }) => (
+    <div className="flex justify-center gap-1.5">
+      {Array.from({ length: total }, (_, i) => {
+        const v = list?.[i]?.verdict;
+        return (
+          <span key={i} className={`flex h-8 w-8 items-center justify-center rounded-full text-[15px] ${!v || hidden ? 'bg-surface-2 text-muted' : v === 'correct' ? 'bg-ok/20' : 'bg-red/15'}`}>
+            {!v || hidden ? '·' : v === 'correct' ? '⚽' : '🧤'}
+          </span>
+        );
+      })}
     </div>
   );
 
   return (
     <div className="stagger flex flex-col gap-6">
-      <PageHeader title={title} back={{ href: '/igre', label: 'Igre' }} />
+      <Link href="/igre" className="w-fit text-[14px] text-muted hover:text-text">← Igre</Link>
       {greska && <p role="alert" className="card border border-warn/30 text-[15px] text-warn">{greska}</p>}
 
-      <section className="card flex flex-col gap-5 p-6">
-        <span className={`eyebrow text-center ${d.winner === profile.id ? 'text-ok' : ''}`}>{verdictText}</span>
-        <div className="flex items-start gap-4">
-          <Side uid={profile.id} p={mine} show />
-          <span className="pt-16 text-[20px] font-bold text-muted">:</span>
-          <Side uid={otherId} p={theirs} show={both || d.status === 'done'} />
+      <section className={`relative overflow-hidden rounded-[24px] border p-6 ${result === 'win' ? 'border-ok/30 bg-[radial-gradient(100%_80%_at_50%_0%,rgba(95,208,138,0.18),rgba(31,31,35,1)_60%)]' : result === 'loss' ? 'border-red/25 bg-surface' : 'border-line bg-surface'}`}>
+        <div className="flex flex-col items-center gap-1 text-center">
+          <span className="text-[13px] font-semibold text-muted">{penali ? '⚽' : '⏱'} {title}</span>
+          <h1 className={`h-display text-[30px] leading-tight ${result === 'win' ? 'text-ok' : ''}`}>{headline}</h1>
         </div>
-        {!both && mine?.finished_at && <p className="text-center text-[14px] text-muted">Rezultat protivnika vidiš kad i on odigra.</p>}
-        {myTurn && <Link href={playHref} className="btn-primary">{mine?.finished_at ? 'Raspucavanje' : mine ? 'Nastavi' : 'Igraj'}</Link>}
-        {!d.opponent && d.challenger === profile.id && (
-          <div className="flex flex-col gap-2 rounded-[14px] bg-surface-2 p-4">
-            <p className="text-[15px] text-text-soft">Pošalji link bilo kome: tko ga prvi otvori, igra protiv tebe.</p>
-            <ShareButton
-              title={`${title} – izazov`}
-              text={`${name.get(profile.id)} te izaziva na ${title} u De Ligt Akademiji${mine?.finished_at ? ` (${mine.score}${d.kind === 'penali' ? '/5' : ' točnih'})` : ''}. Možeš li bolje?`}
-              url={link}
-              label="Pošalji izazov"
-            />
+        <div className="mt-6 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+          <div className="flex flex-col items-center gap-2 text-center">
+            <Avatar name={myName} size={60} ring={result === 'win' ? 'gold' : undefined} />
+            <span className="line-clamp-1 text-[14px] font-semibold">{myName}</span>
           </div>
-        )}
-        {d.status === 'done' && otherId && (
-          <form action={rematch.bind(null, d.id)}><button className="btn-ghost w-full">Revanš</button></form>
-        )}
+          <div className="h-display flex items-baseline gap-2 text-[52px] leading-none tabular-nums">
+            <span>{mine?.finished_at ? mine.score : '–'}</span>
+            <span className="text-[28px] text-muted">:</span>
+            <span>{showTheirs && theirs?.finished_at ? theirs.score : '?'}</span>
+          </div>
+          <div className="flex flex-col items-center gap-2 text-center">
+            {otherId ? <Avatar name={theirName} size={60} ring={result === 'loss' ? 'gold' : undefined} /> : <span aria-hidden className="flex h-[60px] w-[60px] items-center justify-center rounded-full border border-dashed border-line-strong text-[22px]">?</span>}
+            <span className="line-clamp-1 text-[14px] font-semibold">{theirName}</span>
+          </div>
+        </div>
+
+        {penali && (mine?.answers.length || theirs?.answers.length) ? (
+          <div className="mt-6 flex flex-col gap-3 border-t border-line pt-5">
+            <div className="grid grid-cols-[64px_1fr] items-center gap-2 text-[12px] text-muted">
+              <span className="truncate">{myName}</span><Row list={mine?.answers} total={PENALTIES} />
+              <span className="truncate">{theirName}</span><Row list={theirs?.answers} total={PENALTIES} hidden={!showTheirs} />
+            </div>
+            {(d.status === 'sudden' || (mine?.sudden.length ?? 0) > 0 || (theirs?.sudden.length ?? 0) > 0) && (
+              <>
+                <span className="text-center text-[12px] font-semibold uppercase tracking-[0.08em] text-muted">Raspucavanje</span>
+                <div className="grid grid-cols-[64px_1fr] items-center gap-2 text-[12px] text-muted">
+                  <span className="truncate">{myName}</span><Row list={mine?.sudden} total={SUDDEN} />
+                  <span className="truncate">{theirName}</span><Row list={theirs?.sudden} total={SUDDEN} hidden={!showTheirSudden} />
+                </div>
+              </>
+            )}
+          </div>
+        ) : null}
+
+        <div className="mt-6 flex flex-col gap-2.5">
+          {myTurn && <Link href={playHref} className="btn-primary text-[17px]">{d.status === 'sudden' ? 'Na raspucavanje' : mine ? 'Nastavi' : 'Igraj'}</Link>}
+          {!myTurn && !both && mine?.finished_at && otherId && <p className="text-center text-[14px] text-muted">{theirName} još nije odigrao. Rezultat vidiš čim odigra.</p>}
+          {d.status === 'done' && otherId && (
+            <form action={rematch.bind(null, d.id)}><button className="btn-ghost w-full">↻ Revanš</button></form>
+          )}
+        </div>
       </section>
 
-      {d.kind === 'sezdeset' && mine?.finished_at && (
+      {!d.opponent && d.challenger === profile.id && (
+        <section className="card flex flex-col gap-3 border border-red/30">
+          <span className="eyebrow">Pošalji izazov</span>
+          <p className="text-[15px] leading-relaxed text-text-soft">Tko prvi otvori link, igra protiv tebe – može i bez računa, napravi ga u par sekundi.</p>
+          <ShareButton
+            title={`${title} – izazov`}
+            text={`${myName} te izaziva na ${title} u De Ligt Akademiji${mine?.finished_at ? ` (${mine.score}${penali ? '/5' : ' točnih'})` : ''}. Možeš li bolje? ⚽`}
+            url={link}
+            label="Pošalji link"
+          />
+        </section>
+      )}
+
+      {!penali && mine?.finished_at && (
         <section className="flex flex-col gap-3">
           {task && <p className="text-[15px] text-text-soft">Zadatak: <strong className="text-text">{task}</strong></p>}
-          <div className="grid gap-3 sm:grid-cols-2">
-            {[mine, both ? theirs : undefined].map((p, k) => p && (
+          <div className="grid grid-cols-2 gap-3">
+            {[mine, showTheirs ? theirs : undefined].map((p, k) => p && (
               <div key={k} className="card flex flex-col gap-2 p-4">
-                <span className="text-[14px] font-semibold text-muted">{name.get(p.user_id)}</span>
+                <span className="flex items-center gap-2 text-[14px] font-semibold"><Avatar name={name.get(p.user_id) ?? myName} size={24} />{name.get(p.user_id) ?? myName}</span>
                 <ul className="flex flex-col gap-1">
                   {p.answers.map((a, i) => (
-                    <li key={i} className={`text-[15px] ${a.verdict === 'correct' ? 'text-ok' : 'text-muted line-through'}`}>
-                      {a.verdict === 'correct' ? '✓' : '✗'} {a.text}
-                      {a.verdict !== 'correct' && a.reason && <span className="ml-1 text-[12px] no-underline">({a.reason})</span>}
+                    <li key={i} className={`text-[14px] ${a.verdict === 'correct' ? 'text-ok' : 'text-muted'}`}>
+                      {a.verdict === 'correct' ? '✓' : '✗'} <span className={a.verdict === 'correct' ? '' : 'line-through'}>{a.text}</span>
+                      {a.verdict !== 'correct' && a.reason && <span className="block pl-4 text-[12px]">{a.reason}</span>}
                     </li>
                   ))}
                   {!p.answers.length && <li className="text-[14px] text-muted">Ništa upisano</li>}

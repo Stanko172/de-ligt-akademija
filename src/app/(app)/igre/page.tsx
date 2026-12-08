@@ -1,14 +1,14 @@
 import Link from 'next/link';
-import { PageHeader, SectionTitle } from '@/components/ui';
+import { Avatar } from '@/components/ui';
 import { requireMember } from '@/lib/auth';
 import { AI_GAMES_PER_DAY, aiGamesToday, myDuels } from '@/lib/duels';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { teamMembers } from '@/lib/teams';
-import { NewDuel } from './NewDuel';
+import { GamePicker } from './GamePicker';
 
 export const dynamic = 'force-dynamic';
 
-const KIND = { penali: 'Penali', sezdeset: '60 sekundi' } as const;
+const KIND = { penali: { label: 'Penali', icon: '⚽' }, sezdeset: { label: '60 sekundi', icon: '⏱' } } as const;
 
 export default async function Igre() {
   const { profile } = await requireMember();
@@ -17,13 +17,15 @@ export default async function Igre() {
   const otherIds = [...new Set(duels.map((d) => d.other).filter(Boolean))] as string[];
   const { data: people } = otherIds.length ? await createAdminClient().from('profiles').select('id,display_name').in('id', otherIds) : { data: [] };
   const name = new Map((people ?? []).map((p) => [p.id, p.display_name]));
-  const nm = (id: string | null) => (id ? name.get(id) ?? '?' : 'netko s linkom');
+  const nm = (id: string | null) => (id ? name.get(id) ?? '?' : 'Bilo tko');
 
   const myTurn = duels.filter((d) => d.myTurn);
   const waiting = duels.filter((d) => !d.myTurn && d.status !== 'done' && d.status !== 'declined');
-  const done = duels.filter((d) => d.status === 'done').slice(0, 12);
+  const done = duels.filter((d) => d.status === 'done').slice(0, 15);
+  const wins = duels.filter((d) => d.status === 'done' && d.winner === profile.id).length;
+  const losses = duels.filter((d) => d.status === 'done' && d.winner && d.winner !== profile.id).length;
+  const draws = duels.filter((d) => d.status === 'done' && !d.winner).length;
 
-  // međusobni omjer
   const h2h = new Map<string, { w: number; l: number; d: number }>();
   for (const d of duels.filter((x) => x.status === 'done' && x.other)) {
     const r = h2h.get(d.other!) ?? { w: 0, l: 0, d: 0 };
@@ -32,85 +34,91 @@ export default async function Igre() {
     else r.l++;
     h2h.set(d.other!, r);
   }
-  const left = Math.max(0, AI_GAMES_PER_DAY - used);
 
-  const Row = ({ d, cta }: { d: (typeof duels)[number]; cta?: string }) => (
-    <li>
-      <Link href={`/igre/${d.id}`} className="card card-link flex items-center gap-3 p-4 text-text">
-        <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-2 text-[18px]">{d.kind === 'penali' ? '⚽' : '⏱'}</span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-[15px] font-semibold">{KIND[d.kind]} · {nm(d.other)}</span>
-          <span className="text-[13px] text-muted">
-            {d.status === 'done'
-              ? `${d.myScore ?? 0} : ${d.theirScore ?? 0} · ${!d.winner ? 'neriješeno' : d.winner === profile.id ? 'pobjeda' : 'poraz'}`
-              : d.status === 'sudden'
-                ? 'Neriješeno – raspucavanje!'
-                : d.myDone
-                  ? d.other ? `Ti: ${d.myScore} · čeka se ${nm(d.other)}` : `Ti: ${d.myScore} · pošalji link nekome`
-                  : 'Još nisi igrao'}
+  const Duel = ({ d, emphasis }: { d: (typeof duels)[number]; emphasis?: boolean }) => {
+    const result = d.status === 'done' ? (!d.winner ? 'draw' : d.winner === profile.id ? 'win' : 'loss') : null;
+    const status =
+      d.status === 'done' ? (result === 'win' ? 'Pobjeda' : result === 'loss' ? 'Poraz' : 'Neriješeno')
+        : d.status === 'sudden' ? (d.myTurn ? 'Raspucavanje – tvoj red' : 'Raspucavanje – čeka se protivnik')
+          : d.myTurn ? (d.myDone ? 'Tvoj red' : 'Tvoj red – izazvan si')
+            : d.other ? `Čeka se ${nm(d.other)}` : 'Pošalji link nekome';
+    const tone = result === 'win' ? 'bg-ok/15 text-ok' : result === 'loss' ? 'bg-red/15 text-red-text' : d.myTurn ? 'bg-red text-white' : 'bg-surface-2 text-muted';
+    return (
+      <li>
+        <Link href={d.myTurn ? (d.kind === 'penali' ? `/igraj/penali/${d.id}` : `/igraj/60/${d.id}`) : `/igre/${d.id}`} className={`card card-link flex flex-col gap-3 p-4 text-text ${emphasis ? 'border border-red/40' : ''}`}>
+          <span className="flex items-center justify-between gap-2 text-[12px] font-semibold text-muted">
+            <span>{KIND[d.kind].icon} {KIND[d.kind].label}</span>
+            <span className={`rounded-full px-2.5 py-1 text-[12px] font-bold ${tone}`}>{status}</span>
           </span>
-        </span>
-        {cta && <span className="btn-primary btn-sm shrink-0">{cta}</span>}
-        {d.status === 'done' && <span className={`text-[14px] font-bold ${!d.winner ? 'text-muted' : d.winner === profile.id ? 'text-ok' : 'text-red-text'}`}>{!d.winner ? 'N' : d.winner === profile.id ? 'P' : 'I'}</span>}
-      </Link>
-    </li>
-  );
+          <span className="flex items-center gap-3">
+            <Avatar name={profile.display_name} size={36} />
+            <span className="h-display min-w-[56px] text-center text-[24px] tabular-nums">
+              {d.myScore ?? '–'}<span className="mx-1 text-muted">:</span>{d.status === 'done' || (d.myDone && d.theirDone) ? d.theirScore ?? '–' : '?'}
+            </span>
+            {d.other ? <Avatar name={nm(d.other)} size={36} /> : <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-2">🔗</span>}
+            <span className="min-w-0 flex-1 truncate text-right text-[15px] font-semibold">{nm(d.other)}</span>
+          </span>
+        </Link>
+      </li>
+    );
+  };
 
   return (
-    <div className="stagger flex flex-col gap-8">
-      <PageHeader title="Igre" description="Izazovi nekoga iz ekipe ili pošalji link bilo kome. Igraš kad stigneš, a rezultat se vidi kad oboje odigrate." />
-
-      <div className="grid gap-4 md:grid-cols-2">
-        <section className="card flex flex-col gap-4 p-5">
-          <div className="flex flex-col gap-1.5">
-            <span className="eyebrow">⚽ Penali</span>
-            <p className="text-[15px] leading-relaxed text-text-soft">Svatko puca 5 pitanja: točan odgovor je gol. Neriješeno ide na raspucavanje. Bez ograničenja.</p>
-          </div>
-          <NewDuel kind="penali" members={others} />
-        </section>
-        <section className="card flex flex-col gap-4 p-5">
-          <div className="flex flex-col gap-1.5">
-            <span className="eyebrow">⏱ 60 sekundi</span>
-            <p className="text-[15px] leading-relaxed text-text-soft">Isti zadatak za oboje (npr. „klubovi sa žutim u grbu”). Tko u 60 sekundi nabroji više točnih, pobjeđuje.</p>
-            <p className="text-[12px] text-muted">Danas još {left} od {AI_GAMES_PER_DAY} igara.</p>
-          </div>
-          <NewDuel kind="sezdeset" members={others} disabled={left === 0 ? 'Za danas si potrošio igre „60 sekundi”. Nove sutra.' : undefined} />
-        </section>
-      </div>
+    <div className="stagger flex flex-col gap-7">
+      <header className="flex items-end justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="h-display text-[28px] leading-tight">Igre</h1>
+          <p className="text-[14px] text-muted">1 na 1 s ekipom ili bilo kim preko linka</p>
+        </div>
+        {wins + losses + draws > 0 && (
+          <span className="flex items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-[13px] font-semibold tabular-nums" aria-label={`${wins} pobjeda, ${draws} neriješeno, ${losses} poraza`}>
+            <span className="text-ok">{wins}P</span><span className="text-muted">{draws}N</span><span className="text-red-text">{losses}I</span>
+          </span>
+        )}
+      </header>
 
       {myTurn.length > 0 && (
         <section className="flex flex-col gap-3">
-          <SectionTitle count={myTurn.length}>Na tebi je red</SectionTitle>
-          <ul className="flex flex-col gap-2.5">{myTurn.map((d) => <Row key={d.id} d={d} cta="Igraj" />)}</ul>
+          <h2 className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.08em] text-red-text">
+            <span aria-hidden className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red opacity-60" /><span className="relative inline-flex h-2 w-2 rounded-full bg-red" /></span>
+            Na tebi je red · {myTurn.length}
+          </h2>
+          <ul className="flex flex-col gap-2.5">{myTurn.map((d) => <Duel key={d.id} d={d} emphasis />)}</ul>
         </section>
       )}
 
+      <section className="flex flex-col gap-3">
+        <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Nova igra</h2>
+        <GamePicker members={others} sixtyLeft={AI_GAMES_PER_DAY - used} />
+      </section>
+
       {waiting.length > 0 && (
         <section className="flex flex-col gap-3">
-          <SectionTitle count={waiting.length}>Čeka se protivnik</SectionTitle>
-          <ul className="flex flex-col gap-2.5">{waiting.map((d) => <Row key={d.id} d={d} />)}</ul>
+          <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Čeka se protivnik · {waiting.length}</h2>
+          <ul className="flex flex-col gap-2.5">{waiting.map((d) => <Duel key={d.id} d={d} />)}</ul>
         </section>
       )}
 
       {h2h.size > 0 && (
         <section className="flex flex-col gap-3">
-          <SectionTitle>Međusobni omjer</SectionTitle>
-          <ul className="card flex flex-col p-0">
+          <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Međusobni omjer</h2>
+          <div className="-mx-5 flex gap-2.5 overflow-x-auto px-5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
             {[...h2h.entries()].sort((a, b) => b[1].w + b[1].l + b[1].d - (a[1].w + a[1].l + a[1].d)).map(([id, r]) => (
-              <li key={id} className="flex min-h-[50px] items-center gap-3 border-b border-line px-4 py-2 last:border-b-0">
-                <span className="flex-1 text-[15px] font-semibold">{profile.display_name} – {nm(id)}</span>
-                <span className="h-display text-[18px] tabular-nums">{r.w} : {r.l}</span>
-                {r.d > 0 && <span className="text-[12px] text-muted">({r.d} neriješeno)</span>}
-              </li>
+              <div key={id} className="card flex min-w-[140px] shrink-0 flex-col items-center gap-2 p-4 text-center">
+                <Avatar name={nm(id)} size={40} />
+                <span className="line-clamp-1 text-[13px] font-semibold">{nm(id)}</span>
+                <span className="h-display text-[22px] tabular-nums"><span className={r.w >= r.l ? 'text-ok' : ''}>{r.w}</span><span className="text-muted"> : </span><span className={r.l > r.w ? 'text-red-text' : ''}>{r.l}</span></span>
+                {r.d > 0 && <span className="text-[11px] text-muted">{r.d} neriješeno</span>}
+              </div>
             ))}
-          </ul>
+          </div>
         </section>
       )}
 
       {done.length > 0 && (
         <section className="flex flex-col gap-3">
-          <SectionTitle>Završeno</SectionTitle>
-          <ul className="flex flex-col gap-2.5">{done.map((d) => <Row key={d.id} d={d} />)}</ul>
+          <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Odigrano</h2>
+          <ul className="flex flex-col gap-2.5">{done.map((d) => <Duel key={d.id} d={d} />)}</ul>
         </section>
       )}
     </div>

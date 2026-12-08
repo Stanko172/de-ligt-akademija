@@ -51,10 +51,14 @@ export default async function UrediKviz({ params }: { params: Promise<{ id: stri
         </section>
       )}
 
-      <section className="flex flex-col gap-3">
+      <section className="sticky bottom-[92px] z-10 -mx-2 flex flex-col gap-3 rounded-[20px] border border-line bg-bg/95 p-3 backdrop-blur md:bottom-4">
+        <div className="flex items-center justify-between px-1 text-[13px] text-muted">
+          <span>{questions.length} / {MAX_QUESTIONS} pitanja</span>
+          <span>{questions.length >= 3 ? 'Spremno za objavu' : `Još ${3 - questions.length} do objave`}</span>
+        </div>
         <Publish quizId={id} enough={questions.length >= 3} />
-        <form action={deleteQuiz.bind(null, id)}><button className="w-full text-center text-[13px] text-muted underline">Obriši nacrt</button></form>
       </section>
+      <form action={deleteQuiz.bind(null, id)}><button className="w-full text-center text-[13px] text-muted underline">Obriši nacrt</button></form>
     </div>
   );
 }

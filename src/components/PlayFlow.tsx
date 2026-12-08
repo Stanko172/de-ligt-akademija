@@ -24,29 +24,41 @@ type Answered = {
   timedOut: boolean;
 } | null;
 
-const UI: Record<Verdict, { label: string; color: string; seg: string; icon: string }> = {
-  correct: { label: 'Točno', color: 'text-ok', seg: 'bg-ok', icon: '✓' },
-  partial: { label: 'Napola', color: 'text-warn', seg: 'bg-warn', icon: '½' },
-  wrong: { label: 'Netočno', color: 'text-red-text', seg: 'bg-red', icon: '✗' },
+export type Intro = { eyebrow: string; title: string; rules: string[]; cta?: string };
+
+const UI: Record<Verdict, { label: string; color: string; seg: string; icon: string; tile: string }> = {
+  correct: { label: 'Točno', color: 'text-ok', seg: 'bg-ok', icon: '✓', tile: 'bg-ok' },
+  partial: { label: 'Napola', color: 'text-warn', seg: 'bg-warn', icon: '½', tile: 'bg-warn' },
+  wrong: { label: 'Netočno', color: 'text-red-text', seg: 'bg-red', icon: '✗', tile: 'bg-red' },
 };
 
-/** Igra s odbrojavanjem (dnevni kviz, penali, kviz ekipe): pitanja dolaze jedno po jedno sa servera. */
+/** Igra s odbrojavanjem (dnevni kviz, penali, kviz ekipe):
+ *  uvod → 3-2-1 → pitanja jedno po jedno sa servera → završni ekran. Sat kreće tek kad igrač pritisne „Kreni”. */
 export function PlayFlow({
   title,
   open,
   answer,
   doneHref,
+  doneLabel = 'Rezultati',
   exitHref,
   style = 'points',
+  intro,
+  fresh = true,
 }: {
   title: string;
   open: (index: number) => Promise<Open>;
   answer: (index: number, text: string, slots?: string[]) => Promise<Answered>;
   doneHref: string;
+  doneLabel?: string;
   exitHref: string;
   style?: 'points' | 'penalty';
+  intro?: Intro;
+  /** false = igra je već započeta (nastavak): bez uvoda, sat već teče */
+  fresh?: boolean;
 }) {
   const router = useRouter();
+  const [phase, setPhase] = useState<'intro' | 'countdown' | 'play' | 'summary'>(intro && fresh ? 'intro' : 'play');
+  const [count, setCount] = useState(3);
   const [cur, setCur] = useState<Extract<Open, { index: number }> | null>(null);
   const [history, setHistory] = useState<Verdict[]>([]);
   const [result, setResult] = useState<Answered>(null);
@@ -78,9 +90,21 @@ export function PlayFlow({
     }
   }, [open, router, doneHref]);
 
+  // nastavak započete igre ili kraj odbrojavanja: učitaj pitanje
   useEffect(() => {
-    load(0);
-  }, [load]);
+    if (phase === 'play' && !cur) load(0);
+  }, [phase, cur, load]);
+
+  // 3-2-1
+  useEffect(() => {
+    if (phase !== 'countdown') return;
+    if (count === 0) {
+      const t = setTimeout(() => setPhase('play'), 500);
+      return () => clearTimeout(t);
+    }
+    const t = setTimeout(() => setCount((c) => c - 1), 800);
+    return () => clearTimeout(t);
+  }, [phase, count]);
 
   const submit = useCallback(async (text: string, slots?: string[]) => {
     if (!cur || sent.current) return;
@@ -89,12 +113,12 @@ export function PlayFlow({
     try {
       const r = await answer(cur.index, text, slots);
       if (!r) {
-        // već odgovoreno (npr. drugi tab) – samo idi na sljedeće
         await load(cur.index + 1);
         return;
       }
       setResult(expired.current ? { ...r, timedOut: true } : r);
       setHistory((h) => [...h, r.verdict]);
+      if ('vibrate' in navigator) navigator.vibrate(r.verdict === 'correct' ? 30 : [20, 40, 20]);
     } catch {
       sent.current = false;
       setError('Odgovor se nije poslao. Probaj ponovno.');
@@ -103,9 +127,9 @@ export function PlayFlow({
     }
   }, [cur, answer, load]);
 
-  // odbrojavanje; kad istekne, šalje se prazan odgovor (pitanje je promašeno)
+  // sat pitanja; kad istekne, šalje se prazan odgovor
   useEffect(() => {
-    if (!cur || result) return;
+    if (phase !== 'play' || !cur || result) return;
     const t = setInterval(() => {
       const l = Math.max(0, deadline.current - Date.now());
       setLeft(l);
@@ -114,10 +138,75 @@ export function PlayFlow({
         expired.current = true;
         submit('');
       }
-    }, 200);
+    }, 100);
     return () => clearInterval(t);
-  }, [cur, result, submit]);
+  }, [phase, cur, result, submit]);
 
+  // ───────── Uvod ─────────
+  if (phase === 'intro' && intro) {
+    return (
+      <div className="mx-auto flex min-h-dvh max-w-[560px] flex-col px-6 pb-8 pt-6">
+        <Link href={exitHref} className="w-fit text-[14px] text-muted hover:text-text">← Natrag</Link>
+        <div className="flex flex-1 flex-col justify-center gap-8 py-10">
+          <div className="flex flex-col gap-3">
+            <span className="eyebrow">{intro.eyebrow}</span>
+            <h1 className="h-display text-[34px] leading-[1.05]">{intro.title}</h1>
+          </div>
+          <ul className="flex flex-col gap-3.5">
+            {intro.rules.map((r, i) => (
+              <li key={i} className="flex animate-enter items-start gap-3 text-[16px] leading-snug text-text-soft" style={{ animationDelay: `${i * 70}ms` }}>
+                <span aria-hidden className="mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-red/15 text-[12px] font-bold text-red-text">{i + 1}</span>
+                {r}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <button type="button" onClick={() => { setCount(3); setPhase('countdown'); }} className="btn-primary w-full text-[17px]">
+          {intro.cta ?? 'Kreni'}
+        </button>
+      </div>
+    );
+  }
+
+  // ───────── 3-2-1 ─────────
+  if (phase === 'countdown') {
+    return (
+      <div className="flex min-h-dvh items-center justify-center" role="status" aria-label={count > 0 ? `Počinje za ${count}` : 'Kreće'}>
+        <span key={count} className="h-display animate-count text-[120px] leading-none text-red-text">{count > 0 ? count : 'Kreni!'}</span>
+      </div>
+    );
+  }
+
+  // ───────── Završni ekran ─────────
+  if (phase === 'summary') {
+    const goals = history.filter((v) => v === 'correct').length;
+    const final = result?.score ?? 0;
+    const n = history.length;
+    return (
+      <div className="mx-auto flex min-h-dvh max-w-[560px] flex-col items-center justify-center gap-7 px-6 pb-8 pt-6 text-center">
+        <span className="eyebrow">{title} · gotovo</span>
+        <div className="flex flex-col items-center gap-1">
+          <span className="h-display animate-pop text-[88px] leading-none"><CountUp to={style === 'penalty' ? goals : final} /></span>
+          <span className="text-[16px] text-muted">{style === 'penalty' ? `${goals === 1 ? 'gol' : goals > 1 && goals < 5 ? 'gola' : 'golova'} od ${n}` : `bodova · ${goals}/${n} točno`}</span>
+        </div>
+        <div className="flex flex-wrap justify-center gap-2" aria-hidden>
+          {history.map((v, i) => (
+            <span key={i} className={`flex h-11 w-11 animate-pop items-center justify-center rounded-[12px] text-[18px] font-bold ${style === 'penalty' ? 'bg-surface-2' : `${UI[v].tile} text-bg`}`} style={{ animationDelay: `${300 + i * 90}ms` }}>
+              {style === 'penalty' ? (v === 'correct' ? '⚽' : '🧤') : UI[v].icon}
+            </span>
+          ))}
+        </div>
+        <p className="max-w-[340px] text-[16px] leading-relaxed text-text-soft">
+          {style === 'penalty'
+            ? goals >= 4 ? 'Hladna glava s bijele točke.' : goals >= 2 ? 'Solidno. Sad čekamo protivnika.' : 'Vratar je danas bio raspoložen.'
+            : goals === n ? 'Savršeno! Sve točno.' : goals >= n * 0.7 ? 'Odlično odigrano.' : goals >= n * 0.4 ? 'Solidno. Sutra još bolje.' : 'Težak dan. Sutra je novi kviz.'}
+        </p>
+        <Link href={doneHref} replace className="btn-primary w-full">{doneLabel}</Link>
+      </div>
+    );
+  }
+
+  // ───────── Igra ─────────
   if (error && !cur) {
     return (
       <div className="mx-auto flex min-h-dvh max-w-[640px] flex-col items-center justify-center gap-4 px-6 text-center">
@@ -137,36 +226,38 @@ export function PlayFlow({
   const q = result?.question ?? cur.question;
   const frac = cur.limitMs ? left / cur.limitMs : 0;
   const secs = Math.ceil(left / 1000);
+  const urgent = !result && secs <= 5;
+  const goals = history.filter((v) => v === 'correct').length;
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-[640px] flex-col gap-6 px-6 pb-8 pt-4">
-      <header className="sticky top-0 z-10 -mx-6 flex flex-col gap-3 bg-bg/95 px-6 pb-3 pt-2 backdrop-blur">
+    <div className="mx-auto flex min-h-dvh max-w-[640px] flex-col gap-5 px-5 pb-8 pt-3">
+      <header className="sticky top-0 z-10 -mx-5 flex flex-col gap-2.5 bg-bg/95 px-5 pb-3 pt-2 backdrop-blur">
         <div className="flex items-center justify-between gap-3">
-          <span className="h-display text-[18px]">
-            {title} <span className="text-muted">· {cur.index + 1}/{cur.total}</span>
+          <Link href={exitHref} aria-label="Izađi (sat i dalje teče)" className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-muted hover:bg-surface hover:text-text">
+            <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </Link>
+          <span className="flex-1 text-center text-[14px] font-semibold text-text-soft">
+            {title} · <span className="tabular-nums text-text">{cur.index + 1}</span>/{cur.total}
           </span>
-          {style === 'points' ? (
-            <span className="h-display text-[18px] tabular-nums text-red-text">{result ? result.score : cur.score} b</span>
-          ) : (
-            <span className="flex gap-1 text-[16px]" aria-label="Penali">
-              {Array.from({ length: cur.total }, (_, k) => (
-                <span key={k} aria-hidden>{history[k] === 'correct' ? '⚽' : history[k] ? '❌' : '·'}</span>
-              ))}
-            </span>
-          )}
+          <span className="relative min-w-12 text-right">
+            <span className="h-display text-[18px] tabular-nums">{style === 'points' ? (result ? result.score : cur.score) : `⚽ ${goals}`}</span>
+            {result && result.points > 0 && (
+              <span key={`${cur.index}-pts`} aria-hidden className="absolute -top-1 right-0 animate-float-up text-[14px] font-bold text-ok">+{result.points}</span>
+            )}
+          </span>
         </div>
-        <div className="flex gap-1.5" aria-hidden>
+        <div className="flex gap-1" aria-hidden>
           {Array.from({ length: cur.total }, (_, idx) => {
             const v = history[idx];
-            return <span key={idx} className={`h-2 flex-1 rounded-full ${v ? UI[v].seg : idx === cur.index ? 'bg-text/80' : 'bg-line-strong'}`} />;
+            return <span key={idx} className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${v ? UI[v].seg : idx === cur.index ? 'bg-text/70' : 'bg-line-strong'}`} />;
           })}
         </div>
         {!result && (
           <div className="flex items-center gap-3" role="timer" aria-label={`Još ${secs} sekundi`}>
-            <span className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-line">
-              <span className={`absolute inset-y-0 left-0 rounded-full transition-[width] duration-200 ease-linear ${frac < 0.25 ? 'bg-red' : 'bg-text-soft'}`} style={{ width: `${frac * 100}%` }} />
+            <span className="relative h-2 flex-1 overflow-hidden rounded-full bg-line">
+              <span className={`absolute inset-y-0 left-0 rounded-full ${frac < 0.25 ? 'bg-red' : frac < 0.5 ? 'bg-warn' : 'bg-ok'}`} style={{ width: `${frac * 100}%`, transition: 'width 100ms linear, background-color 300ms' }} />
             </span>
-            <span className={`w-8 text-right text-[14px] font-bold tabular-nums ${frac < 0.25 ? 'text-red-text' : 'text-text-soft'}`}>{secs}s</span>
+            <span className={`w-9 text-right text-[15px] font-bold tabular-nums ${urgent ? 'animate-pulse text-red-text' : 'text-text-soft'}`}>{secs}s</span>
           </div>
         )}
       </header>
@@ -180,42 +271,73 @@ export function PlayFlow({
         {error && cur && <p role="alert" className="text-[14px] text-red-text">{error}</p>}
 
         {result && (
-          <div className="flex flex-col gap-4">
-            <div className={`card flex flex-col gap-2 border ${result.verdict === 'correct' ? 'border-ok/40 animate-pop' : result.verdict === 'partial' ? 'border-warn/40 animate-pop' : 'border-red/40 animate-shake'}`}>
-              <span className={`flex flex-wrap items-center gap-2 text-[17px] font-bold ${UI[result.verdict].color}`}>
-                <span aria-hidden>{style === 'penalty' ? (result.verdict === 'correct' ? '⚽' : '❌') : UI[result.verdict].icon}</span>
-                {style === 'penalty' ? (result.verdict === 'correct' ? 'Gol!' : result.timedOut ? 'Isteklo vrijeme – promašaj' : 'Promašaj') : result.timedOut ? 'Isteklo vrijeme' : UI[result.verdict].label}
-                {style === 'points' && result.points > 0 && <span className="rounded-full bg-ok/15 px-2.5 py-0.5 text-[13px] font-semibold text-ok">+{result.points}</span>}
-                {result.reason && !result.byAi && <span className="rounded-full bg-surface-2 px-2.5 py-0.5 text-[13px] font-semibold text-text-soft">{result.reason}</span>}
-              </span>
-              {q.list_items?.length && (q.format === 'Nabrajanje' || q.format === 'Damoklov mač') ? (
-                <ul className="flex flex-col gap-1">
-                  {q.list_items.map((it, idx) => (
-                    <li key={idx} className={`text-[16px] font-semibold ${result.listHits?.includes(idx) ? 'text-ok' : 'text-text'}`}>{result.listHits?.includes(idx) ? '✓ ' : ''}{it.answer}</li>
-                  ))}
-                </ul>
-              ) : q.format === 'Asocijacija' && q.list_items?.length ? (
-                <div className="flex flex-col gap-2">
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {q.list_items.map((it, k) => (
-                      <span key={k} className={`rounded-[10px] px-2.5 py-1.5 text-[14px] font-semibold ${result.colHits?.[k] ? 'bg-ok/15 text-ok' : 'bg-surface-2 text-text'}`}>{'ABCD'[k]} = {it.answer}</span>
+          <div className="flex flex-col gap-3">
+            <div className={`card flex flex-col gap-2.5 border ${result.verdict === 'correct' ? 'animate-pop border-ok/40' : result.verdict === 'partial' ? 'animate-pop border-warn/40' : 'animate-shake border-red/40'}`}>
+              <div className="flex items-center gap-3">
+                {style === 'penalty' ? (
+                  <span aria-hidden className="animate-goal text-[34px] leading-none">{result.verdict === 'correct' ? '⚽' : '🧤'}</span>
+                ) : (
+                  <span aria-hidden className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[18px] font-bold text-bg ${UI[result.verdict].tile}`}>{UI[result.verdict].icon}</span>
+                )}
+                <span className="flex flex-1 flex-col">
+                  <span className={`text-[18px] font-bold ${UI[result.verdict].color}`}>
+                    {style === 'penalty' ? (result.verdict === 'correct' ? 'GOL!' : result.timedOut ? 'Isteklo vrijeme – obranio' : 'Obranio!') : result.timedOut ? 'Isteklo vrijeme' : UI[result.verdict].label}
+                  </span>
+                  {style === 'points' && <span className="text-[13px] text-muted">{result.points > 0 ? `+${result.points} bodova${result.verdict === 'correct' && result.points > 100 ? ' (s bonusom za brzinu)' : ''}` : 'bez bodova'}</span>}
+                </span>
+                {result.reason && !result.byAi && <span className="rounded-full bg-surface-2 px-2.5 py-1 text-[13px] font-semibold text-text-soft">{result.reason}</span>}
+              </div>
+              <div className="border-t border-line pt-2.5">
+                <span className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted">Točan odgovor</span>
+                {q.list_items?.length && (q.format === 'Nabrajanje' || q.format === 'Damoklov mač') ? (
+                  <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                    {q.list_items.map((it, idx) => (
+                      <li key={idx} className={`rounded-full px-2.5 py-1 text-[14px] font-semibold ${result.listHits?.includes(idx) ? 'bg-ok/15 text-ok' : 'bg-surface-2 text-text'}`}>{result.listHits?.includes(idx) ? '✓ ' : ''}{it.answer}</li>
                     ))}
+                  </ul>
+                ) : q.format === 'Asocijacija' && q.list_items?.length ? (
+                  <div className="mt-1.5 flex flex-col gap-2">
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {q.list_items.map((it, k) => (
+                        <span key={k} className={`rounded-[10px] px-2.5 py-1.5 text-[14px] font-semibold ${result.colHits?.[k] ? 'bg-ok/15 text-ok' : 'bg-surface-2 text-text'}`}>{'ABCD'[k]} = {it.answer}</span>
+                      ))}
+                    </div>
+                    <span className="h-display text-[22px]">{q.answer}</span>
                   </div>
-                  <span className="h-display text-[22px]">{q.answer}</span>
-                </div>
-              ) : (
-                <span className="h-display text-[22px] text-text">{q.answer}</span>
-              )}
+                ) : (
+                  <p className="h-display mt-0.5 text-[22px] leading-tight">{q.answer}</p>
+                )}
+              </div>
               {result.byAi && result.reason && <p className="text-[14px] leading-relaxed text-text-soft">✦ {result.reason}</p>}
-              {q.explanation && <p className="text-[15px] leading-relaxed text-text-soft">{q.explanation}</p>}
+              {q.explanation && <p className="text-[14px] leading-relaxed text-text-soft">{q.explanation}</p>}
             </div>
-            <button type="button" autoFocus onClick={() => (result.finished ? router.replace(doneHref) : load(cur.index + 1))} className="btn-primary w-full animate-enter [animation-delay:120ms]">
-              {result.finished ? 'Rezultati' : 'Dalje'}
+            <button type="button" autoFocus onClick={() => (result.finished ? setPhase('summary') : load(cur.index + 1))} className="btn-primary w-full animate-enter [animation-delay:120ms]">
+              {result.finished ? 'Završi' : 'Sljedeće pitanje'}
             </button>
           </div>
         )}
       </div>
-      {!result && <Link href={exitHref} className="text-center text-[13px] text-muted">Izađi (sat i dalje teče)</Link>}
     </div>
   );
+}
+
+function CountUp({ to }: { to: number }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setN(to);
+      return;
+    }
+    const start = performance.now();
+    const dur = Math.min(1400, 500 + to * 2);
+    let raf = 0;
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - start) / dur);
+      setN(Math.round(to * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [to]);
+  return <>{n}</>;
 }

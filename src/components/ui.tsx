@@ -72,10 +72,22 @@ export function Meter({ value, tone = 'neutral' }: { value: number; tone?: 'ok' 
   );
 }
 
-export function Avatar({ name, size = 44 }: { name: string; size?: number }) {
+/** Boja avatara iz imena – svaki igrač ima svoju, uvijek istu. */
+export function hueOf(name: string) {
+  let h = 0;
+  for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360;
+  return h;
+}
+
+export function Avatar({ name, size = 44, ring }: { name: string; size?: number; ring?: 'gold' | 'red' }) {
+  const h = hueOf(name);
   return (
-    <span aria-hidden className="h-display flex shrink-0 items-center justify-center rounded-full bg-surface-2 text-red-text" style={{ width: size, height: size, fontSize: size * 0.42 }}>
-      {name.charAt(0).toUpperCase()}
+    <span
+      aria-hidden
+      className={`h-display flex shrink-0 items-center justify-center rounded-full ${ring === 'gold' ? 'ring-2 ring-[#f2c14e] ring-offset-2 ring-offset-bg' : ring === 'red' ? 'ring-2 ring-red-text ring-offset-2 ring-offset-bg' : ''}`}
+      style={{ width: size, height: size, fontSize: size * 0.42, background: `hsl(${h} 38% 24%)`, color: `hsl(${h} 85% 78%)` }}
+    >
+      {name.replace(/\(.*?\)/g, '').trim().charAt(0).toUpperCase() || '?'}
     </span>
   );
 }

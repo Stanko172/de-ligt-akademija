@@ -1,4 +1,5 @@
 import { Avatar, PageHeader, Pill, SectionTitle } from '@/components/ui';
+import { CopyButton } from '@/components/CopyButton';
 import { ShareButton } from '@/components/ShareButton';
 import { isTeamAdmin, requireMember } from '@/lib/auth';
 import { currentCaptain, hallOfFame } from '@/lib/daily-quiz';
@@ -40,77 +41,101 @@ export default async function Ekipa() {
 
   return (
     <div className="stagger flex flex-col gap-8">
-      <PageHeader title={team.name} description={`${members.length} ${members.length === 1 ? 'član' : 'članova'}. Tko pokriva što.`} />
+      <header className="flex flex-col gap-3">
+        <h1 className="h-display text-[28px] leading-tight">{team.name}</h1>
+        <div className="flex items-center gap-3">
+          <span className="flex -space-x-2">{members.slice(0, 6).map((m) => <Avatar key={m.id} name={m.display_name} size={30} />)}</span>
+          <span className="text-[14px] text-muted">{members.length} {members.length === 1 ? 'član' : 'članova'}</span>
+        </div>
+      </header>
 
       {team.status === 'pending' && (
-        <section className="card border border-warn/30 text-[15px] text-text-soft">
-          <span className="eyebrow text-warn">Čeka odobrenje</span>
-          <p className="mt-1.5">Ekipa je napravljena i ti već možeš igrati. Link za poziv proradi čim ekipu odobrimo – obično isti dan.</p>
+        <section className="card flex gap-3 border border-warn/30">
+          <span aria-hidden className="text-[22px]">⏳</span>
+          <p className="text-[15px] leading-relaxed text-text-soft"><strong className="text-text">Ekipa čeka odobrenje.</strong> Ti već možeš igrati, a link za poziv proradi čim je odobrimo – obično isti dan.</p>
         </section>
       )}
 
       {admin && team.status === 'active' && (
-        <section className="card flex flex-col gap-3">
-          <span className="eyebrow">Pozovi u ekipu</span>
-          <p className="text-[15px] text-text-soft">Pošalji link u WhatsApp grupu: tko ga otvori, napravi račun i odmah je u ekipi.</p>
-          <code className="overflow-x-auto rounded-[10px] bg-surface-2 px-3 py-2 text-[13px] text-text-soft">{inviteUrl(team.invite_code)}</code>
-          <div className="flex flex-wrap gap-2">
-            <ShareButton text={`Pridruži se ekipi ${team.name} u De Ligt Akademiji – dnevni kviz, liga i dueli:`} url={inviteUrl(team.invite_code)} title={team.name} label="Pošalji link" />
-            <form action={newInviteCode}><button className="btn-ghost">Novi link (stari prestaje vrijediti)</button></form>
+        <section className="relative overflow-hidden rounded-[24px] border border-red/30 bg-[radial-gradient(120%_90%_at_100%_0%,rgba(208,47,60,0.25)_0%,rgba(31,31,35,1)_60%)] p-5">
+          <div className="flex flex-col gap-3">
+            <span className="eyebrow">Pozovi u ekipu</span>
+            <p className="text-[15px] leading-relaxed text-text-soft">Pošalji link u vašu WhatsApp grupu. Tko ga otvori, napravi račun i odmah je u ekipi.</p>
+            <div className="grid grid-cols-[1fr_auto] gap-2">
+              <ShareButton text={`Pridruži se ekipi ${team.name} u De Ligt Akademiji – dnevni kviz, liga i dueli:`} url={inviteUrl(team.invite_code)} title={team.name} label="Pošalji link" />
+              <CopyButton value={inviteUrl(team.invite_code)} />
+            </div>
+            <details className="text-[13px] text-muted">
+              <summary className="w-fit cursor-pointer">Link je procurio?</summary>
+              <form action={newInviteCode} className="mt-2 flex items-center gap-3">
+                <span>Napravi novi – stari prestaje vrijediti.</span>
+                <button className="btn-ghost btn-xs">Novi link</button>
+              </form>
+            </details>
           </div>
         </section>
       )}
 
       <section className="flex flex-col gap-3">
         <SectionTitle count={members.length}>Članovi</SectionTitle>
-        <ul className="grid gap-2.5 sm:grid-cols-2">
+        <ul className="card flex flex-col p-2">
           {members.map((m) => {
             const strong = m.stats.filter((s) => s.level === 'Jak').map((s) => s.topic);
             const solid = m.stats.filter((s) => s.level === 'Solidno').map((s) => s.topic);
             return (
-              <li key={m.id} className="card flex flex-col gap-3 p-4">
-                <span className="flex items-center gap-3">
-                  <Avatar name={m.display_name} size={38} />
-                  <span className="flex-1 text-[16px] font-semibold">{m.display_name}{captain?.user_id === m.id ? ' ©' : ''}</span>
-                  {role.get(m.id) === 'admin' && <Pill tone="info">Admin</Pill>}
-                </span>
-                {strong.length || solid.length ? (
-                  <span className="flex flex-wrap gap-1.5">
-                    {strong.map((t) => <Pill key={t} tone="ok">{t}</Pill>)}
-                    {solid.map((t) => <Pill key={t} tone="info">{t}</Pill>)}
+              <li key={m.id} className="flex items-start gap-3 rounded-[14px] px-3 py-3">
+                <Avatar name={m.display_name} size={40} ring={captain?.user_id === m.id ? 'gold' : undefined} />
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="text-[16px] font-semibold">{m.display_name}</span>
+                    {captain?.user_id === m.id && <span className="rounded-full bg-[#f2c14e]/15 px-2 py-0.5 text-[11px] font-bold text-[#f2c14e]">© Kapetan</span>}
+                    {role.get(m.id) === 'admin' && <Pill tone="info">Admin</Pill>}
+                    {m.id === profile.id && <span className="text-[12px] text-muted">(ti)</span>}
                   </span>
-                ) : (
-                  <span className="text-[13px] text-muted">Tek se zagrijava</span>
-                )}
+                  {strong.length || solid.length ? (
+                    <span className="flex flex-wrap gap-1.5">
+                      {strong.map((t) => <Pill key={t} tone="ok">{t}</Pill>)}
+                      {solid.map((t) => <Pill key={t} tone="info">{t}</Pill>)}
+                    </span>
+                  ) : (
+                    <span className="text-[13px] text-muted">Tek se zagrijava</span>
+                  )}
+                </div>
                 {admin && m.id !== profile.id && (
-                  <div className="flex flex-wrap gap-2 border-t border-line pt-2.5">
-                    <form action={setTeamRole.bind(null, m.id, role.get(m.id) === 'admin' ? 'member' : 'admin')}>
-                      <button className="btn-ghost btn-xs">{role.get(m.id) === 'admin' ? 'Makni admina' : 'Postavi za admina'}</button>
-                    </form>
-                    <form action={removeFromTeam.bind(null, m.id)}><button className="btn-ghost btn-xs text-red-text">Makni iz ekipe</button></form>
-                  </div>
+                  <details className="relative">
+                    <summary aria-label={`Radnje za ${m.display_name}`} className="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-full text-[18px] text-muted hover:bg-surface-2">⋯</summary>
+                    <div className="absolute right-0 top-10 z-20 flex w-52 flex-col gap-1 rounded-[14px] border border-line bg-bg p-1.5 shadow-xl">
+                      <form action={setTeamRole.bind(null, m.id, role.get(m.id) === 'admin' ? 'member' : 'admin')}>
+                        <button className="w-full rounded-[10px] px-3 py-2.5 text-left text-[14px] hover:bg-surface">{role.get(m.id) === 'admin' ? 'Makni admin prava' : 'Postavi za admina'}</button>
+                      </form>
+                      <form action={removeFromTeam.bind(null, m.id)}>
+                        <button className="w-full rounded-[10px] px-3 py-2.5 text-left text-[14px] text-red-text hover:bg-surface">Makni iz ekipe</button>
+                      </form>
+                    </div>
+                  </details>
                 )}
               </li>
             );
           })}
         </ul>
-        <p className="text-[12px] text-muted"><span className="text-ok">Zeleno</span> je jak, bijelo solidno.</p>
+        <p className="px-1 text-[12px] text-muted"><span className="text-ok">Zeleno</span> je jaka tema, bijelo solidna.</p>
       </section>
 
       <section className="flex flex-col gap-3">
         <SectionTitle>Kuća slavnih</SectionTitle>
         {hall.length ? (
-          <ul className="card flex flex-col p-0">
+          <ul className="-mx-5 flex gap-2.5 overflow-x-auto px-5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
             {hall.map((h) => (
-              <li key={h.month} className="flex min-h-[50px] items-center gap-3 border-b border-line px-4 py-2 last:border-b-0">
-                <span className="flex-1 text-[15px] text-text-soft">{monthLabel(h.month.slice(0, 7))}</span>
-                <span className="text-[15px] font-semibold">{h.user_id ? name.get(h.user_id) ?? 'bivši član' : '–'} ©</span>
-                <span className="w-14 text-right text-[13px] tabular-nums text-muted">{h.points} b</span>
+              <li key={h.month} className="card flex min-w-[150px] shrink-0 flex-col items-center gap-2 border border-[#f2c14e]/20 p-4 text-center">
+                <span aria-hidden className="text-[26px]">🏆</span>
+                <span className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[#f2c14e]">{monthLabel(h.month.slice(0, 7))}</span>
+                <span className="text-[15px] font-semibold">{h.user_id ? name.get(h.user_id) ?? 'bivši član' : '–'}</span>
+                <span className="text-[12px] tabular-nums text-muted">{h.points} b</span>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="card text-[15px] text-text-soft">Prvi kapetan dobiva traku © na kraju ovog mjeseca. Liga je na kartici Kviz.</p>
+          <p className="card text-[15px] text-text-soft">🏆 Prvi kapetan dobiva traku © na kraju ovog mjeseca. Liga je na kartici Kviz.</p>
         )}
       </section>
 

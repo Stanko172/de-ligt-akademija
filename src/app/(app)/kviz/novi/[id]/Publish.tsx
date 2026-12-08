@@ -12,7 +12,6 @@ export function Publish({ quizId, enough }: { quizId: number; enough: boolean })
       <form action={action}>
         <button disabled={!enough || pending} className="btn-primary w-full">{pending ? 'AI provjerava…' : 'Provjeri i objavi ekipi'}</button>
       </form>
-      {!enough && <p className="text-[13px] text-muted">Dodaj barem 3 pitanja.</p>}
       {(state?.error || forced?.error) && <p role="alert" className="text-[14px] text-warn">{forced?.error ?? state?.error}</p>}
       {suspicious && (
         <form action={forceAction}><button disabled={forcing} className="btn-ghost w-full">Objavi svejedno</button></form>
