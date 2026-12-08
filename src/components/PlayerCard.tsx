@@ -20,9 +20,8 @@ export function PlayerCard({ name, xp, rating, games, hex, compare }: {
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="truncate text-[18px] font-semibold leading-tight">{name}</span>
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-text-soft">
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px] text-text-soft">
             <span className="whitespace-nowrap">{lvl.icon} {lvl.name}{lvl.stars > 0 ? ` ${starsLabel(lvl.stars)}` : ''}</span>
-            <span aria-hidden className="text-muted">·</span>
             <span className="whitespace-nowrap" title="Rejting dvoboja">⚔️ {games > 0 ? rating : '—'}{games > 0 ? <span className="text-muted"> {tier.name}</span> : null}</span>
           </span>
         </div>
