@@ -18,7 +18,12 @@ export function GamePicker({ members, sixtyLeft, me, records }: { members: Membe
   const { online, invite } = useLive();
   const [game, setGame] = useState<GameId | null>(null);
   const [drag, setDrag] = useState(0);
-  const dragStart = useRef<number | null>(null);
+  const [closing, setClosing] = useState(false);
+  const dragStart = useRef<{ y: number; t: number } | null>(null);
+  const close = () => {
+    setClosing(true);
+    setTimeout(() => { setGame(null); setClosing(false); setDrag(0); }, 240);
+  };
   const [mode, setMode] = useState<'solo' | 'duel'>('solo');
   const [who, setWho] = useState('link');
   const [livePending, startLive] = useTransition();
@@ -118,22 +123,38 @@ export function GamePicker({ members, sixtyLeft, me, records }: { members: Membe
 
       {g && game && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-labelledby="game-title">
-          <button type="button" aria-label="Zatvori" onClick={() => setGame(null)} className="absolute inset-0 animate-fade bg-black/60 backdrop-blur-[2px]" />
+          <button type="button" aria-label="Zatvori" onClick={close} className="absolute inset-0 animate-fade bg-black/60 backdrop-blur-[2px] transition-opacity duration-200" style={{ opacity: closing ? 0 : drag ? Math.max(0.2, 1 - drag / 400) : undefined }} />
+          {/* omotač nosi povlačenje (animacija ulaska je na formi, pa se ne sudaraju) */}
+          <div
+            className="relative flex w-full max-w-[520px] justify-center"
+            style={{ transform: closing ? 'translateY(100%)' : drag ? `translateY(${drag}px)` : undefined, transition: drag && !closing ? 'none' : 'transform 260ms cubic-bezier(.2,.8,.2,1)' }}
+            onTouchStart={(e) => {
+              const f = e.currentTarget.querySelector('form');
+              // povlačenje samo kad je sadržaj na vrhu (inače korisnik skrola)
+              dragStart.current = !f || f.scrollTop <= 0 ? { y: e.touches[0].clientY, t: Date.now() } : null;
+            }}
+            onTouchMove={(e) => {
+              if (!dragStart.current) return;
+              const dy = e.touches[0].clientY - dragStart.current.y;
+              if (dy < 0 && !drag) { dragStart.current = null; return; }
+              setDrag(Math.max(0, dy));
+            }}
+            onTouchEnd={() => {
+              const st = dragStart.current;
+              dragStart.current = null;
+              if (!st) return;
+              const fast = drag / Math.max(1, Date.now() - st.t) > 0.6;
+              if (drag > 110 || (fast && drag > 30)) close();
+              else setDrag(0);
+            }}
+          >
           <form
             action={mode === 'solo' ? soloAction : duelAction}
-            style={{ transform: drag ? `translateY(${drag}px)` : undefined, transition: drag ? 'none' : 'transform 250ms cubic-bezier(.2,.8,.2,1)' }}
-            className="relative flex max-h-[90dvh] w-full max-w-[520px] animate-sheet flex-col gap-5 overflow-y-auto overflow-x-hidden overscroll-contain rounded-t-[28px] border border-line bg-bg px-5 pb-[max(env(safe-area-inset-bottom),20px)] pt-3 sm:rounded-[28px] sm:pb-6"
+            className="relative flex max-h-[90dvh] w-full animate-sheet flex-col gap-5 overflow-y-auto overflow-x-hidden overscroll-contain rounded-t-[28px] border border-line bg-bg px-5 pb-[max(env(safe-area-inset-bottom),20px)] pt-3 sm:rounded-[28px] sm:pb-6"
+            style={drag ? { overflowY: 'hidden' } : undefined}
           >
-            {/* povuci prema dolje za zatvaranje */}
-            <div
-              className="-mx-5 -mt-3 flex touch-none justify-center pb-1 pt-3 sm:hidden"
-              onTouchStart={(e) => { dragStart.current = e.touches[0].clientY; }}
-              onTouchMove={(e) => { if (dragStart.current != null) setDrag(Math.max(0, e.touches[0].clientY - dragStart.current)); }}
-              onTouchEnd={() => { if (drag > 90) setGame(null); setDrag(0); dragStart.current = null; }}
-            >
-              <span aria-hidden className="h-1 w-10 rounded-full bg-line-strong" />
-            </div>
-            <button type="button" onClick={() => setGame(null)} aria-label="Zatvori" className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full text-[18px] text-muted hover:bg-surface hover:text-text">✕</button>
+            <span aria-hidden className="mx-auto h-1 w-10 shrink-0 rounded-full bg-line-strong sm:hidden" />
+            <button type="button" onClick={close} aria-label="Zatvori" className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full text-[18px] text-muted hover:bg-surface hover:text-text">✕</button>
             <input type="hidden" name="kind" value={game} />
             <input type="hidden" name="opponent" value={who} />
             {task && <input type="hidden" name="task" value={task} />}
@@ -238,6 +259,7 @@ export function GamePicker({ members, sixtyLeft, me, records }: { members: Membe
               </button>
             )}
           </form>
+          </div>
         </div>,
         document.body,
       )}
