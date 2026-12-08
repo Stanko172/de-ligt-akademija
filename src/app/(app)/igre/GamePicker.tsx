@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useActionState, useEffect, useState, useTransition } from 'react';
+import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
 import { createPortal } from 'react-dom';
 import { Avatar } from '@/components/ui';
 import { useLive } from '@/components/LiveProvider';
@@ -17,6 +17,8 @@ export function GamePicker({ members, sixtyLeft, me, records }: { members: Membe
   const router = useRouter();
   const { online, invite } = useLive();
   const [game, setGame] = useState<GameId | null>(null);
+  const [drag, setDrag] = useState(0);
+  const dragStart = useRef<number | null>(null);
   const [mode, setMode] = useState<'solo' | 'duel'>('solo');
   const [who, setWho] = useState('link');
   const [livePending, startLive] = useTransition();
@@ -117,12 +119,25 @@ export function GamePicker({ members, sixtyLeft, me, records }: { members: Membe
       {g && game && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-labelledby="game-title">
           <button type="button" aria-label="Zatvori" onClick={() => setGame(null)} className="absolute inset-0 animate-fade bg-black/60 backdrop-blur-[2px]" />
-          <form action={mode === 'solo' ? soloAction : duelAction} className="relative flex max-h-[90dvh] w-full max-w-[520px] animate-sheet flex-col gap-5 overflow-y-auto rounded-t-[28px] border border-line bg-bg px-5 pb-[max(env(safe-area-inset-bottom),20px)] pt-3 sm:rounded-[28px] sm:pb-6">
-            <span aria-hidden className="mx-auto h-1 w-10 rounded-full bg-line-strong sm:hidden" />
+          <form
+            action={mode === 'solo' ? soloAction : duelAction}
+            style={{ transform: drag ? `translateY(${drag}px)` : undefined, transition: drag ? 'none' : 'transform 250ms cubic-bezier(.2,.8,.2,1)' }}
+            className="relative flex max-h-[90dvh] w-full max-w-[520px] animate-sheet flex-col gap-5 overflow-y-auto overflow-x-hidden overscroll-contain rounded-t-[28px] border border-line bg-bg px-5 pb-[max(env(safe-area-inset-bottom),20px)] pt-3 sm:rounded-[28px] sm:pb-6"
+          >
+            {/* povuci prema dolje za zatvaranje */}
+            <div
+              className="-mx-5 -mt-3 flex touch-none justify-center pb-1 pt-3 sm:hidden"
+              onTouchStart={(e) => { dragStart.current = e.touches[0].clientY; }}
+              onTouchMove={(e) => { if (dragStart.current != null) setDrag(Math.max(0, e.touches[0].clientY - dragStart.current)); }}
+              onTouchEnd={() => { if (drag > 90) setGame(null); setDrag(0); dragStart.current = null; }}
+            >
+              <span aria-hidden className="h-1 w-10 rounded-full bg-line-strong" />
+            </div>
+            <button type="button" onClick={() => setGame(null)} aria-label="Zatvori" className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full text-[18px] text-muted hover:bg-surface hover:text-text">✕</button>
             <input type="hidden" name="kind" value={game} />
             <input type="hidden" name="opponent" value={who} />
             {task && <input type="hidden" name="task" value={task} />}
-            <div className="flex items-start gap-3">
+            <div className="flex items-start gap-3 pr-10">
               <span aria-hidden className="text-[40px] leading-none">{g.icon}</span>
               <div className="flex flex-col gap-1">
                 <h2 id="game-title" className="h-display text-[24px] leading-tight">{g.label}</h2>
@@ -131,9 +146,10 @@ export function GamePicker({ members, sixtyLeft, me, records }: { members: Membe
             </div>
 
             {g.solo && g.duel && (
-              <div role="tablist" aria-label="Način igre" className="grid grid-cols-2 gap-1 rounded-[16px] bg-surface p-1">
+              <div role="tablist" aria-label="Način igre" className="relative grid grid-cols-2 gap-1 rounded-[16px] bg-surface p-1">
+                <span aria-hidden className="absolute inset-y-1 left-1 w-[calc(50%-6px)] rounded-[12px] bg-surface-2 shadow-sm transition-transform duration-300 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none" style={{ transform: mode === 'duel' ? 'translateX(calc(100% + 4px))' : 'none' }} />
                 {([['solo', game === 'veze' ? '🧩 Slagalica dana' : '🎯 Igraj sam'], ['duel', '⚔️ Izazovi nekoga']] as const).map(([m, label]) => (
-                  <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)} className={`min-h-11 rounded-[12px] text-[14px] font-semibold transition-colors ${mode === m ? 'bg-surface-2 text-text shadow-sm' : 'text-muted hover:text-text'}`}>{label}</button>
+                  <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)} className={`relative z-[1] min-h-11 rounded-[12px] text-[14px] font-semibold transition-colors duration-200 ${mode === m ? 'text-text' : 'text-muted hover:text-text'}`}>{label}</button>
                 ))}
               </div>
             )}
@@ -171,10 +187,12 @@ export function GamePicker({ members, sixtyLeft, me, records }: { members: Membe
               </fieldset>
             )}
 
-            {mode === 'duel' && (
+            <div className="-mt-5 grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none" style={{ gridTemplateRows: mode === 'duel' ? '1fr' : '0fr', opacity: mode === 'duel' ? 1 : 0 }} inert={mode !== 'duel'} aria-hidden={mode !== 'duel'}>
+              <div className="min-h-0 overflow-hidden">
+                <div className="pt-5">
               <fieldset className="flex flex-col gap-2.5">
                 <legend className="mb-2 text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Koga izazivaš?</legend>
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-4 gap-2 [&>label]:min-w-0">
                   <label className="flex cursor-pointer flex-col items-center gap-1.5 rounded-[16px] border border-line p-2 text-center has-[:checked]:border-red-text has-[:checked]:bg-red/10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-red-text">
                     <input type="radio" name="who" value="link" checked={who === 'link'} onChange={() => setWho('link')} className="sr-only" />
                     <span aria-hidden className="flex h-11 w-11 items-center justify-center rounded-full bg-surface-2 text-[18px]">🔗</span>
@@ -190,7 +208,9 @@ export function GamePicker({ members, sixtyLeft, me, records }: { members: Membe
                 </div>
                 <p className="text-[13px] text-muted">{who === 'link' ? 'Dobit ćeš link koji možeš poslati bilo kome – i onima koji još nemaju račun.' : `Odigraš sad, ${target?.display_name} kad stigne – ne moraš ga čekati.`}</p>
               </fieldset>
-            )}
+                </div>
+              </div>
+            </div>
 
             {error && <p role="alert" className="text-[14px] text-warn">{error}</p>}
             {mode === 'solo' ? (
