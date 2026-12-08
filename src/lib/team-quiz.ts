@@ -4,7 +4,6 @@ import type { Question } from './data';
 import type { AnswerResult, OpenResult } from './daily-quiz';
 import { gradeAnswer, GRACE_MS, hideAnswers, timeLimitMs } from './grade';
 import { answerPoints } from './league';
-import { playOrder, shuffleOptions } from './shuffle';
 import { createAdminClient } from './supabase/admin';
 import { awardXp } from './xp-server';
 
@@ -120,13 +119,6 @@ async function loadPlay(quizId: number, userId: string) {
   return data;
 }
 
-/** Svaki igrač dobije pitanja drugim redom i ABC odgovore izmiješane. */
-function playerQuestion(questions: Parameters<typeof asQuestion>[0][], quizId: number, userId: string, pos: number) {
-  const order = playOrder(questions.length, `tq${quizId}:${userId}`);
-  const q = asQuestion(questions[order[pos]]);
-  return shuffleOptions(q, `${userId}:${q.id}`);
-}
-
 export async function openTeamQuizQuestion(userId: string, teamId: number | null, quizId: number, _index: number): Promise<OpenResult> {
   const admin = createAdminClient();
   const [{ quiz, questions }, existing] = await Promise.all([getTeamQuiz(quizId), loadPlay(quizId, userId)]);
@@ -143,7 +135,7 @@ export async function openTeamQuizQuestion(userId: string, teamId: number | null
     started = new Date().toISOString();
     await admin.from('team_quiz_plays').update({ q_started_at: started }).eq('quiz_id', quizId).eq('user_id', userId);
   }
-  const q = playerQuestion(questions, quizId, userId, i);
+  const q = asQuestion(questions[i]);
   const limitMs = timeLimitMs(q.format);
   return { index: i, total: questions.length, question: hideAnswers(q), limitMs, remainingMs: Math.max(0, limitMs - (Date.now() - new Date(started).getTime())), score: play.score, answers: play.answers };
 }
@@ -153,7 +145,7 @@ export async function answerTeamQuizQuestion(userId: string, teamId: number | nu
   const [{ quiz, questions }, play] = await Promise.all([getTeamQuiz(quizId), loadPlay(quizId, userId)]);
   if (!quiz || !canPlay(quiz, teamId)) return null;
   if (!play || play.finished_at || play.current_index !== index || !play.q_started_at || !questions[index]) return null;
-  const q = playerQuestion(questions, quizId, userId, index);
+  const q = asQuestion(questions[index]);
   const limitMs = timeLimitMs(q.format);
   const elapsed = Date.now() - new Date(play.q_started_at).getTime();
   const timedOut = elapsed > limitMs + GRACE_MS;

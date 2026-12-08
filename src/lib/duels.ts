@@ -1,7 +1,6 @@
 import 'server-only';
 import { normalize } from './answers';
 import { notify } from './push';
-import { playOrder, shuffleOptions } from './shuffle';
 import { askJson, hasAi, MODELS } from './ai';
 import type { AnswerResult, OpenResult } from './daily-quiz';
 import { QUESTION_FIELDS, type Question } from './data';
@@ -153,12 +152,7 @@ async function questionById(id: number) {
 
 /** Koja pitanja igrač trenutno puca: glavnih 5 ili raspucavanje. */
 function stage(d: Duel, p: DuelPlay) {
-  if (!p.finished_at) {
-    // ista pitanja za oba igrača, ali svaki ih puca drugim redom
-    const ids = d.question_ids ?? [];
-    const order = playOrder(ids.length, `${d.id}:${p.user_id}`);
-    return { phase: 'main' as const, ids: order.map((i) => ids[i]), done: p.answers.length };
-  }
+  if (!p.finished_at) return { phase: 'main' as const, ids: d.question_ids ?? [], done: p.answers.length };
   if (d.status === 'sudden' && p.sudden.length < SUDDEN) return { phase: 'sudden' as const, ids: d.sudden_ids ?? [], done: p.sudden.length };
   return null;
 }
@@ -177,7 +171,7 @@ export async function openDuelQuestion(userId: string, duelId: number, _index: n
     startWrite ? db().from('duel_plays').update({ q_started_at: startWrite }).eq('duel_id', duelId).eq('user_id', userId) : null,
   ]);
   if (!raw) return { done: true };
-  const q = shuffleOptions(raw, `${userId}:${raw.id}`);
+  const q = raw;
   const limitMs = timeLimitMs(q.format);
   const list = st.phase === 'main' ? p.answers : p.sudden;
   return { index: st.done, total: st.ids.length, question: hideAnswers(q), limitMs, remainingMs: Math.max(0, limitMs - (Date.now() - new Date(started).getTime())), score: p.score, answers: list };
@@ -191,7 +185,7 @@ export async function answerDuelQuestion(userId: string, duelId: number, index: 
   if (!st || st.done !== index) return null;
   const raw = await questionById(st.ids[index]);
   if (!raw) return null;
-  const q = shuffleOptions(raw, `${userId}:${raw.id}`);
+  const q = raw;
   const limitMs = timeLimitMs(q.format);
   const elapsed = Date.now() - new Date(p.q_started_at).getTime();
   const timedOut = elapsed > limitMs + GRACE_MS;
