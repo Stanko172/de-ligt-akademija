@@ -171,8 +171,8 @@ export default async function Kviz() {
                   ) : (
                     <p className="text-[15px] text-text-soft">Odigraj današnji kviz i uđi u ligu.</p>
                   )}
-                  {standings.filter((s, i) => i >= 3 && s.canStillWin).length > 0 && (
-                    <p className="text-[13px] text-muted">Još mogu do kapetana: {standings.filter((s, i) => i >= 3 && s.canStillWin).map((s) => name.get(s.user_id)).join(', ')}</p>
+                  {standings.filter((s, i) => i >= 3 && s.canStillWin && s.user_id !== profile.id).length > 0 && (
+                    <p className="text-[13px] text-muted">Još mogu do kapetana: {standings.filter((s, i) => i >= 3 && s.canStillWin && s.user_id !== profile.id).map((s) => name.get(s.user_id)).join(', ')}</p>
                   )}
                 </>
               ) : (

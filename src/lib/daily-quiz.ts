@@ -1,7 +1,7 @@
 import 'server-only';
 import { QUESTION_FIELDS, type Question } from './data';
 import { gradeAnswer, GRACE_MS, hideAnswers, timeLimitMs } from './grade';
-import { answerPoints, localDay, monthStandings, prevMonth, rankDay, type Play } from './league';
+import { answerPoints, daysInMonth, localDay, monthStandings, prevMonth, rankDay, type Play } from './league';
 import { createAdminClient } from './supabase/admin';
 
 export const DAILY_COUNT = 7;
@@ -197,8 +197,9 @@ export async function captainFor(teamId: number, month: string): Promise<{ user_
   const { data } = await admin.from('team_captains').select('user_id,points').eq('team_id', teamId).eq('month', key).maybeSingle();
   if (data) return data;
   if (month >= localDay().slice(0, 7)) return null; // mjesec još traje
-  const plays = await teamPlays(teamId, `${month}-01`, `${month}-31`);
-  const top = monthStandings(plays, month, `${month}-31`)[0];
+  const last = `${month}-${String(daysInMonth(month)).padStart(2, '0')}`;
+  const plays = await teamPlays(teamId, `${month}-01`, last);
+  const top = monthStandings(plays, month, last)[0];
   if (!top) return null;
   await admin.from('team_captains').upsert({ team_id: teamId, month: key, user_id: top.user_id, points: top.points }, { onConflict: 'team_id,month', ignoreDuplicates: true });
   return { user_id: top.user_id, points: top.points };

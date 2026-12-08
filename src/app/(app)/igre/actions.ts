@@ -39,7 +39,7 @@ export async function rematch(duelId: number) {
   const { profile } = await requireMember();
   const { getDuel } = await import('@/lib/duels');
   const d = await getDuel(duelId);
-  if (!d) redirect('/igre');
+  if (!d || (d.challenger !== profile.id && d.opponent !== profile.id)) redirect('/igre');
   const other = d.challenger === profile.id ? d.opponent : d.challenger;
   const r = await createDuel(profile.id, d.kind, other);
   if (r.error || !r.duel) redirect(`/igre/${duelId}?greska=${encodeURIComponent(r.error ?? 'Nije uspjelo.')}`);

@@ -43,7 +43,7 @@ export default async function Duel({ params, searchParams }: { params: Promise<{
       {d.kind === 'penali' && p && show && (
         <span className="flex flex-col gap-1 text-[18px]" aria-hidden>
           <span>{p.answers.map((a, i) => <span key={i}>{a.verdict === 'correct' ? '⚽' : '❌'}</span>)}</span>
-          {p.sudden.length > 0 && <span className="text-[14px]">{p.sudden.map((a, i) => <span key={i}>{a.verdict === 'correct' ? '⚽' : '❌'}</span>)}</span>}
+          {p.sudden.length > 0 && (d.status === 'done' || (mine?.sudden.length ?? 0) >= SUDDEN || p.user_id === profile.id) && <span className="text-[14px]">{p.sudden.map((a, i) => <span key={i}>{a.verdict === 'correct' ? '⚽' : '❌'}</span>)}</span>}
         </span>
       )}
     </div>
