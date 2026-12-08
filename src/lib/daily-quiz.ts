@@ -2,6 +2,7 @@ import 'server-only';
 import { QUESTION_FIELDS, type Question } from './data';
 import { gradeAnswer, GRACE_MS, hideAnswers, timeLimitMs } from './grade';
 import { answerPoints, dayStreak, daysInMonth, localDay, monthStandings, prevMonth, rankDay, type Play } from './league';
+import { playOrder, shuffleOptions } from './shuffle';
 import { createAdminClient } from './supabase/admin';
 import { awardXp } from './xp-server';
 
@@ -112,10 +113,17 @@ export type OpenResult =
   | { done?: false; index: number; total: number; question: Question; limitMs: number; remainingMs: number; score: number; answers: Answer[] };
 
 /** Otvori pitanje `index`. Vrijeme kreće na serveru – osvježavanje stranice ne resetira sat. */
+/** Isti 7 pitanja za sve, ali svaki igrač ih dobije drugim redom (prvo lagano i zadnje najteže ostaju na mjestu). */
+function dailyQuestionId(ids: number[], userId: string, day: string, pos: number) {
+  return ids[playOrder(ids.length, `${userId}:${day}`, { keepFirst: true, keepLast: true })[pos]];
+}
+
 export async function openDailyQuestion(userId: string, teamId: number | null, index: number): Promise<OpenResult> {
   const admin = createAdminClient();
-  const daily = await getOrCreateDaily();
-  let play = await myPlay(userId, daily.day);
+  const today = localDay();
+  // dnevni kviz i moja igra paralelno (jedan krug do baze manje)
+  const [daily, existing] = await Promise.all([getOrCreateDaily(today), myPlay(userId, today)]);
+  let play = existing;
   if (!play) {
     await admin.from('daily_plays').upsert({ day: daily.day, user_id: userId, team_id: teamId }, { onConflict: 'day,user_id', ignoreDuplicates: true });
     play = await myPlay(userId, daily.day);
@@ -123,14 +131,15 @@ export async function openDailyQuestion(userId: string, teamId: number | null, i
   if (!play || play.finished_at || play.current_index >= daily.question_ids.length) return { done: true };
   const i = play.current_index; // klijent ne bira pitanje – uvijek sljedeće neodgovoreno
   void index;
-  const q = await questionById(daily.question_ids[i]);
-  if (!q) return { done: true };
-  const limitMs = timeLimitMs(q.format);
   let started = play.q_started_at;
-  if (!started) {
-    started = new Date().toISOString();
-    await admin.from('daily_plays').update({ q_started_at: started }).eq('day', daily.day).eq('user_id', userId);
-  }
+  const startWrite = started ? null : (started = new Date().toISOString());
+  const [raw] = await Promise.all([
+    questionById(dailyQuestionId(daily.question_ids, userId, daily.day, i)),
+    startWrite ? admin.from('daily_plays').update({ q_started_at: startWrite }).eq('day', daily.day).eq('user_id', userId) : null,
+  ]);
+  if (!raw) return { done: true };
+  const q = shuffleOptions(raw, `${userId}:${raw.id}`);
+  const limitMs = timeLimitMs(q.format);
   const remainingMs = Math.max(0, limitMs - (Date.now() - new Date(started).getTime()));
   return { index: i, total: daily.question_ids.length, question: hideAnswers(q), limitMs, remainingMs, score: play.score, answers: play.answers };
 }
@@ -150,11 +159,12 @@ export type AnswerResult = {
 
 export async function answerDailyQuestion(userId: string, index: number, typed: string, slots?: string[]): Promise<AnswerResult | null> {
   const admin = createAdminClient();
-  const daily = await getOrCreateDaily();
-  const play = await myPlay(userId, daily.day);
+  const today = localDay();
+  const [daily, play] = await Promise.all([getOrCreateDaily(today), myPlay(userId, today)]);
   if (!play || play.finished_at || play.current_index !== index || !play.q_started_at) return null;
-  const q = await questionById(daily.question_ids[index]);
-  if (!q) return null;
+  const raw = await questionById(dailyQuestionId(daily.question_ids, userId, daily.day, index));
+  if (!raw) return null;
+  const q = shuffleOptions(raw, `${userId}:${raw.id}`);
   const limitMs = timeLimitMs(q.format);
   const elapsed = Date.now() - new Date(play.q_started_at).getTime();
   const timedOut = elapsed > limitMs + GRACE_MS;

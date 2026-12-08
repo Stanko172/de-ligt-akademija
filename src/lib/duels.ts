@@ -1,6 +1,7 @@
 import 'server-only';
 import { normalize } from './answers';
 import { notify } from './push';
+import { playOrder, shuffleOptions } from './shuffle';
 import { askJson, hasAi, MODELS } from './ai';
 import type { AnswerResult, OpenResult } from './daily-quiz';
 import { QUESTION_FIELDS, type Question } from './data';
@@ -152,39 +153,45 @@ async function questionById(id: number) {
 
 /** Koja pitanja igrač trenutno puca: glavnih 5 ili raspucavanje. */
 function stage(d: Duel, p: DuelPlay) {
-  if (!p.finished_at) return { phase: 'main' as const, ids: d.question_ids ?? [], done: p.answers.length };
+  if (!p.finished_at) {
+    // ista pitanja za oba igrača, ali svaki ih puca drugim redom
+    const ids = d.question_ids ?? [];
+    const order = playOrder(ids.length, `${d.id}:${p.user_id}`);
+    return { phase: 'main' as const, ids: order.map((i) => ids[i]), done: p.answers.length };
+  }
   if (d.status === 'sudden' && p.sudden.length < SUDDEN) return { phase: 'sudden' as const, ids: d.sudden_ids ?? [], done: p.sudden.length };
   return null;
 }
 
 export async function openDuelQuestion(userId: string, duelId: number, _index: number): Promise<OpenResult> {
-  const d = await getDuel(duelId);
+  const [d, existing] = await Promise.all([getDuel(duelId), myDuelPlay(duelId, userId)]);
   if (!d || d.kind !== 'penali' || !isPlayer(d, userId) || d.status === 'done' || d.status === 'declined') return { done: true };
-  const p = await ensurePlay(duelId, userId);
+  const p = existing ?? (await ensurePlay(duelId, userId));
   if (!p) return { done: true };
   const st = stage(d, p);
   if (!st || st.done >= st.ids.length) return { done: true };
   let started = p.q_started_at;
-  if (!started) {
-    started = new Date().toISOString();
-    await db().from('duel_plays').update({ q_started_at: started }).eq('duel_id', duelId).eq('user_id', userId);
-  }
-  const q = await questionById(st.ids[st.done]);
-  if (!q) return { done: true };
+  const startWrite = started ? null : (started = new Date().toISOString());
+  const [raw] = await Promise.all([
+    questionById(st.ids[st.done]),
+    startWrite ? db().from('duel_plays').update({ q_started_at: startWrite }).eq('duel_id', duelId).eq('user_id', userId) : null,
+  ]);
+  if (!raw) return { done: true };
+  const q = shuffleOptions(raw, `${userId}:${raw.id}`);
   const limitMs = timeLimitMs(q.format);
   const list = st.phase === 'main' ? p.answers : p.sudden;
   return { index: st.done, total: st.ids.length, question: hideAnswers(q), limitMs, remainingMs: Math.max(0, limitMs - (Date.now() - new Date(started).getTime())), score: p.score, answers: list };
 }
 
 export async function answerDuelQuestion(userId: string, duelId: number, index: number, typed: string, slots?: string[]): Promise<AnswerResult | null> {
-  const d = await getDuel(duelId);
+  const [d, p] = await Promise.all([getDuel(duelId), myDuelPlay(duelId, userId)]);
   if (!d || d.kind !== 'penali' || !isPlayer(d, userId)) return null;
-  const p = await myDuelPlay(duelId, userId);
   if (!p || !p.q_started_at) return null;
   const st = stage(d, p);
   if (!st || st.done !== index) return null;
-  const q = await questionById(st.ids[index]);
-  if (!q) return null;
+  const raw = await questionById(st.ids[index]);
+  if (!raw) return null;
+  const q = shuffleOptions(raw, `${userId}:${raw.id}`);
   const limitMs = timeLimitMs(q.format);
   const elapsed = Date.now() - new Date(p.q_started_at).getTime();
   const timedOut = elapsed > limitMs + GRACE_MS;
