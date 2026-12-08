@@ -21,7 +21,7 @@ const GAMES: Record<Game, { icon: string; title: string; tagline: string; rules:
     icon: '⏱',
     title: '60 sekundi',
     tagline: 'Nabroji što više u minuti',
-    rules: ['Isti zadatak za oboje, npr. „klubovi sa žutim u grbu”.', 'Upisuješ pojam po pojam, na kraju sudac provjeri sve.', 'Do 10 igara dnevno.'],
+    rules: ['Isti zadatak za oboje, npr. „klubovi sa žutim u grbu”.', 'Točno +1, netočno −1 – nasumično nabrajanje se ne isplati.', 'Do 10 igara dnevno.'],
   },
 };
 

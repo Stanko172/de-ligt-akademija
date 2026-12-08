@@ -328,6 +328,16 @@ export async function gradeTask(task: Task, items: string[]) {
   });
 }
 
+/** Točno +1, netočno −1 (da se ne isplati nabrajati nasumce). Ponovljeno i neprovjereno se ne kažnjava. Ukupno ne ide ispod 0. */
+export function sixtyPoints(g: { verdict: string; reason?: string }) {
+  if (g.verdict === 'correct') return 1;
+  if (/ponovljen|nije provjereno/i.test(g.reason ?? '')) return 0;
+  return -1;
+}
+export function sixtyScore(graded: { verdict: string; reason?: string }[]) {
+  return Math.max(0, graded.reduce((s, g) => s + sixtyPoints(g), 0));
+}
+
 export async function submitSixty(userId: string, duelId: number, items: string[]) {
   const d = await getDuel(duelId);
   if (!d || d.kind !== 'sezdeset' || !isPlayer(d, userId)) return { error: 'Igra ne postoji.' };
@@ -338,10 +348,10 @@ export async function submitSixty(userId: string, duelId: number, items: string[
   if (elapsed > SIXTY_MS + GRACE_MS + 3000) items = [];
   const { data: task } = await db().from('game_tasks').select('id,prompt,example').eq('id', d.task_id!).single<Task>();
   const graded = await gradeTask(task!, items.slice(0, 40));
-  const score = graded.filter((g) => g.verdict === 'correct').length;
+  const score = sixtyScore(graded);
   const { data: upd } = await db()
     .from('duel_plays')
-    .update({ answers: graded.map((g) => ({ verdict: g.verdict, points: g.verdict === 'correct' ? 1 : 0, ms: 0, text: g.text, reason: g.reason })), score, finished_at: new Date().toISOString(), q_started_at: null })
+    .update({ answers: graded.map((g) => ({ verdict: g.verdict, points: sixtyPoints(g),  ms: 0, text: g.text, reason: g.reason })), score, finished_at: new Date().toISOString(), q_started_at: null })
     .eq('duel_id', duelId)
     .eq('user_id', userId)
     .is('finished_at', null)

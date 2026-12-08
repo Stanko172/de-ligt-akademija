@@ -19,3 +19,12 @@ describe('pogodi karijeru', () => {
     ]);
   });
 });
+
+import { sixtyScore } from './duels';
+describe('60 sekundi bodovanje', () => {
+  it('točno +1, netočno −1, ponovljeno 0, ne ispod 0', () => {
+    expect(sixtyScore([{ verdict: 'correct' }, { verdict: 'correct' }, { verdict: 'wrong', reason: 'nikad prvak' }])).toBe(1);
+    expect(sixtyScore([{ verdict: 'correct' }, { verdict: 'wrong', reason: 'ponovljeno' }])).toBe(1);
+    expect(sixtyScore([{ verdict: 'wrong' }, { verdict: 'wrong' }])).toBe(0);
+  });
+});

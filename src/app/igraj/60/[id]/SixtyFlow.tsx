@@ -90,7 +90,7 @@ export function SixtyFlow({ duelId }: { duelId: number }) {
               <h1 className="h-display text-[34px] leading-[1.05]">Jedna minuta. Nabroji što više.</h1>
             </div>
             <ul className="flex flex-col gap-3.5">
-              {['Kad kreneš, dobiješ zadatak i sat počinje.', 'Upiši pojam i pritisni Enter – pa sljedeći. Ne gubi vrijeme na pravopis.', 'Na kraju sudac provjeri sve odjednom. Broji se samo točno, ponovljeno se ne broji.'].map((r, i) => (
+              {['Kad kreneš, dobiješ zadatak i sat počinje.', 'Upiši pojam i pritisni Enter – pa sljedeći. Ne gubi vrijeme na pravopis.', 'Na kraju sudac provjeri sve: točno +1, netočno −1. Nemoj nabrajati nasumce!'].map((r, i) => (
                 <li key={i} className="flex animate-enter items-start gap-3 text-[16px] leading-snug text-text-soft" style={{ animationDelay: `${i * 70}ms` }}>
                   <span aria-hidden className="mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-red/15 text-[12px] font-bold text-red-text">{i + 1}</span>
                   {r}
@@ -143,7 +143,7 @@ export function SixtyFlow({ duelId }: { duelId: number }) {
           <div className="flex flex-col items-center gap-1 text-center">
             <span className="eyebrow">⏱ Vrijeme!</span>
             <span className="h-display animate-pop text-[88px] leading-none">{result.score}</span>
-            <span className="text-[15px] text-muted">točnih od {result.graded.length} upisanih</span>
+            <span className="text-[15px] text-muted">{(() => { const ok = result.graded.filter((g) => g.verdict === 'correct').length; const bad = result.graded.filter((g) => g.verdict !== 'correct' && !/ponovljen|nije provjereno/i.test(g.reason ?? '')).length; return bad ? `bodova · ${ok} točno − ${bad} netočno` : `bodova · ${ok} točno`; })()}</span>
           </div>
           <ul className="flex flex-wrap justify-center gap-2">
             {result.graded.map((g, i) => (
