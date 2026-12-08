@@ -118,7 +118,7 @@ export default async function Duel({ params, searchParams }: { params: Promise<{
           {myTurn && <Link href={playHref} className="btn-primary text-[17px]">{d.status === 'sudden' ? 'Na raspucavanje' : mine ? 'Nastavi' : 'Igraj'}</Link>}
           {run && <p className="text-center text-[13px] text-muted">{meta?.rules[0]} Isti sadržaj za oboje – više bodova pobjeđuje.</p>}
           {!myTurn && !both && mine?.finished_at && otherId && <p className="text-center text-[14px] text-muted">{d.live ? <>🔴 {theirName} još igra uživo{!run && theirs?.answers?.length ? ` (${theirs.answers.length}/${d.question_ids?.length ?? 5})` : ''} – rezultat se sam osvježi.</> : <>{theirName} još nije odigrao. Rezultat vidiš čim odigra.</>}</p>}
-          {d.live && d.status !== 'done' && <AutoRefresh />}
+          {d.status !== 'done' && d.status !== 'declined' && <AutoRefresh every={d.live ? 3000 : 5000} />}
           {canClose(d, profile.id, plays) && (
             <form action={closeDuelAction.bind(null, d.id)}><button className="w-full py-2 text-[14px] text-muted underline hover:text-text">{d.challenger === profile.id ? 'Povuci izazov' : 'Odbij izazov'}</button></form>
           )}

@@ -1,3 +1,4 @@
+import { AutoRefresh } from '@/components/AutoRefresh';
 import Link from 'next/link';
 import { RatingBoard, type RatingRowData } from '@/components/RatingBoard';
 import { Tabs } from '@/components/Tabs';
@@ -139,6 +140,7 @@ export default async function Igre({ searchParams }: { searchParams: Promise<{ g
 
   return (
     <div className="stagger flex flex-col gap-7">
+      {waiting.length > 0 && <AutoRefresh every={10000} />}
       {greska && <p role="alert" className="card border border-warn/30 text-[15px] text-warn">{greska}</p>}
       <header className="flex items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
