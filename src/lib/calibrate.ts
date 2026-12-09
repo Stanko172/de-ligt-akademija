@@ -133,8 +133,9 @@ export async function verifyBingoBatch(): Promise<{ done: number; ok: number; re
     try {
       // reprezentacija koju smo ranije znali (ručni unos) – čuva se i nakon provjere, za zaštitu od imenjaka
       const prevTags = Array.isArray(pl.tags) ? (pl.tags as string[]) : [];
-      const expectNat = (pl.expect_nat as string | undefined) ?? prevTags.find((t) => t.startsWith('nat:'))?.slice(4);
-      const wikiTitle = pl.wiki_title as string | undefined;
+      // "nat"/"wiki" dolaze kad Claude chat upisuje izravno u bazu; expect_nat/wiki_title kad ide kroz aplikaciju
+      const expectNat = (pl.expect_nat as string | undefined) ?? (typeof pl.nat === 'string' && pl.nat ? pl.nat.toLowerCase() : undefined) ?? prevTags.find((t) => t.startsWith('nat:'))?.slice(4);
+      const wikiTitle = (pl.wiki_title as string | undefined) ?? (typeof pl.wiki === 'string' && pl.wiki ? pl.wiki : undefined);
       const r = await verifyBingoPlayer(name, { expectNat, title: wikiTitle });
       const keep = { ...(expectNat ? { expect_nat: expectNat } : {}), ...(wikiTitle ? { wiki_title: wikiTitle } : {}) };
       if (r.ok) {

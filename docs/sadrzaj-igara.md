@@ -155,43 +155,24 @@ Igrač dobije 4 pojma: tri imaju nešto zajedničko, jedan je uljez. Nakon odgov
 
 ## 🎱 Bingo (igrači) – `game = 'bingo'`
 
-Igrač dobiva igrače jednog po jednog i stavlja ih na ploču s kategorijama (klub, reprezentacija, trofej, pozicija).
+Igrač dobiva igrače jednog po jednog i stavlja ih na ploču s kategorijama (klub, liga, reprezentacija, trofej, pozicija).
 
-**Payload:** `{ "name": "Ime Prezime", "nat": "šifra države", "clubs": ["šifre klubova"], "leagues": ["šifre liga"], "trophies": ["šifre trofeja"], "pos": "gk" | "def" | "" }`
+**Payload:** `{ "name": "Ime Prezime", "nat": "šifra reprezentacije", "wiki"?: "točan naslov članka na engleskoj Wikipediji" }`
 
 **Pravila:**
-- Klubovi – navedi SVE iz ovog popisa za koje je igrao seniorski (i posudbe sa službenim nastupima), ostale izostavi: rma Real Madrid, bar Barcelona, bay Bayern, juv Juventus, mil Milan, int Inter, mun Man United, che Chelsea, liv Liverpool, ars Arsenal, psg PSG, atm Atlético, bvb Dortmund, mci Man City, aja Ajax, din Dinamo Zagreb, haj Hajduk, por Porto, ben Benfica, rom Roma, laz Lazio, nap Napoli, val Valencia, sev Sevilla, tot Tottenham, s04 Schalke, mon Monaco, om Marseille, gal Galatasaray, fen Fenerbahçe, fio Fiorentina, par Parma, wol Wolfsburg, lev Leverkusen, psv PSV.
-- Lige – SVE u kojima je igrao seniorski: en (Premier ligi), es (La Ligi), it (Serie A), de (Bundesligi), fr (Ligue 1), hr (HNL-u), tr (Turskoj), ru (Rusiji), us (MLS-u), as (Aziji), pt (Portugalu), nl (Nizozemskoj). „as” = bilo koja azijska liga (Kina, Japan, Koreja, Saudijska Arabija, Katar, UAE…).
-- Podaci moraju biti POTPUNI: igra pita „je li igrao za X” – ako klub ili liga fali, igrač će biti krivo ocijenjen. Ako nisi siguran za cijelu karijeru, izostavi igrača.
-- Publika su znalci: osim zvijezda dodaj i kultne igrače, regionalne putnike i solidne reprezentativce (vidi Profil pitanja).
-- Države: hr, br, ar, fr, es, de, it, en, pt, nl – za ostale napiši dvoslovnu ISO šifru malim slovima.
-- Trofeji kao igrač: ucl, wc, euro, ballon, el (ucl = Kup prvaka/LP, wc = SP, euro = EP, ballon = Zlatna lopta, el = Kup UEFA/EL).
-- "pos": "gk" za vratare, "def" za braniče, inače prazno. Svi klubovi u karijeri iz popisa moraju biti navedeni (i posudbe sa službenim nastupima).
+- Upisuje se ime igrača kako ga ljudi znaju ("name") i njegova seniorska reprezentacija ("nat": hr, br, ar, fr, es, de, it, en, pt, nl ili dvoslovna ISO šifra malim slovima; wa Wales, sc Škotska). Reprezentacija služi kao zaštita: ako Wikipedija nađe imenjaka iz druge države, igrač ide na pregled umjesto u igru.
+- Kad ime ima imenjake (Luis Suárez, Ronaldo, Emerson, Anderson…), dodaj "wiki" s točnim naslovom članka na engleskoj Wikipediji.
+- Klubove, lige, reprezentaciju, poziciju i trofeje aplikacija sama čita s Wikipedije i provjerava na Wikidati – ne piši ih.
+- Igrač ulazi u igru tek kad se izvori slože; inače ide adminu na pregled.
+- Publika su znalci: osim zvijezda dodaj i kultne igrače, regionalne putnike i solidne reprezentativce (vidi Profil pitanja). Igrač mora imati članak na engleskoj Wikipediji.
 
-**Težina:** Težina se ne upisuje.
+**Težina:** Težina se ne upisuje (procjenjuje se sama).
 
 **Primjer payloada:**
 ```json
 {
   "name": "Luka Modrić",
-  "nat": "hr",
-  "clubs": [
-    "din",
-    "tot",
-    "rma",
-    "mil"
-  ],
-  "leagues": [
-    "hr",
-    "en",
-    "es",
-    "it"
-  ],
-  "trophies": [
-    "ucl",
-    "ballon"
-  ],
-  "pos": ""
+  "nat": "hr"
 }
 ```
 

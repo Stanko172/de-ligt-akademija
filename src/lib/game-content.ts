@@ -165,10 +165,11 @@ export const CONTENT: Record<ContentGame, Spec> = {
     label: 'Bingo (igrači)',
     icon: '🎱',
     what: 'Igrač dobiva igrače jednog po jednog i stavlja ih na ploču s kategorijama (klub, liga, reprezentacija, trofej, pozicija).',
-    format: '{ "name": "Ime Prezime" }',
-    example: [{ name: 'Luka Modrić' }],
+    format: '{ "name": "Ime Prezime", "nat": "šifra reprezentacije", "wiki"?: "točan naslov članka na engleskoj Wikipediji" }',
+    example: [{ name: 'Luka Modrić', nat: 'hr' }, { name: 'Luis Suárez', nat: 'uy', wiki: 'Luis Suárez (Uruguayan footballer)' }],
     rules: [
-      'Upisuje se SAMO ime igrača (kako se zove članak na engleskoj Wikipediji, npr. „Ronaldo (Brazilian footballer)” kad ime nije jednoznačno).',
+      'Upisuje se ime igrača kako ga ljudi znaju ("name") i njegova seniorska reprezentacija ("nat": hr, br, ar, fr, es, de, it, en, pt, nl ili dvoslovna ISO šifra malim slovima; wa Wales, sc Škotska). Reprezentacija služi kao zaštita: ako Wikipedija nađe imenjaka iz druge države, igrač ide na pregled umjesto u igru.',
+      'Kad ime ima imenjake (Luis Suárez, Ronaldo, Emerson, Anderson…), dodaj "wiki" s točnim naslovom članka na engleskoj Wikipediji.',
       'Klubove, lige, reprezentaciju, poziciju i trofeje aplikacija sama čita s Wikipedije i provjerava na Wikidati – ne piši ih.',
       'Igrač ulazi u igru tek kad se izvori slože; inače ide adminu na pregled.',
       'Publika su znalci: osim zvijezda dodaj i kultne igrače, regionalne putnike i solidne reprezentativce (vidi Profil pitanja). Igrač mora imati članak na engleskoj Wikipediji.',
@@ -177,11 +178,13 @@ export const CONTENT: Record<ContentGame, Spec> = {
     parse: (o) => {
       const name = str(o.name, 80);
       if (!name) return 'nedostaje "name"';
-      return { payload: { name }, difficulty: 2, key: fold(name) };
+      const nat = str(o.nat, 3).toLowerCase();
+      const wiki = str(o.wiki, 120);
+      return { payload: { name, ...(nat ? { expect_nat: nat } : {}), ...(wiki ? { wiki_title: wiki } : {}) }, difficulty: 2, key: fold(name) };
     },
     preview: (p) => ({ title: p.name as string, sub: bingoTags(p).length ? bingoTags(p).map((t) => BINGO_CATS.find((c) => c.key === t)?.label ?? t.replace('nat:', '').toUpperCase()).join(', ') : 'čeka provjeru iz izvora' }),
     target: 400,
-    schema: obj({ name: { type: 'string' } }),
+    schema: obj({ name: { type: 'string' }, nat: { type: 'string' }, wiki: { type: 'string' } }, ['name', 'nat']),
   },
   lanac: {
   label: 'Lanac',
