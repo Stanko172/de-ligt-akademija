@@ -4,7 +4,7 @@ import { finishRun, getRun, type Run } from './solo';
 import { GRACE_MS } from './grade';
 import { createAdminClient } from './supabase/admin';
 import { normalize } from './answers';
-import { BASE_SKILL, itemPrior, pickRamp, rate } from './skill';
+import { applyFloor, BASE_SKILL, itemPrior, pickRamp, rate } from './skill';
 import { BINGO_CATS, BINGO_CELLS, BINGO_DECK, BINGO_MS, BINGO_V2, bingoTags, bingoV2 } from './bingo';
 
 /**
@@ -41,9 +41,19 @@ function shuffle<T>(a: T[]) {
   return b;
 }
 
+/**
+ * Donja granica težine (skill.ts FLOOR): publika su iskusni kvizaši, pa igre ne biraju sadržaj ispod nje.
+ * Dok teškog sadržaja nema dovoljno, vrate se najteži od lakših do minimuma po igri – igra se nikad ne pokvari,
+ * a kako stiže novi teški sadržaj, lagani sam nestaje iz igre (ostaje u bazi).
+ */
+const FLOOR_MIN: Partial<Record<MiniGame, number>> = { redoslijed: 40, uljez: 25, veze: 8, bingo: 150, lanac: 10 };
+
 async function items(game: MiniGame): Promise<Item[]> {
   const { data } = await db().from('game_items').select('id,payload,difficulty,rating').eq('game', game).eq('status', 'active').order('id');
-  return (data ?? []).map((r) => ({ ...r, rating: (r.rating as number | null) ?? itemPrior(r.difficulty as number) })) as Item[];
+  const all = (data ?? []).map((r) => ({ ...r, rating: (r.rating as number | null) ?? itemPrior(r.difficulty as number) })) as Item[];
+  const min = FLOOR_MIN[game];
+  // Viša ili niža nema težinu po zapisu (težina = razlika brojeva) – bez granice
+  return min ? applyFloor(all, min) : all;
 }
 
 async function itemsById(ids: number[]): Promise<Map<number, Record<string, unknown>>> {

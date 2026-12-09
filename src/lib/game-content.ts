@@ -60,6 +60,7 @@ export const CONTENT: Record<ContentGame, Spec> = {
       `Postojeće kategorije: ${Object.entries(HOL_BUILTIN).map(([k, v]) => `"${k}" (${v.title})`).join(', ')}. Za novu kategoriju smisli kratku šifru i u SVAKI zapis te kategorije stavi "title" i "unit" (po želji "more"/"less", npr. "Kasnije"/"Ranije" za godine).`,
       'Brojevi moraju biti točni i provjerljivi, stanje zaključno s 2025. (za stvari koje se mijenjaju napiši to u "title").',
       'Jedna kategorija treba barem 15 pojmova s raznolikim brojevima (ne svi 1 ili 2).',
+      'Za znalce su najbolje kategorije s BLISKIM brojevima: nastupi za reprezentaciju, golovi za reprezentaciju, golovi ili nastupi u LP, kapacitet stadiona, nastupi u ligi za klub. Ne iznosi transfera (izvori se ne slažu). Brojke se uzimaju s Wikipedije.',
     ],
     difficulty: 'Težina se ne upisuje – ovdje je težina razlika između dva broja (igra je sama slaže).',
     parse: (o) => {
@@ -86,10 +87,11 @@ export const CONTENT: Record<ContentGame, Spec> = {
     example: [{ label: '„Čudo u Istanbulu” – Liverpool protiv Milana', year: 2005, diff: 1 }],
     rules: [
       'Opis kratak (do ~70 znakova), jednoznačan i bez godine u tekstu.',
-      'Raznolikost: finala, transferi, rekordi, osnutci, SP/EP, HNL i hrvatska reprezentacija.',
+      'Raznolikost: finala manjih natjecanja, transferi, debiji, smjene trenera, rekordi, SP/EP kvalifikacije, HNL, BiH, regija.',
+      'Najteže je kad su događaji blizu u vremenu (isto desetljeće ili iste godine) – zato puno događaja iz 1990-ih i 2000-ih.',
       'Godina mora biti točna.',
     ],
-    difficulty: '1 = poznato gotovo svima, 2 = pravi navijač zna, 3 = za znalce (manje poznati događaji ili teško smjestiti u vrijeme).',
+    difficulty: '1 = ~70 % ekipe zna godinu otprilike, 2 = ~50 %, 3 = 15–30 % (događaj je poznat, ali ga je teško smjestiti u godinu).',
     parse: (o) => {
       const label = str(o.label, 100);
       const year = Number(o.year);
@@ -112,7 +114,7 @@ export const CONTENT: Record<ContentGame, Spec> = {
       '"why" u jednoj rečenici objasni što tri pojma dijele (i zašto uljez ne).',
       'Raznolikost: klubovi, igrači, treneri, stadioni, reprezentacije, trofeji.',
     ],
-    difficulty: '1 = očito (liga/država), 2 = treba znati karijeru ili trofej, 3 = zamka (sva četiri izgledaju slično).',
+    difficulty: '1 = ~70 % ekipe riješi (treba znati karijeru ili trofej, ne državu/ligu), 2 = ~50 %, 3 = 15–30 % (zamka: sva četiri izgledaju kao da pripadaju).',
     parse: (o) => {
       const options = Array.isArray(o.options) ? o.options.map((x) => str(x, 60)).filter(Boolean) : [];
       const odd = Number(o.odd);
@@ -143,7 +145,7 @@ export const CONTENT: Record<ContentGame, Spec> = {
       'Najbolje slagalice imaju „crvene haringe”: pojam koji izgleda kao da pripada drugoj skupini (npr. Milan kao grad i kao klub).',
       'Skupine poredaj od najlakše do najteže. Pojmovi kratki (prezime ili kratko ime kluba).',
     ],
-    difficulty: '1 = sve skupine očite, 2 = jedna-dvije zamke, 3 = teške veze i puno zamki.',
+    difficulty: '1 = ~70 % ekipe riješi bez greške, 2 = ~50 %, 3 = 15–30 % (teške veze, crvene haringe u svakoj skupini).',
     parse: (o) => {
       const groups = Array.isArray(o.groups) ? o.groups : [];
       if (groups.length !== 4) return '"groups" mora imati točno 4 skupine';
@@ -196,8 +198,9 @@ export const CONTENT: Record<ContentGame, Spec> = {
     'Start i cilj NIKAD nisu bili suigrači (ni u klubu ni u reprezentaciji).',
     '"path" je jedan ispravan, što kraći put: svaka dva susjedna igrača bila su suigrači u isto vrijeme. Provjeri svaku poveznicu.',
     'Igrači barem srednje poznati, da se može smisliti put; razdoblje uglavnom 1990.–danas, s balkanskim vezama gdje je prirodno.',
+    'Najkraći put ne smije ići kroz megazvijezde (Ronaldo, Messi, Ibrahimović…) – inače je prelagano.',
   ],
-  difficulty: '1 = jedan igrač između, poznata imena; 2 = dva igrača između ili manje očita veza; 3 = tri između ili različita razdoblja/lige.',
+  difficulty: '1 = ~70 % ekipe nađe put (jedan igrač između), 2 = ~50 % (dva između ili manje očita veza), 3 = 15–30 % (različita razdoblja/lige, poveznice kultni igrači).',
   parse: (o) => {
     const start = str(o.start, 60);
     const target = str(o.target, 60);
@@ -251,18 +254,47 @@ export function parseImport(game: ContentGame, text: string, existing: Set<strin
   return { ok, bad, dup, total: raw.length };
 }
 
+/** Letvica težine za sav novi sadržaj igara (AI generiranje i Claude chat). Odluka admina 9. 12. 2026. */
+export const EXPERT_BAR = {
+  levels: [
+    'Lako (1) = otprilike 70 % ekipe iskusnih kvizaša to zna.',
+    'Srednje (2) = otprilike polovica ekipe zna.',
+    'Teško (3) = zna 15–30 % ekipe; netko će reći „to sam znao!”, ali većina ne.',
+  ],
+  banned: [
+    'Ono što zna svaki navijač: Zlatne lopte i rekordi Messija i Ronalda, godine osnutka velikih klubova (Barcelona, Real, Juventus…), broj LP Reala/Milana, prvi SP 1930., Istanbul 2005., Fergusonov odlazak, Zidaneov udarac glavom i slično.',
+    'Uljez po očitom pravilu (država, grad, liga) koji se riješi u sekundi.',
+    'Lanac kroz najslavnije igrače (Ronaldo, Messi, Ibrahimović…) kao poveznice.',
+  ],
+  focus: [
+    'Razdoblje 1990.–2015. najviše, ali i nedavno i povijest kad je zanimljivo.',
+    'Kultni igrači, „putnici” po ligama, igrači koji su bljesnuli pa nestali, treneri.',
+    'Niže europske lige (Portugal, Nizozemska, Belgija, Škotska, Grčka, Turska, Rusija) i Balkan: HNL, BiH, Srbija, Slovenija, bivša Jugoslavija.',
+    'Detalji koje znaju oni koji su gledali: tko je zabio, tko je promašio penal, kome je to bio jedini trofej.',
+  ],
+  mix: 'Kad težina nije zadana: otprilike 20 % lakih, 40 % srednjih, 40 % teških – ali po gornjoj letvici, ne po letvici povremenog navijača.',
+};
+
 /** Upute koje kopiraš u svoj Claude chat. */
 export function claudeBrief(game: ContentGame, opts: { count: number; diff?: number; theme?: string; existing: string[] }) {
   const s = CONTENT[game];
   return `Pišem sadržaj za nogometnu kviz-aplikaciju (ekipa iz Hrvatske/BiH, europski nogomet 1990.–danas, ali i povijest).
 
 PUBLIKA: iskusni igrači pub-kvizova i ljudi koji podrobno prate nogomet. Opće poznate stvari za njih su dosadne.
-„Lako” znači lako za znalca, ne za povremenog navijača.
+
+LETVICA TEŽINE:
+${EXPERT_BAR.levels.map((r) => `- ${r}`).join('\n')}
+
+ZABRANJENO:
+${EXPERT_BAR.banned.map((r) => `- ${r}`).join('\n')}
+
+FOKUS:
+${EXPERT_BAR.focus.map((r) => `- ${r}`).join('\n')}
 
 IGRA: ${s.label}
 ${s.what}
 
-ZADATAK: napiši ${opts.count} novih zapisa${opts.diff ? ` težine ${opts.diff} (${DIFF_LABEL[opts.diff]})` : ' – otprilike 20 % lakih, 40 % srednjih i 40 % teških'}${opts.theme ? `, tema: ${opts.theme}` : ''}.
+ZADATAK: napiši ${opts.count} novih zapisa${opts.diff ? ` težine ${opts.diff} (${DIFF_LABEL[opts.diff]})` : ` – ${EXPERT_BAR.mix}`}${opts.theme ? `, tema: ${opts.theme}` : ''}.
 
 FORMAT JEDNOG ZAPISA:
 ${s.format}

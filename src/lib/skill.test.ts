@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 vi.mock('./supabase/admin', () => ({ createAdminClient: () => ({}) }));
 import { band, expected, pickRamp } from './skill';
+import { applyFloor } from './skill';
 
 describe('razina i težina', () => {
   it('jednaka razina i težina → 50 %', () => {
@@ -25,5 +26,15 @@ describe('razina i težina', () => {
     expect(band(800)).toBe(1);
     expect(band(1100)).toBe(3);
     expect(band(1400)).toBe(5);
+  });
+});
+
+describe('applyFloor', () => {
+  const r = (rating: number) => ({ rating });
+  it('kad ima dovoljno teškog, vraća samo teško', () => {
+    expect(applyFloor([r(800), r(950), r(1200), r(1000)], 2).map((x) => x.rating)).toEqual([950, 1200, 1000]);
+  });
+  it('kad nema dovoljno, dopuni najtežima od lakših', () => {
+    expect(applyFloor([r(500), r(880), r(950), r(700)], 3).map((x) => x.rating)).toEqual([950, 880, 700]);
   });
 });

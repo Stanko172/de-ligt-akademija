@@ -1,4 +1,4 @@
-import { CONTENT, CONTENT_GAMES } from '../src/lib/game-content';
+import { CONTENT, CONTENT_GAMES, EXPERT_BAR } from '../src/lib/game-content';
 const parts: string[] = [];
 parts.push(`# Sadržaj igara – upute za Claude
 
@@ -9,18 +9,29 @@ Ovaj dokument kaže kako dodavati sadržaj za igre u aplikaciji De Ligt Akademij
 
 1. **Pročitaj što već postoji** da ne ponavljaš:
    \`select id, difficulty, status, payload from game_items where game = '<igra>' and status <> 'archived';\`
-2. **Napiši zapise** po formatu i pravilima igre (ispod). Svaku činjenicu provjeri; ako nisi siguran, izostavi.
-3. **Spremi kao skice**:
+2. **Napiši zapise** po formatu i pravilima igre (ispod) i po letvici težine. Svaku činjenicu provjeri (Wikipedija); ako nisi siguran, izostavi.
+3. **Pokaži adminu u tablici prije upisa** (Claude Sheets): red po zapisu, stupac „Odluka” s izborom Dodaj / Izmijeni / Odbaci i stupac „Komentar”. Upiši samo ono što admin odobri, s njegovim izmjenama.
+4. **Spremi kao skice**:
    \`insert into game_items (game, payload, difficulty, status, source) values ('<igra>', '<payload json>'::jsonb, <1–3>, 'draft', 'claude');\`
    - \`difficulty\`: 1 = Lako, 2 = Srednje, 3 = Teško (za Višu ili nižu i Bingo uvijek 2; stupce \`rating\`, \`rating_n\` ne upisuj).
    - \`status\` uvijek \`'draft'\`, osim ako admin izričito kaže da odmah objaviš (\`'active'\`).
    - Ne mijenjaj i ne briši postojeće zapise bez izričitog zahtjeva.
-4. Na kraju javi koliko si dodao i po težinama.
+5. Na kraju javi koliko si dodao i po težinama.
 
 ## Publika i težina
 
-- **Publika su iskusni kvizaši** i ljudi koji podrobno prate nogomet. Opće poznate stvari su im dosadne;
-  „Lako” znači lako za znalca. Kad nije zadana težina, piši otprilike 20 % lakih, 40 % srednjih, 40 % teških.
+- **Publika su iskusni kvizaši** i ljudi koji podrobno prate nogomet. Opće poznate stvari su im dosadne.
+
+**Letvica težine:**
+${EXPERT_BAR.levels.map((r) => `- ${r}`).join('\n')}
+
+**Zabranjeno:**
+${EXPERT_BAR.banned.map((r) => `- ${r}`).join('\n')}
+
+**Fokus:**
+${EXPERT_BAR.focus.map((r) => `- ${r}`).join('\n')}
+
+- ${EXPERT_BAR.mix}
 - Opći ukus ekipe je u dokumentu **Profil pitanja** (claude/profil-pitanja.md): najbolje prolazi razdoblje
   otprilike 1994.–2015., balkanske veze gdje su prirodne, igrači barem srednje poznati.
 - Težinu koju upišeš aplikacija koristi samo kao početnu. AI je sam procijeni čim stigne (\`rating\`, ne diraj ga),

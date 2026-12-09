@@ -72,3 +72,14 @@ export function band(rating: number) {
 /** Koja razina vrijedi za koju igru (igre s pitanjima dijele razinu „kviz”). */
 export const domainOf = (game: string): Domain =>
   (['visanize', 'redoslijed', 'uljez', 'veze', 'bingo', 'lanac'] as const).includes(game as never) ? (game as Domain) : 'quiz';
+
+/** Donja granica težine sadržaja igara (iskusna publika). 1100 = tipičan iskusni kvizaš. */
+export const FLOOR = 900;
+
+/** Makni sadržaj ispod granice; ako bi ostalo manje od `min`, vrati najteže od lakših do `min`. */
+export function applyFloor<T extends { rating: number }>(all: T[], min: number, floor = FLOOR): T[] {
+  const hard = all.filter((i) => i.rating >= floor);
+  if (hard.length >= min) return hard;
+  const easy = all.filter((i) => i.rating < floor).sort((a, b) => b.rating - a.rating);
+  return [...hard, ...easy.slice(0, min - hard.length)];
+}

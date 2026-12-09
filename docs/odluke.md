@@ -7,6 +7,12 @@ Kad se odluka promijeni, stara se ne briše: označi se kao zamijenjena i doda s
 
 ## 9. 12. 2026.
 
+**Viša letvica za sadržaj igara i donja granica 900 u igrama.**
+Velik dio sadržaja igara bio je prelagan za iskusne kvizaše (npr. 72 od 78 Redoslijeda označeno lako). Nova letvica: lako = ~70 % ekipe zna, teško = 15–30 %. Općepoznato je zabranjeno, a fokus je na 90-ima i 2000-ima, kultnim igračima, nižim ligama i Balkanu. Igre ne biraju sadržaj ispod 900, ali ga ne brišu: dok novog nema dovoljno, dopune se najtežima od lakših.
+
+**Novi sadržaj iz Claude chata admin prvo vidi u tablici.**
+Admin želi odlučiti prije nego išta uđe u aplikaciju. U tablici bira Dodaj / Izmijeni / Odbaci i ostavlja komentar, a Claude upiše samo odobreno.
+
 **Bingo provjera samo nakon AI generiranja; igrače iz chata provjerava Claude.**
 Admin ne želi da mu provjera stoji u adminu. Sadržaj iz chata ionako zajedno pregledaju, pa Claude za to koristi skrivenu adresu `/admin/ai-igre?provjeri=1`.
 *Zamjenjuje (isti dan): provjera se pokretala sama pri svakom otvaranju „AI za igre”.*

@@ -7,18 +7,36 @@ Ovaj dokument kaže kako dodavati sadržaj za igre u aplikaciji De Ligt Akademij
 
 1. **Pročitaj što već postoji** da ne ponavljaš:
    `select id, difficulty, status, payload from game_items where game = '<igra>' and status <> 'archived';`
-2. **Napiši zapise** po formatu i pravilima igre (ispod). Svaku činjenicu provjeri; ako nisi siguran, izostavi.
-3. **Spremi kao skice**:
+2. **Napiši zapise** po formatu i pravilima igre (ispod) i po letvici težine. Svaku činjenicu provjeri (Wikipedija); ako nisi siguran, izostavi.
+3. **Pokaži adminu u tablici prije upisa** (Claude Sheets): red po zapisu, stupac „Odluka” s izborom Dodaj / Izmijeni / Odbaci i stupac „Komentar”. Upiši samo ono što admin odobri, s njegovim izmjenama.
+4. **Spremi kao skice**:
    `insert into game_items (game, payload, difficulty, status, source) values ('<igra>', '<payload json>'::jsonb, <1–3>, 'draft', 'claude');`
    - `difficulty`: 1 = Lako, 2 = Srednje, 3 = Teško (za Višu ili nižu i Bingo uvijek 2; stupce `rating`, `rating_n` ne upisuj).
    - `status` uvijek `'draft'`, osim ako admin izričito kaže da odmah objaviš (`'active'`).
    - Ne mijenjaj i ne briši postojeće zapise bez izričitog zahtjeva.
-4. Na kraju javi koliko si dodao i po težinama.
+5. Na kraju javi koliko si dodao i po težinama.
 
 ## Publika i težina
 
-- **Publika su iskusni kvizaši** i ljudi koji podrobno prate nogomet. Opće poznate stvari su im dosadne;
-  „Lako” znači lako za znalca. Kad nije zadana težina, piši otprilike 20 % lakih, 40 % srednjih, 40 % teških.
+- **Publika su iskusni kvizaši** i ljudi koji podrobno prate nogomet. Opće poznate stvari su im dosadne.
+
+**Letvica težine:**
+- Lako (1) = otprilike 70 % ekipe iskusnih kvizaša to zna.
+- Srednje (2) = otprilike polovica ekipe zna.
+- Teško (3) = zna 15–30 % ekipe; netko će reći „to sam znao!”, ali većina ne.
+
+**Zabranjeno:**
+- Ono što zna svaki navijač: Zlatne lopte i rekordi Messija i Ronalda, godine osnutka velikih klubova (Barcelona, Real, Juventus…), broj LP Reala/Milana, prvi SP 1930., Istanbul 2005., Fergusonov odlazak, Zidaneov udarac glavom i slično.
+- Uljez po očitom pravilu (država, grad, liga) koji se riješi u sekundi.
+- Lanac kroz najslavnije igrače (Ronaldo, Messi, Ibrahimović…) kao poveznice.
+
+**Fokus:**
+- Razdoblje 1990.–2015. najviše, ali i nedavno i povijest kad je zanimljivo.
+- Kultni igrači, „putnici” po ligama, igrači koji su bljesnuli pa nestali, treneri.
+- Niže europske lige (Portugal, Nizozemska, Belgija, Škotska, Grčka, Turska, Rusija) i Balkan: HNL, BiH, Srbija, Slovenija, bivša Jugoslavija.
+- Detalji koje znaju oni koji su gledali: tko je zabio, tko je promašio penal, kome je to bio jedini trofej.
+
+- Kad težina nije zadana: otprilike 20 % lakih, 40 % srednjih, 40 % teških – ali po gornjoj letvici, ne po letvici povremenog navijača.
 - Opći ukus ekipe je u dokumentu **Profil pitanja** (claude/profil-pitanja.md): najbolje prolazi razdoblje
   otprilike 1994.–2015., balkanske veze gdje su prirodne, igrači barem srednje poznati.
 - Težinu koju upišeš aplikacija koristi samo kao početnu. AI je sam procijeni čim stigne (`rating`, ne diraj ga),
@@ -36,6 +54,7 @@ Igrač vidi broj za jedan pojam i pogađa je li broj sljedećeg pojma iz iste ka
 - Postojeće kategorije: "lp" (Naslovi prvaka Europe), "zlatna" (Zlatne lopte), "sp" (Naslovi prvaka svijeta), "osnovan" (Godina osnutka kluba). Za novu kategoriju smisli kratku šifru i u SVAKI zapis te kategorije stavi "title" i "unit" (po želji "more"/"less", npr. "Kasnije"/"Ranije" za godine).
 - Brojevi moraju biti točni i provjerljivi, stanje zaključno s 2025. (za stvari koje se mijenjaju napiši to u "title").
 - Jedna kategorija treba barem 15 pojmova s raznolikim brojevima (ne svi 1 ili 2).
+- Za znalce su najbolje kategorije s BLISKIM brojevima: nastupi za reprezentaciju, golovi za reprezentaciju, golovi ili nastupi u LP, kapacitet stadiona, nastupi u ligi za klub. Ne iznosi transfera (izvori se ne slažu). Brojke se uzimaju s Wikipedije.
 
 **Težina:** Težina se ne upisuje – ovdje je težina razlika između dva broja (igra je sama slaže).
 
@@ -56,10 +75,11 @@ Igrač dobije 4 nogometna događaja i slaže ih od najstarijeg prema najnovijem.
 
 **Pravila:**
 - Opis kratak (do ~70 znakova), jednoznačan i bez godine u tekstu.
-- Raznolikost: finala, transferi, rekordi, osnutci, SP/EP, HNL i hrvatska reprezentacija.
+- Raznolikost: finala manjih natjecanja, transferi, debiji, smjene trenera, rekordi, SP/EP kvalifikacije, HNL, BiH, regija.
+- Najteže je kad su događaji blizu u vremenu (isto desetljeće ili iste godine) – zato puno događaja iz 1990-ih i 2000-ih.
 - Godina mora biti točna.
 
-**Težina:** 1 = poznato gotovo svima, 2 = pravi navijač zna, 3 = za znalce (manje poznati događaji ili teško smjestiti u vrijeme).
+**Težina:** 1 = ~70 % ekipe zna godinu otprilike, 2 = ~50 %, 3 = 15–30 % (događaj je poznat, ali ga je teško smjestiti u godinu).
 
 **Primjer payloada:**
 ```json
@@ -80,7 +100,7 @@ Igrač dobije 4 pojma: tri imaju nešto zajedničko, jedan je uljez. Nakon odgov
 - "why" u jednoj rečenici objasni što tri pojma dijele (i zašto uljez ne).
 - Raznolikost: klubovi, igrači, treneri, stadioni, reprezentacije, trofeji.
 
-**Težina:** 1 = očito (liga/država), 2 = treba znati karijeru ili trofej, 3 = zamka (sva četiri izgledaju slično).
+**Težina:** 1 = ~70 % ekipe riješi (treba znati karijeru ili trofej, ne državu/ligu), 2 = ~50 %, 3 = 15–30 % (zamka: sva četiri izgledaju kao da pripadaju).
 
 **Primjer payloada:**
 ```json
@@ -107,7 +127,7 @@ Igrač dobije 4 pojma: tri imaju nešto zajedničko, jedan je uljez. Nakon odgov
 - Najbolje slagalice imaju „crvene haringe”: pojam koji izgleda kao da pripada drugoj skupini (npr. Milan kao grad i kao klub).
 - Skupine poredaj od najlakše do najteže. Pojmovi kratki (prezime ili kratko ime kluba).
 
-**Težina:** 1 = sve skupine očite, 2 = jedna-dvije zamke, 3 = teške veze i puno zamki.
+**Težina:** 1 = ~70 % ekipe riješi bez greške, 2 = ~50 %, 3 = 15–30 % (teške veze, crvene haringe u svakoj skupini).
 
 **Primjer payloada:**
 ```json
@@ -186,8 +206,9 @@ Igrač povezuje dva nogometaša preko suigrača (isti klub ili ista reprezentaci
 - Start i cilj NIKAD nisu bili suigrači (ni u klubu ni u reprezentaciji).
 - "path" je jedan ispravan, što kraći put: svaka dva susjedna igrača bila su suigrači u isto vrijeme. Provjeri svaku poveznicu.
 - Igrači barem srednje poznati, da se može smisliti put; razdoblje uglavnom 1990.–danas, s balkanskim vezama gdje je prirodno.
+- Najkraći put ne smije ići kroz megazvijezde (Ronaldo, Messi, Ibrahimović…) – inače je prelagano.
 
-**Težina:** 1 = jedan igrač između, poznata imena; 2 = dva igrača između ili manje očita veza; 3 = tri između ili različita razdoblja/lige.
+**Težina:** 1 = ~70 % ekipe nađe put (jedan igrač između), 2 = ~50 % (dva između ili manje očita veza), 3 = 15–30 % (različita razdoblja/lige, poveznice kultni igrači).
 
 **Primjer payloada:**
 ```json
