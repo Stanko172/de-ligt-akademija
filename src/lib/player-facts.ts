@@ -51,12 +51,23 @@ const NAT: Record<string, string> = {
 
 /** Seniorska reprezentacija iz redova infoboxa (bez U21, olimpijske, B…). */
 export function seniorNational(rows: CareerRow[]) {
-  return rows.filter((r) => !/\bU-?\d{2}\b|under-?\d|olympic|\bB\b|youth|amateur/i.test(r.club));
+  return rows.filter((r) => !/\bU-?\d{2}\b|under-?\d|olympic|\bB\b|youth|amateur|beach|futsal|schools/i.test(`${r.club} ${r.link ?? ''}`));
 }
+/** Šifra jedne reprezentacije: iz naslova članka („Spain national football team”) ili imena („West Germany / Germany”, „Serbia and Montenegro[a]”). */
+function natOfRow(r: CareerRow): string | null {
+  const fromLink = r.link?.match(/^(.+?) (?:men's )?national (?:association )?football team$/i)?.[1];
+  const fromName = r.club.replace(/\[[^\]]*\]/g, '').split('/').pop();
+  for (const c of [fromLink, fromName]) if (c && NAT[nkey(c)]) return NAT[nkey(c)];
+  return null;
+}
+/** Zadnja PRAVA reprezentacija – Katalonija, Francuska Gvajana, Velika Britanija (OI) i sl. se preskaču. */
 export const natCode = (rows: CareerRow[]) => {
   const s = seniorNational(rows);
-  const name = nkey(s[s.length - 1]?.club ?? '');
-  return NAT[name] ?? null;
+  for (let i = s.length - 1; i >= 0; i--) {
+    const c = natOfRow(s[i]);
+    if (c) return c;
+  }
+  return null;
 };
 
 type ClubInfo = { code: string | null; league: string | null; reserve: boolean };
