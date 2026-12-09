@@ -111,14 +111,16 @@ const BALLON = ['Stanley Matthews', 'Alfredo Di Stéfano', 'Raymond Kopa', 'Luis
 
 /** Osvojeno (ne finale/drugo mjesto) iz odjeljka Honours. */
 export function trophiesFrom(honours: string[], title: string) {
-  const won = honours.filter((l) => !/runner|runners-up|second|third|fourth|finalist|semi/i.test(l));
+  // samo retci „Natjecanje: godine” (bez individualnih nagrada tipa „FIFA World Cup Golden Ball”), bez drugog/trećeg mjesta
+  const won = honours.filter((l) => !/runner|runners-up|second|third|fourth|finalist|semi|place/i.test(l));
   const has = (re: RegExp) => won.some((l) => re.test(l));
   const t: string[] = [];
-  if (has(/^(UEFA Champions League|European Cup)\b(?!\s*Winners)/i)) t.push('ucl');
-  if (has(/^FIFA World Cup\b(?!.*(U-?\d|Under|Club|Youth))/i)) t.push('wc');
-  if (has(/^(UEFA European Championship|UEFA Euro \d|European Championship)\b(?!.*(U-?\d|Under|Youth))/i)) t.push('euro');
-  if (has(/^(UEFA Europa League|UEFA Cup)\b(?!\s*Winners)/i)) t.push('el');
-  if (BALLON.includes(nkey(title)) || won.some((l) => /^Ballon d'Or:\s*\d{4}/i.test(l))) t.push('ballon');
+  if (has(/^(UEFA Champions League|European Cup)\s*:/i)) t.push('ucl');
+  if (has(/^FIFA World Cup\s*:/i)) t.push('wc');
+  if (has(/^(UEFA European Championship|UEFA Euro \d{4}|European Championship|UEFA European Football Championship)\s*:/i)) t.push('euro');
+  if (has(/^(UEFA Europa League|UEFA Cup)\s*:/i)) t.push('el');
+  // Zlatna lopta samo s popisa dobitnika (u odlikovanjima se navode i plasmani)
+  if (BALLON.includes(nkey(title))) t.push('ballon');
   return t;
 }
 
