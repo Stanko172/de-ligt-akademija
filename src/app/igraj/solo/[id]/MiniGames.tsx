@@ -489,7 +489,7 @@ export function ChainGame({ runId, back, fresh }: { runId: number; back: string;
   const Path = ({ r }: { r: ChainLast }) => (
     <div className="flex flex-col gap-1.5 text-[14px]">
       <p className="flex flex-wrap items-center gap-1">{r.path.map((n, i) => <span key={i} className="flex items-center gap-1">{i > 0 && <span className="text-muted">→</span>}<span className="font-semibold">{n}</span></span>)}</p>
-      {r.best.length > 0 && r.best.length < r.path.length && <p className="text-[13px] text-muted">Najkraće: {r.best.join(' → ')}</p>}
+      {r.best.length > 0 && (r.points === 0 || r.best.length < r.path.length) && <p className="text-[13px] text-muted">{r.points ? 'Kraće:' : 'Rješenje:'} {r.best.join(' → ')}</p>}
     </div>
   );
 
