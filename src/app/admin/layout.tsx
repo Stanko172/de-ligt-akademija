@@ -1,4 +1,5 @@
 import { requireAdmin } from '@/lib/auth';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { AdminNav } from './AdminNav';
 
 export const dynamic = 'force-dynamic';
@@ -11,7 +12,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     supabase.from('question_flags').select('id', { count: 'exact', head: true }).not('ai_action', 'is', null).is('reviewed_at', null),
     supabase.from('questions').select('id', { count: 'exact', head: true }).eq('status', 'draft'),
     supabase.from('questions').select('id', { count: 'exact', head: true }).not('pending_edit', 'is', null),
-    supabase.from('game_items').select('id', { count: 'exact', head: true }).eq('status', 'draft'),
+    // skice igara korisniku nisu vidljive (pravila pristupa) – broji ih server nakon provjere da je admin
+    createAdminClient().from('game_items').select('id', { count: 'exact', head: true }).eq('status', 'draft'),
   ]);
   return (
     <div className="min-h-dvh lg:flex">
