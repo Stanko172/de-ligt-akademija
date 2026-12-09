@@ -21,7 +21,7 @@ Ovaj dokument kaže kako dodavati sadržaj za igre u aplikaciji De Ligt Akademij
   „Lako” znači lako za znalca. Kad nije zadana težina, piši otprilike 20 % lakih, 40 % srednjih, 40 % teških.
 - Opći ukus ekipe je u dokumentu **Profil pitanja** (claude/profil-pitanja.md): najbolje prolazi razdoblje
   otprilike 1994.–2015., balkanske veze gdje su prirodne, igrači barem srednje poznati.
-- Težinu koju upišeš aplikacija koristi samo kao početnu. AI je jednom dnevno procijeni (`rating`, ne diraj ga),
+- Težinu koju upišeš aplikacija koristi samo kao početnu. AI je procijeni kad admin to pokrene (`rating`, ne diraj ga),
   a onda je odgovori igrača sami ispravljaju. Igrači dobivaju sadržaj oko svoje razine.
 
 **Payload** je JSON točno kako je opisano (bez polja "diff" – težina ide u stupac `difficulty`).
@@ -203,6 +203,6 @@ Igrač povezuje dva nogometaša preko suigrača (isti klub ili ista reprezentaci
 ```
 
 ## 60 sekundi – teme
-Teme su u tablici `game_tasks` (`prompt`, `example`, `difficulty` 1–5, `status` 'active', `source` 'admin').
+Teme su u tablici `game_tasks` (`prompt`, `example`, `difficulty` 1–5, `status` 'draft', `source` 'claude'); admin ih objavi u Sadržaj igara → Zadaci.
 Tema mora imati barem 10 provjerljivih točnih odgovora i jasan uvjet (bez „najbolji”, „poznati”).
 
