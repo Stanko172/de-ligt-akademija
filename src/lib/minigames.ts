@@ -76,17 +76,31 @@ export async function pickMiniContent(game: MiniGame, forDuel = false, level = B
     return seq.map((i) => i.id).slice(0, 40);
   }
   if (game === 'redoslijed') {
-    // 20 događaja oko razine (od lakših prema težima), složeni u 5 rundi s različitim godinama
-    const picked = pickRamp(all, level, Math.min(all.length, ORDER_ROUNDS * ORDER_SIZE + 6), { below: 200, above: 250 });
+    // Težina runde = koliko su događaji blizu u vremenu (i koliko su poznati).
+    // Za svaku rundu: cilj raste od (razina − 150) prema (razina + 150); viši cilj = uži raspon godina.
+    const used = new Set<number>();
     const rounds: Item[][] = [];
-    const left = [...picked];
     for (let r = 0; r < ORDER_ROUNDS; r++) {
-      const round: Item[] = [];
-      for (let k = 0; k < left.length && round.length < ORDER_SIZE; ) {
-        if (round.some((x) => x.payload.year === left[k].payload.year)) { k++; continue; }
-        round.push(left.splice(k, 1)[0]);
+      const t = level - 150 + (300 * r) / (ORDER_ROUNDS - 1);
+      let span = Math.max(4, Math.round(45 - (t - 800) / 12));
+      const free = shuffle(all.filter((i) => !used.has(i.id)));
+      let round: Item[] = [];
+      for (let attempt = 0; attempt < 6 && round.length < ORDER_SIZE; attempt++, span = Math.round(span * 1.6)) {
+        for (const anchor of free.slice(0, 12)) {
+          const y0 = anchor.payload.year as number;
+          const near = free
+            .filter((i) => i !== anchor && Math.abs((i.payload.year as number) - y0) <= span / 2)
+            .sort((a, b) => Math.abs(a.rating - t) - Math.abs(b.rating - t));
+          const pick: Item[] = [anchor];
+          for (const it of near) {
+            if (pick.length === ORDER_SIZE) break;
+            if (!pick.some((x) => x.payload.year === it.payload.year)) pick.push(it);
+          }
+          if (pick.length === ORDER_SIZE) { round = pick; break; }
+        }
       }
       if (round.length < ORDER_SIZE) break;
+      round.forEach((i) => used.add(i.id));
       rounds.push(round);
     }
     return rounds.flat().map((i) => i.id);
