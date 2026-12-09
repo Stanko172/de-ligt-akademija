@@ -4,7 +4,6 @@ import { requireAdmin } from '@/lib/auth';
 import { CONTENT, isContentGame } from '@/lib/game-content';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { PageHeader } from '../../_components/ui';
-import { AddContent } from './AddContent';
 import { ItemList } from './ItemList';
 
 export const dynamic = 'force-dynamic';
@@ -47,7 +46,6 @@ export default async function SadrzajIgre({ params, searchParams }: { params: Pr
   return (
     <div className="flex flex-col gap-8">
       <PageHeader back={{ href: '/admin/igre', label: 'Sadržaj igara' }} title={`${spec.icon} ${spec.label}`} description={spec.what} />
-      <AddContent game={game} showDiff={showDiff} />
       <ItemList
         game={game}
         items={items}

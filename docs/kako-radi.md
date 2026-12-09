@@ -123,7 +123,7 @@ Sve igre se igraju **sam** ili **1 na 1** (izazov ili uživo kad je suigrač onl
 |---|---|---|
 | Generator piše nova pitanja | Baza pitanja → Nacrt | admin: „↑ U trening” |
 | Reci AI-ju / AI obrada prijave / AI urednik na aktivnom pitanju | prijedlog (Baza pitanja → AI prijedlozi, Prijave) | admin: Odobri / Odbij |
-| AI ovdje / Claude chat za igre | AI za igre → Za pregled (skice) | admin: Objavi / Obriši |
+| ✦ Generiraj (AI za igre) / Claude chat za igre | AI za igre → Za pregled (skice) | admin: Objavi / Obriši |
 | Bingo: podaci s Wikipedije/Wikidate (nakon AI generiranja; za chat pokreće Claude) | upiše podatke, igrač ostaje skica | admin: Objavi (ili „Prihvati Wikipediju”) |
 | Teme za 60 sekundi (admin AI) | Zadaci → AI prijedlozi | admin: Objavi / Odbaci |
 | Grbovi: zacrnjivanje imena na slici | pitanje ostaje nacrt | admin: „↑ U trening” |
@@ -156,7 +156,7 @@ Limiti postoje samo na igrama koje troše AI. Ostalo je neograničeno.
 ## Admin (Upravljanje)
 
 - Pregled, Baza pitanja (sve radnje uz pitanje, „Reci AI-ju”, „Isprobaj u treningu”), Prijave, AI generator, AI pamćenje, Materijal za AI (prezentacije), Ekipe, Članovi.
-- **Sadržaj igara** (izbornik Ekipa): sve igre s listama (50 po stranici), filtrima, objavom i arhivom te „Kopiraj zadatak za Claude”.
+- **Sadržaj igara** (izbornik Ekipa): sve igre s listama (50 po stranici), filtrima, objavom i arhivom.
 - **AI za igre** (izbornik AI):
   - ✦ Generiraj s AI (igra, koliko, težina, tema);
   - **Za pregled**: skice svih igara (objavi / obriši, pojedinačno ili odabrane) i Bingo igrači na pregledu;

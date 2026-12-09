@@ -40,8 +40,8 @@ export function AiGenerate() {
       <div className="flex flex-col gap-1">
         <h2 className="text-[17px] font-semibold">✦ Generiraj s AI</h2>
         <p className="text-[14px] text-text-soft">
-          AI napiše nove zapise po pravilima igre. Sve ide u <strong className="text-text">Za pregled</strong>, a u igru tek kad objaviš.
-          Bingo igrače aplikacija odmah sama provjeri s Wikipedije. Traje 1–2 minute.
+          AI napiše nove zapise po pravilima igre (1–2 minute); Bingo igrači se odmah provjere s Wikipedije.
+          Sve ide u <strong className="text-text">Za pregled</strong>, a u igru tek kad objaviš.
         </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-[auto_auto_auto_1fr]">
