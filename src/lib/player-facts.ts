@@ -103,7 +103,8 @@ export async function cachedProfile(name: string): Promise<WikiProfile | null> {
   const p = await wikiProfile(name, 1).catch(() => undefined);
   if (p === undefined) return (data?.data as WikiProfile | null) ?? null; // Wikipedija nedostupna – stari podaci
   await db().from('player_wiki').upsert({ key, title: p?.title ?? null, data: p, fetched_at: new Date().toISOString() }, { onConflict: 'key' });
-  if (p) await db().from('player_wiki').upsert({ key: nkey(p.title.replace(/\s*\(.*\)$/, '')), title: p.title, data: p, fetched_at: new Date().toISOString() }, { onConflict: 'key' });
+  // drugi ključ (kratko ime) samo kad naslov nema pojašnjenje – „Luis Suárez (Colombian footballer)” ne smije zauzeti „Luis Suárez”
+  if (p && !/\(/.test(p.title)) await db().from('player_wiki').upsert({ key: nkey(p.title.replace(/\s*\(.*\)$/, '')), title: p.title, data: p, fetched_at: new Date().toISOString() }, { onConflict: 'key' });
   return p;
 }
 
@@ -137,8 +138,9 @@ export type Verified = { ok: true; title: string; tags: string[]; note?: string 
  * Provjeri igrača za Bingo: Wikipedija (klubovi, liga, reprezentacija, pozicija, trofeji) + Wikidata (klubovi).
  * ok = oba izvora se slažu oko naših klubova.
  */
-export async function verifyBingoPlayer(name: string): Promise<Verified> {
-  const p = await cachedProfile(name);
+export async function verifyBingoPlayer(name: string, opts: { expectNat?: string; title?: string } = {}): Promise<Verified> {
+  // title = točan naslov članka kad ime ima imenjake (npr. dva Luisa Suáreza)
+  const p = await cachedProfile(opts.title ?? name);
   if (!p) return { ok: false, reason: 'Nema članka s infoboxom na Wikipediji' };
   const clubRows = p.clubs.filter((r) => r.link);
   const wdTitles = await wikidataTeams(p.title).catch(() => null);
@@ -156,6 +158,8 @@ export async function verifyBingoPlayer(name: string): Promise<Verified> {
     ...(positionCode(p.position) ? [positionCode(p.position)] : []),
   ];
   if (!nat) return { ok: false, title: p.title, reason: 'Reprezentacija nije prepoznata', tags };
+  // zaštita od imenjaka: ako smo igraču ranije zapisali drugu reprezentaciju, vjerojatno je pronađen krivi članak
+  if (opts.expectNat && opts.expectNat !== nat) return { ok: false, title: p.title, reason: `Možda krivi igrač (očekivano ${opts.expectNat}, članak kaže ${nat})`, tags };
   if (!wdTitles) return { ok: false, title: p.title, reason: 'Wikidata nema klubove za usporedbu', wiki: wikiCodes, tags };
   const wdCodes = codesFrom(wdTitles);
   if (wdCodes.join() !== wikiCodes.join()) return { ok: false, title: p.title, reason: 'Izvori se ne slažu oko klubova', wiki: wikiCodes, wikidata: wdCodes, tags };

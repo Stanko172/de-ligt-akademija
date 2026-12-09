@@ -131,15 +131,20 @@ export async function verifyBingoBatch(): Promise<{ done: number; ok: number; re
     const name = String(pl.name);
     const now = new Date().toISOString();
     try {
-      const r = await verifyBingoPlayer(name);
+      // reprezentacija koju smo ranije znali (ručni unos) – čuva se i nakon provjere, za zaštitu od imenjaka
+      const prevTags = Array.isArray(pl.tags) ? (pl.tags as string[]) : [];
+      const expectNat = (pl.expect_nat as string | undefined) ?? prevTags.find((t) => t.startsWith('nat:'))?.slice(4);
+      const wikiTitle = pl.wiki_title as string | undefined;
+      const r = await verifyBingoPlayer(name, { expectNat, title: wikiTitle });
+      const keep = { ...(expectNat ? { expect_nat: expectNat } : {}), ...(wikiTitle ? { wiki_title: wikiTitle } : {}) };
       if (r.ok) {
         ok++;
-        await db.from('game_items').update({ payload: { name, title: r.title, tags: r.tags, v: 2, checked_at: now }, status: 'active' }).eq('id', b.id);
+        await db.from('game_items').update({ payload: { name, title: r.title, tags: r.tags, v: 2, checked_at: now, ...keep }, status: 'active' }).eq('id', b.id);
       } else {
         review++;
         const { review: _old, ...rest } = pl;
         void _old;
-        await db.from('game_items').update({ payload: { ...rest, checked_at: now, review: { reason: r.reason, title: r.title ?? null, wiki: r.wiki ?? null, wikidata: r.wikidata ?? null, tags: r.tags ?? null } } }).eq('id', b.id);
+        await db.from('game_items').update({ payload: { ...rest, ...keep, checked_at: now, review: { reason: r.reason, title: r.title ?? null, wiki: r.wiki ?? null, wikidata: r.wikidata ?? null, tags: r.tags ?? null } } }).eq('id', b.id);
       }
     } catch (e) {
       console.error('provjera igrača', name, e);

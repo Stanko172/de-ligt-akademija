@@ -114,11 +114,21 @@ async function honoursLines(title: string): Promise<string[]> {
   if (!sec) return [];
   const t = await api({ action: 'parse', page: title, prop: 'wikitext', section: String(sec.index), redirects: '1' });
   // izvori (<ref>…</ref>) se znaju protegnuti kroz više redaka – makni ih prije dijeljenja na retke
+  let secSkip = false;
+  let subSkip = false;
   return String(t.parse?.wikitext ?? '')
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<ref[^>]*\/>|<ref[\s\S]*?<\/ref>/g, '')
     .split('\n')
-    .filter((l) => /^\*/.test(l))
+    .filter((l) => {
+      // samo igrački trofeji: preskoči odjeljke za trenera/izbornika/pomoćnika (npr. Samuel – SP 2022 kao pomoćni trener)
+      const coachRe = /manag|coach|assistant|staff|head of|director/i;
+      const h = l.match(/^=+\s*(.*?)\s*=+\s*$/);
+      if (h) { secSkip = coachRe.test(h[1]); subSkip = false; return false; }
+      const sub = l.match(/^;\s*(.*)$/) ?? l.match(/^'''([^']+)'''\s*$/);
+      if (sub) { subSkip = coachRe.test(sub[1]); return false; }
+      return /^\*/.test(l) && !secSkip && !subSkip;
+    })
     .map((l) => clean(l.replace(/^\*+/, '')));
 }
 
