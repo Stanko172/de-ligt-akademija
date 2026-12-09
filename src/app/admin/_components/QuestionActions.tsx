@@ -26,7 +26,7 @@ export function QuestionActions({ id, status, hasPrevious, back, verdict }: { id
       const r = await aiRewriteQuestion(id, instruction);
       if ('error' in r) setMsg(r.error);
       else {
-        setMsg(r.action === 'rewrite' ? `AI je preformulirao: ${r.note}` : r.action === 'archive' ? `AI je arhivirao: ${r.note}` : `AI nije mijenjao: ${r.note}`);
+        setMsg(r.proposed ? `AI prijedlog čeka tvoje odobrenje (gore): ${r.note}` : r.action === 'rewrite' ? `AI je preradio nacrt: ${r.note}` : r.action === 'archive' ? `AI je arhivirao nacrt: ${r.note}` : `AI nije mijenjao: ${r.note}`);
         setInstruction('');
         setAiOpen(false);
       }

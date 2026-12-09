@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import { processPendingBadges } from './actions';
 
-/** Gumb: obradi ručno dodane grbove koji čekaju sliku (dohvati, zacrni ime kluba, objavi). */
+/** Gumb: obradi ručno dodane grbove koji čekaju sliku (dohvati, zacrni ime kluba); pitanje ostaje nacrt za pregled. */
 export function BadgeButton({ pending: waiting }: { pending: number }) {
   const [busy, start] = useTransition();
   const [msg, setMsg] = useState<string | null>(null);

@@ -3,7 +3,7 @@ const parts: string[] = [];
 parts.push(`# Sadržaj igara – upute za Claude
 
 Ovaj dokument kaže kako dodavati sadržaj za igre u aplikaciji De Ligt Akademija izravno u bazu
-(Supabase projekt \`mgtsxzhtijejmppmqcsg\`). Admin ga pregleda i objavi u Upravljanje → Sadržaj igara.
+(Supabase projekt \`mgtsxzhtijejmppmqcsg\`). Sve što dodaš je skica: admin je pregleda i objavi u Upravljanje → AI za igre. Ništa ne ide u igru bez admina.
 
 ## Kako dodati
 

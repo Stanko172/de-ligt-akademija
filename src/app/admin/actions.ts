@@ -8,6 +8,7 @@ import { countPdfPages, extractFromPdf, extractFromSlides, parsePptx, type Extra
 import { recordFeedback } from '@/lib/learning';
 import { rateQuestions } from '@/lib/quality';
 import { aiEditQuestion, processOpenFlags, restorePrevious } from '@/lib/rewrite';
+import { approveProposal, rejectProposal } from '@/lib/proposals';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { isKind } from '@/lib/kinds';
 import { FORMATS, TOPICS } from '@/lib/topics';
@@ -297,8 +298,8 @@ function revalidateQuestionViews() {
   revalidatePath('/admin/pitanja');
 }
 
-/** Admin piše AI-ju što promijeniti; AI odmah primijeni izmjenu (stara verzija se pamti). */
-export async function aiRewriteQuestion(id: number, instruction: string): Promise<{ action: string; note: string } | { error: string }> {
+/** Admin piše AI-ju što promijeniti. Nacrt se izmijeni odmah; za aktivno pitanje AI napravi prijedlog koji admin odobri. */
+export async function aiRewriteQuestion(id: number, instruction: string): Promise<{ action: string; note: string; proposed?: boolean } | { error: string }> {
   const me = await requireAdmin();
   const text = instruction.trim();
   if (!text) return { error: 'Napiši što AI treba promijeniti.' };
@@ -306,10 +307,24 @@ export async function aiRewriteQuestion(id: number, instruction: string): Promis
     const r = await aiEditQuestion(id, `- Admin: ${text.slice(0, 1000)}`);
     await recordFeedback({ source: 'admin_ai', questionId: id, userId: me.profile.id, note: text.slice(0, 1000), before: r.before, after: r.after, aiAction: `${r.action}: ${r.note}` });
     revalidateQuestionViews();
-    return { action: r.action, note: r.note };
+    return { action: r.action, note: r.note, proposed: r.proposed };
   } catch (e) {
     return { error: e instanceof Error ? e.message : 'AI nije uspio.' };
   }
+}
+
+/** Admin odobri AI prijedlog izmjene aktivnog pitanja. */
+export async function approveAiProposal(id: number) {
+  await requireAdmin();
+  await approveProposal(id);
+  revalidateQuestionViews();
+}
+
+/** Admin odbije AI prijedlog: pitanje ostaje kakvo jest. */
+export async function rejectAiProposal(id: number) {
+  await requireAdmin();
+  await rejectProposal(id);
+  revalidateQuestionViews();
 }
 
 export async function restoreQuestionVersion(id: number) {
@@ -397,7 +412,7 @@ export async function setTaskStatus(id: number, status: 'active' | 'archived') {
   revalidatePath('/admin/zadaci');
 }
 
-/** AI predloži nove zadatke (jedan poziv); dodaju se kao aktivni, ti ih po potrebi arhiviraš. */
+/** AI predloži nove zadatke (jedan poziv); dodaju se kao skice – u igru idu tek kad ih objaviš. */
 export async function generateTasks(): Promise<ActionState> {
   await requireAdmin();
   const { askJson, MODELS } = await import('@/lib/ai');
@@ -419,10 +434,10 @@ export async function generateTasks(): Promise<ActionState> {
 - "difficulty" 1–5.
 Ne ponavljaj ove postojeće:\n${(existing ?? []).map((t) => `- ${t.prompt}`).join('\n')}`,
     });
-    const rows = r.tasks.filter((t) => t.prompt.trim().length > 8).map((t) => ({ prompt: t.prompt.trim(), example: t.example.trim() || null, difficulty: Math.min(5, Math.max(1, t.difficulty || 3)) }));
+    const rows = r.tasks.filter((t) => t.prompt.trim().length > 8).map((t) => ({ prompt: t.prompt.trim(), example: t.example.trim() || null, difficulty: Math.min(5, Math.max(1, t.difficulty || 3)), status: 'draft', source: 'ai' }));
     if (rows.length) await admin.from('game_tasks').insert(rows);
     revalidatePath('/admin/zadaci');
-    return { ok: `Dodano ${rows.length} zadataka.` };
+    return { ok: `AI je predložio ${rows.length} zadataka – pregledaj ih i objavi.` };
   } catch (e) {
     return { error: `AI nije uspio: ${e instanceof Error ? e.message : 'greška'}` };
   }

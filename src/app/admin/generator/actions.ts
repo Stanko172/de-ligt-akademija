@@ -100,7 +100,8 @@ export async function processPendingBadges(): Promise<{ done: number; failed: st
               why.push(h.rejected);
               continue;
             }
-            await admin.from('questions').update({ image_url: h.url, status: 'active', published_at: new Date().toISOString() }).eq('id', q.id);
+            // slika je AI obrađena (zacrnjeno ime) – pitanje ostaje nacrt dok ga admin ne pregleda i pusti u trening
+            await admin.from('questions').update({ image_url: h.url }).eq('id', q.id);
             done++;
             return;
           } catch (e) {

@@ -6,6 +6,7 @@ import { careerPrompt, wikiCareer } from './wiki';
 import { aiEditQuestion } from './rewrite';
 import { recordFeedback } from './learning';
 import { createAdminClient } from './supabase/admin';
+import { aiChange, isLive } from './proposals';
 
 const BAD = ['prelagano', 'pretesko', 'suho', 'sumnjivo'];
 const COLS = 'id,prompt,answer,accepted,explanation,format,options,correct_option,list_items,lineup,status,quality,previous_version,source_label';
@@ -13,7 +14,7 @@ type Row = Pick<Question, 'source_label' | 'id' | 'prompt' | 'answer' | 'accepte
 
 /** Pitanja koja još čekaju urednika (bilo koja AI oznaka osim "ok"), bez onih već obrađenih u ovom krugu. */
 export async function pendingForEditor(skip: number[], limit: number) {
-  let q = createAdminClient().from('questions').select(COLS).in('status', ['active', 'draft']).in('quality->>verdict', BAD).order('status').limit(limit);
+  let q = createAdminClient().from('questions').select(COLS).in('status', ['active', 'draft']).in('quality->>verdict', BAD).is('pending_edit', null).order('status').limit(limit);
   if (skip.length) q = q.not('id', 'in', `(${skip.join(',')})`);
   const { data } = await q;
   return (data ?? []) as unknown as Row[];
@@ -31,17 +32,18 @@ async function editOneInner(q: Row): Promise<string> {
   const admin = createAdminClient();
   const now = new Date().toISOString();
   const verdict = q.quality?.verdict ?? '';
+  // nacrt: izmjena odmah, ali NE ide u trening (to radi admin); aktivno pitanje: izmjena/micanje je prijedlog za admina
   const ok = async (patch: Record<string, unknown>, note: string) => {
-    await admin
-      .from('questions')
-      .update({ ...patch, quality: { verdict: 'ok', note, checked_at: now }, ...(q.status === 'draft' ? { status: 'active', published_at: now } : {}) })
-      .eq('id', q.id);
+    const quality = { verdict: 'ok', note, checked_at: now };
+    if (Object.keys(patch).length && isLive(q.status)) {
+      await aiChange(q, { kind: 'edit', patch: { ...patch, quality }, note, source: 'editor' });
+      return;
+    }
+    await admin.from('questions').update({ ...patch, quality }).eq('id', q.id);
   };
   const remove = async (note: string, keepPrev = false) => {
-    await admin
-      .from('questions')
-      .update({ status: 'archived', quality: { verdict: q.quality?.verdict ?? 'sumnjivo', note, checked_at: now }, ...(keepPrev ? {} : { previous_version: snap(q) }) })
-      .eq('id', q.id);
+    const quality = { verdict: q.quality?.verdict ?? 'sumnjivo', note, checked_at: now };
+    await aiChange(q, { kind: 'archive', patch: { quality }, note, source: 'editor', ...(keepPrev ? {} : { previous: snap(q) }) });
   };
 
   if (verdict === 'sumnjivo') {
@@ -53,10 +55,10 @@ async function editOneInner(q: Row): Promise<string> {
     }
     if (f.verdict === 'ispravljeno') {
       await ok({ prompt: f.prompt || q.prompt, answer: f.answer || q.answer, explanation: f.explanation || q.explanation, previous_version: snap(q) }, `Ispravljeno: ${f.problem}`);
-      return `✎ #${q.id} ${q.answer}: ${f.problem}`;
+      return `${isLive(q.status) ? '→ prijedlog' : '✎'} #${q.id} ${q.answer}: ${f.problem}`;
     }
     await remove(`Netočno: ${f.problem}`);
-    return `✕ #${q.id} ${q.answer}: ${f.problem}`;
+    return `${isLive(q.status) ? '→ prijedlog: makni' : '✕'} #${q.id} ${q.answer}: ${f.problem}`;
   }
 
   // karijera i postava su tablica/igralište s točnim podacima – ne prerađuju se tekstom; ako nisu taman, maknu se
@@ -66,8 +68,8 @@ async function editOneInner(q: Row): Promise<string> {
   }
 
   // prelagano / preteško / suho: AI urednik preradi prema napomeni
-  const r = await aiEditQuestion(q.id, `Automatska ocjena: ${verdict}. ${q.quality?.note ?? ''}\nPreradi pitanje da bude taman za ekipu (prema receptu). Ako se ne da spasiti, arhiviraj.`);
-  if (r.action === 'archive') return `✕ #${q.id} ${q.answer}: ${r.note}`;
+  const r = await aiEditQuestion(q.id, `Automatska ocjena: ${verdict}. ${q.quality?.note ?? ''}\nPreradi pitanje da bude taman za ekipu (prema receptu). Ako se ne da spasiti, arhiviraj.`, 'editor');
+  if (r.action === 'archive') return `${r.proposed ? '→ prijedlog: makni' : '✕'} #${q.id} ${q.answer}: ${r.note}`;
   if (r.rejected) {
     await remove(`${verdict}: ${r.note}`);
     return `✕ #${q.id} ${q.answer}: ${r.note}`;
@@ -77,10 +79,9 @@ async function editOneInner(q: Row): Promise<string> {
     return `✓ #${q.id} ${q.answer}: zadržano – ${r.note}`;
   }
   // prerada je već prošla provjeru činjenica (u aiEditQuestion); ovdje samo nova ocjena stila
-  const { data } = await admin.from('questions').select(COLS).eq('id', q.id).single();
-  const nq = data as unknown as Row;
-  const v2 = nq.quality?.verdict;
+  const v2 = r.quality?.verdict;
   if (v2 === 'ok' || v2 === 'sumnjivo') {
+    if (r.proposed) return `→ prijedlog #${q.id} ${r.after?.answer ?? q.answer}: ${r.note}`;
     await ok({}, `Preradio AI urednik: ${r.note}`);
     return `✎ #${q.id} ${r.after?.answer ?? q.answer}: ${r.note}`;
   }
@@ -90,7 +91,7 @@ async function editOneInner(q: Row): Promise<string> {
 
 /** Pitanja u starim formatima: Transfer put (prelazi u Karijeru) i Postava bez brojeva dresova. */
 export async function pendingUpgrades(skip: number[], limit: number) {
-  const { data } = await createAdminClient().from('questions').select(COLS).in('status', ['active', 'draft']).in('format', ['Transfer put', 'Postava', 'Karijera', 'Asocijacija']).limit(200);
+  const { data } = await createAdminClient().from('questions').select(COLS).eq('status', 'draft').in('format', ['Transfer put', 'Postava', 'Karijera', 'Asocijacija']).limit(200);
   return ((data ?? []) as unknown as Row[])
     .filter((q) => !skip.includes(q.id))
     .filter(

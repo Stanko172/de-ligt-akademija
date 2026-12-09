@@ -15,6 +15,8 @@ async function existingKeys(game: ContentGame) {
 function done(game: string) {
   revalidatePath('/admin/igre');
   revalidatePath(`/admin/igre/${game}`);
+  revalidatePath('/admin/ai-igre');
+  revalidatePath('/admin', 'layout');
 }
 
 /** Uvoz zalijepljenog JSON-a (iz Claude chata). Provjera je ista kao u pregledu. */
@@ -65,7 +67,15 @@ export async function generateItems(game: string, count: number, diff: number, t
 export async function setItemStatus(game: string, ids: number[], status: 'active' | 'archived' | 'draft') {
   await requireAdmin();
   if (!ids.length) return;
-  await createAdminClient().from('game_items').update({ status }).in('id', ids.slice(0, 1000));
+  const db = createAdminClient();
+  let list = ids.slice(0, 1000);
+  // Bingo igrač ide u igru tek s podacima provjerenima iz izvora (Wikipedija + Wikidata ili admin prihvatio)
+  if (status === 'active') {
+    const { data } = await db.from('game_items').select('id,game,payload').in('id', list);
+    list = (data ?? []).filter((r) => r.game !== 'bingo' || (r.payload as { v?: number }).v === 2).map((r) => r.id as number);
+    if (!list.length) return;
+  }
+  await db.from('game_items').update({ status }).in('id', list);
   done(game);
 }
 
@@ -123,7 +133,9 @@ export async function acceptWiki(id: number) {
   const pl = (data?.payload ?? {}) as { name?: string; review?: { tags?: string[] | null; title?: string | null } };
   const tags = pl.review?.tags;
   if (!tags?.some((t) => t.startsWith('nat:'))) return;
-  await db.from('game_items').update({ payload: { name: pl.name, title: pl.review?.title ?? null, tags, v: 2, checked_at: new Date().toISOString(), accepted: 'admin' }, status: 'active' }).eq('id', id);
+  const keep = Object.fromEntries(Object.entries(pl).filter(([k]) => k === 'expect_nat' || k === 'wiki_title'));
+  // admin je pregledao i prihvatio – igrač ide u igru
+  await db.from('game_items').update({ payload: { name: pl.name, title: pl.review?.title ?? null, tags, v: 2, checked_at: new Date().toISOString(), accepted: 'admin', ...keep }, status: 'active' }).eq('id', id);
   done('bingo');
 }
 
@@ -138,4 +150,13 @@ export async function recheckPlayer(id: number) {
   const { verifyBingoBatch } = await import('@/lib/calibrate');
   await verifyBingoBatch();
   done('bingo');
+}
+
+/** Prekidač: dnevna AI procjena težine novog sadržaja (cron u 18 h). */
+export async function toggleAutoCalibrate(on: boolean) {
+  await requireAdmin();
+  const { setAutoCalibrate } = await import('@/lib/settings');
+  await setAutoCalibrate(on);
+  revalidatePath('/admin/ai-igre');
+  return on;
 }

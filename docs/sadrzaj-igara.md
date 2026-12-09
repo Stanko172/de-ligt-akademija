@@ -1,7 +1,7 @@
 # Sadržaj igara – upute za Claude
 
 Ovaj dokument kaže kako dodavati sadržaj za igre u aplikaciji De Ligt Akademija izravno u bazu
-(Supabase projekt `mgtsxzhtijejmppmqcsg`). Admin ga pregleda i objavi u Upravljanje → Sadržaj igara.
+(Supabase projekt `mgtsxzhtijejmppmqcsg`). Sve što dodaš je skica: admin je pregleda i objavi u Upravljanje → AI za igre. Ništa ne ide u igru bez admina.
 
 ## Kako dodati
 
@@ -163,7 +163,7 @@ Igrač dobiva igrače jednog po jednog i stavlja ih na ploču s kategorijama (kl
 - Upisuje se ime igrača kako ga ljudi znaju ("name") i njegova seniorska reprezentacija ("nat": hr, br, ar, fr, es, de, it, en, pt, nl ili dvoslovna ISO šifra malim slovima; wa Wales, sc Škotska). Reprezentacija služi kao zaštita: ako Wikipedija nađe imenjaka iz druge države, igrač ide na pregled umjesto u igru.
 - Kad ime ima imenjake (Luis Suárez, Ronaldo, Emerson, Anderson…), dodaj "wiki" s točnim naslovom članka na engleskoj Wikipediji.
 - Klubove, lige, reprezentaciju, poziciju i trofeje aplikacija sama čita s Wikipedije i provjerava na Wikidati – ne piši ih.
-- Igrač ulazi u igru tek kad se izvori slože; inače ide adminu na pregled.
+- Aplikacija igrača sama provjeri čim admin otvori „AI za igre”. Kad se izvori slože, podaci se upišu i igrač čeka objavu; inače ide adminu na pregled. U igru ide tek kad ga admin objavi.
 - Publika su znalci: osim zvijezda dodaj i kultne igrače, regionalne putnike i solidne reprezentativce (vidi Profil pitanja). Igrač mora imati članak na engleskoj Wikipediji.
 
 **Težina:** Težina se ne upisuje (procjenjuje se sama).

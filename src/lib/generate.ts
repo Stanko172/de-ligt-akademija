@@ -687,7 +687,6 @@ export async function runStage(runId: number): Promise<boolean> {
         for (let k = 0; k < fresh.length; k += 15) chunks.push(fresh.slice(k, k + 15));
         const ratings = (await Promise.all(chunks.map((c) => rateQuestions(c.map((q) => ({ ...q, prompt: q.format === 'Postava' && q.lineup ? `${q.prompt}\nPostava (${q.lineup.title ?? ''} ${q.lineup.formation}): ${q.lineup.players.map((p) => `${p.number ?? '?'} ${p.hidden ? `[${p.name}]` : p.name}`).join(', ')}` : q.prompt })))))).flat();
         log.check();
-        const now = new Date().toISOString();
         const rows = fresh.map((q, i) => {
           // u trening samo ako je prošlo provjeru činjenica i stil je u redu; Haikuovo "sumnjivo" ne poništava jaču provjeru činjenica
           const v = ratings[i]?.verdict;
@@ -700,7 +699,7 @@ export async function runStage(runId: number): Promise<boolean> {
           try {
             host = new URL(q.source_url).hostname.replace(/^www\./, '');
           } catch {}
-          log.add(`${ok ? '✓ u trening' : `→ nacrt (${!verified.has(q) ? 'činjenice neprovjerene' : (ratings[i]?.verdict ?? 'neocijenjeno')})`}: ${q.answer} – ${q.prompt.replace(/\s+/g, ' ').slice(0, 80)}…`);
+          log.add(`${ok ? '✓ spremno za pregled' : `→ nacrt s oznakom (${!verified.has(q) ? 'činjenice neprovjerene' : (ratings[i]?.verdict ?? 'neocijenjeno')})`}: ${q.answer} – ${q.prompt.replace(/\s+/g, ' ').slice(0, 80)}…`);
           return {
             prompt: q.prompt,
             answer: q.answer,
@@ -720,8 +719,9 @@ export async function runStage(runId: number): Promise<boolean> {
             lineup: q.lineup ?? null,
             source_label: host.includes('wikipedia') ? 'Wikipedia' : host,
             verified: false,
-            status: ok ? 'active' : 'draft',
-            published_at: ok ? now : null,
+            // ništa od AI-ja ne ide samo u trening: sve je nacrt dok ga admin ne pregleda
+            status: 'draft',
+            published_at: null,
             origin: 'generated',
             generation_run_id: runId,
             quality: ratings[i],
@@ -732,9 +732,8 @@ export async function runStage(runId: number): Promise<boolean> {
           log.add(`Greška pri spremanju: ${error.message}`);
           return finish('failed');
         }
-        const active = rows.filter((r) => r.status === 'active').length;
-        log.add(`Gotovo: ${active} u trening, ${rows.length - active} u nacrte.`);
-        log.add(`Spremljeno: ${active} u trening, ${rows.length - active} ide AI uredniku.`);
+        const clean = rows.filter((r) => r.quality?.verdict === 'ok').length;
+        log.add(`Spremljeno ${rows.length} nacrta za pregled (${clean} bez oznake, ${rows.length - clean} ide AI uredniku).`);
         return next('cleanup', { generated: [] });
       }
       case 'cleanup': {
@@ -760,10 +759,9 @@ export async function runStage(runId: number): Promise<boolean> {
           return next('cleanup', { cleaned: [...cleaned, ...old.map((q) => q.id)] });
         }
         const { data: mine } = await admin.from('questions').select('status').eq('generation_run_id', runId);
-        const active = (mine ?? []).filter((r) => r.status === 'active').length;
         const left = (mine ?? []).filter((r) => r.status === 'draft').length;
-        log.add(`Gotovo: ${active} novih pitanja u treningu${cleaned.length ? `, urednik obradio ${cleaned.length} pitanja s oznakom` : ''}.`);
-        return finish('done', active, left);
+        log.add(`Gotovo: ${left} novih pitanja čeka tvoj pregled u Bazi pitanja (Nacrt)${cleaned.length ? `; urednik obradio ${cleaned.length} pitanja s oznakom (izmjene aktivnih su prijedlozi)` : ''}.`);
+        return finish('done', 0, left);
       }
       default:
         return finish('failed');

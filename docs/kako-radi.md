@@ -1,7 +1,7 @@
 # Kako De Ligt Akademija radi
 
 Pregled cijele aplikacije: što radi i po kojim pravilima. Razlozi za važne odluke su u [odluke.md](odluke.md).
-Zadnje ažurirano: 9. 12. 2026.
+Zadnje ažurirano: 9. 12. 2026. (AI pregled)
 
 ## Ukratko
 
@@ -11,6 +11,8 @@ Aplikacija za kviz ekipu **Ctrl Alt De Ligt** (admin: Stanko). Ima dva dijela:
 2. **Igra:** dnevni kviz s ligom mjeseca, mini igre (sam ili 1 na 1), dvoboji s rejtingom, ekipe i ljestvice.
 
 Publika su **iskusni kvizaši**. Sve što je „lako” mora biti lako za znalca, ne za prosječnog navijača.
+
+**Temeljno pravilo za AI:** ništa što AI napravi ili promijeni ne ide pred ekipu dok admin to ne pregleda i odobri. Automatski poslovi koji troše AI imaju prekidač i ne rade dok ih admin ne uključi (vidi *AI i pregled*).
 
 Radi kao web aplikacija koja se na mobitelu doda na početni zaslon (PWA).
 
@@ -46,13 +48,14 @@ Radi kao web aplikacija koja se na mobitelu doda na početni zaslon (PWA).
 - **Teme**, npr. Domaći nogomet (uključuje BiH) i Reprezentacije (samo Hrvatska). Navijačka scena je izbačena.
 - **Vrste:** otvoreno, ABC, nabrajanje, Damoklov mač, asocijacija 4×4, karijera (iz Wikipedia infoboxa), postava (s brojevima dresova, 2–3 skrivena igrača), slika (grbovi i stadioni).
 - **Profil pitanja** ([profil-pitanja.md](profil-pitanja.md)): ukus ekipe izveden iz ocjena stvarnih setova. AI ga koristi kad piše i bira pitanja.
-- **AI generator** (tjedno, ponedjeljkom ujutro; može se isključiti prekidačem):
+- **AI generator** (ručno ili tjedno ponedjeljkom ujutro, ako je prekidač uključen):
   - piše pitanja iz vijesti s weba i iz znanja;
   - svako pitanje prolazi provjeru činjenica (prvo tvrdnje, pa odluka);
-  - zadnji korak je **AI urednik**: preradi, provjeri ili makne pitanja s oznakom;
-  - sumnjiva pitanja ne ulaze u trening.
+  - zadnji korak je **AI urednik**: preradi ili provjeri pitanja s oznakom;
+  - **sva nova pitanja su nacrti** (Baza pitanja → Nacrt). U trening idu tek kad ih admin pusti („↑ U trening”).
 - **Prezentacije** (PPTX/PDF): AI izvuče pitanja, admin ih provjeri i objavi. Služe i kao materijal za AI.
-- **Prijave loših pitanja:** član prijavi, prijava čeka admina. Admin je riješi sam, preda AI-ju, vrati, arhivira ili izbriše pitanje.
+- **Prijave loših pitanja:** član prijavi, pitanje se skloni iz treninga, a prijava čeka admina. Admin je riješi sam, preda AI-ju, vrati, arhivira ili izbriše pitanje. Ono što AI predloži za prijavljeno pitanje je prijedlog (vidi niže).
+- **AI izmjene postojećih pitanja** (Reci AI-ju, AI obrada prijave, AI urednik): za **aktivno ili prijavljeno** pitanje AI samo napravi **prijedlog** (staro → novo, ili „makni” / „vrati u trening”). Do odobrenja ekipa vidi staro pitanje. Prijedlozi su u Bazi pitanja (filter „AI prijedlozi izmjena”) i u Prijavama, s gumbima Odobri / Odbij. Odobrena izmjena se može vratiti („Vrati staru verziju”). Odbijen prijedlog urednika znači „dobro je” i AI ga više ne predlaže. Nacrte AI smije mijenjati izravno, ali ih nikad ne pušta u trening.
 - **AI pamćenje:** prijave, upute i ispravci admina postaju pravila za sve AI korake. Ima najviše 70 aktivnih pravila.
 
 ## Kviz i liga
@@ -87,14 +90,15 @@ Sve igre se igraju **sam** ili **1 na 1** (izazov ili uživo kad je suigrač onl
 
 - Izazovi istječu nakon 7 dana. Započet a nedovršen dvoboj se tada zatvara s postojećim rezultatom.
 - Poziv uživo bez odaziva postaje običan izazov nakon 3 min (ili kad protivnik klikne „Ne sad”).
-- Sadržaj mini igara (Viša ili niža, Redoslijed, Uljez, Veze, Bingo, Lanac) je u tablici `game_items`. Kako se dodaje: [sadrzaj-igara.md](sadrzaj-igara.md).
+- Sadržaj mini igara (Viša ili niža, Redoslijed, Uljez, Veze, Bingo, Lanac) je u tablici `game_items`. Kako se dodaje: [sadrzaj-igara.md](sadrzaj-igara.md). Novi sadržaj je uvijek **skica** dok ga admin ne objavi u „AI za igre”.
+- Teme za 60 sekundi koje predloži AI u adminu su skice („AI prijedlozi – čekaju pregled”). Vlastite teme igrača se odobre odmah, ali ne ulaze u nasumični izbor drugima.
 
 ### Činjenice o igračima (Bingo i Lanac)
 
 - Podaci o igračima **ne dolaze iz AI pamćenja**, nego s Wikipedije i Wikidate.
   - S engleske Wikipedije (infobox): klubovi, godine, reprezentacija, pozicija.
   - S Wikipedije (odjeljak Honours): trofeji kao igrač, bez trenerskih i bez drugih mjesta. Zlatna lopta samo s popisa dobitnika.
-- **Bingo:** igrač ulazi u igru tek kad se Wikipedija i Wikidata slože oko klubova. Inače ide adminu na pregled („Prihvati Wikipediju” / „Arhiviraj”).
+- **Bingo:** novi igrači (iz AI-ja ili Claude chata) se **sami provjere** čim admin otvori „AI za igre” (bez gumba). Kad se Wikipedija i Wikidata slože oko klubova, podaci se upišu i igrač čeka objavu. Inače ide na pregled („Prihvati Wikipediju” / „Arhiviraj”). Neprovjeren igrač se ne može objaviti.
   - Zaštita od imenjaka: uz igrača se pamti očekivana reprezentacija. Ako članak kaže drugu, igrač ide na pregled.
   - Za imenjake se upisuje točan naslov članka (`wiki`).
 - **Lanac:** suigrači se provjeravaju po godinama u istom klubu ili reprezentaciji (preklapanje). AI odlučuje samo kad Wikipedija ne zna ili je granična godina. Presude se pamte.
@@ -107,11 +111,24 @@ Sve igre se igraju **sam** ili **1 na 1** (izazov ili uživo kad je suigrač onl
 - Svako pitanje i svaki sadržaj ima **rejting težine**.
 - Model je Elo/Rasch: šansa za točan odgovor ovisi o razlici razine i težine. 1100 = tipičan iskusni kvizaš.
 - Nakon odgovora se pomiču i razina igrača i težina pitanja, ali samo kod **prvog susreta** s tim pitanjem.
-- **Početnu težinu** procijeni AI („koliki postotak znalaca to zna”). Poslije je odgovori igrača sami ispravljaju.
+- **Početnu težinu** procijeni AI („koliki postotak znalaca to zna”) kad admin klikne „Procijeni (AI)” u „AI za igre”, ili svaki dan navečer ako je uključen prekidač „Dnevna AI procjena” (zadano isključen). Poslije je odgovori igrača sami ispravljaju.
 - Igre biraju sadržaj **oko tvoje razine**, s malim rasponom lakših i težih.
   - U dvobojima se bira oko prosjeka oba igrača.
   - Dnevni kviz je fiksan za sve.
 - Nitko se ne pita koliko zna. Razina se određuje igranjem.
+
+## AI i pregled (sažetak)
+
+| Što AI radi | Gdje završi | Tko odluči |
+|---|---|---|
+| Generator piše nova pitanja | Baza pitanja → Nacrt | admin: „↑ U trening” |
+| Reci AI-ju / AI obrada prijave / AI urednik na aktivnom pitanju | prijedlog (Baza pitanja → AI prijedlozi, Prijave) | admin: Odobri / Odbij |
+| AI ovdje / Claude chat za igre | AI za igre → Za pregled (skice) | admin: Objavi / Obriši |
+| Bingo: podaci s Wikipedije/Wikidate | upiše podatke, igrač ostaje skica | admin: Objavi (ili „Prihvati Wikipediju”) |
+| Teme za 60 sekundi (admin AI) | Zadaci → AI prijedlozi | admin: Objavi / Odbaci |
+| Grbovi: zacrnjivanje imena na slici | pitanje ostaje nacrt | admin: „↑ U trening” |
+
+Iznimke koje rade tijekom igre (igrač ih pokreće igrajući): AI sudac (prihvaćeni odgovor postaje varijanta pitanja), provjera Lanca i 60 sekundi, odobravanje vlastite teme za 60 sekundi.
 
 ## XP, rejting, ljestvice
 
@@ -139,19 +156,22 @@ Limiti postoje samo na igrama koje troše AI. Ostalo je neograničeno.
 ## Admin (Upravljanje)
 
 - Pregled, Baza pitanja (sve radnje uz pitanje, „Reci AI-ju”, „Isprobaj u treningu”), Prijave, AI generator, AI pamćenje, Materijal za AI (prezentacije), Ekipe, Članovi.
-- **Sadržaj igara:**
-  - liste sa stranicama (50 po stranici), filtri, skice i objava;
-  - „Kopiraj zadatak za Claude” i „AI ovdje”;
-  - procjena težine;
-  - provjera Bingo igrača s Wikipedije.
+- **Sadržaj igara** (izbornik Ekipa): sve igre s listama (50 po stranici), filtrima, objavom i arhivom te „Kopiraj zadatak za Claude”.
+- **AI za igre** (izbornik AI):
+  - ✦ Generiraj s AI (igra, koliko, težina, tema);
+  - **Za pregled**: skice svih igara (objavi / obriši, pojedinačno ili odabrane), Bingo igrači na pregledu, automatska provjera novih Bingo igrača;
+  - težina sadržaja: „Procijeni (AI)” i prekidač za dnevnu procjenu.
+- Brojke uz izbornik: Baza pitanja = nacrti + AI prijedlozi; AI za igre = skice igara.
 - Sadržaj uglavnom dodaje **Claudeov chat izravno u bazu** po uputama iz [sadrzaj-igara.md](sadrzaj-igara.md). Upute su i u Claude projektu.
 
 ## Automatski poslovi
 
 | Kad | Što |
 |---|---|
-| Ponedjeljak 4:00 (+ nastavci do 7:00) | AI generator pitanja (tjedno punjenje) |
-| Svaki dan 18:00 | Večernji podsjetnik; procjena težine novog sadržaja (6 serija); provjera novih Bingo igrača (6 × 5) |
+| Ponedjeljak 4:00 (+ nastavci do 7:00) | AI generator pitanja – **samo ako je uključen prekidač** u AI generatoru |
+| Svaki dan 18:00 | Večernji podsjetnik; AI procjena težine novog sadržaja – **samo ako je uključen prekidač** „Dnevna AI procjena” |
+
+Nijedan automatski posao koji troši AI ne radi bez uključenog prekidača. Bingo provjera nije u rasporedu: pokreće se kad admin otvori „AI za igre”.
 
 Vrijeme je UTC.
 
@@ -171,8 +191,8 @@ Vrijeme je UTC.
 |---|---|
 | Provjera odgovora | `answers.ts` (slojevi 1–4), `judge.ts` (AI sudac) |
 | Trening | `srs.ts` (ponavljanje), `daily.ts` (izbor treninga), `progress.ts` (napredak) |
-| Pitanja i AI | `generate.ts`, `factcheck.ts`, `editor.ts`, `learning.ts` (AI pamćenje), `extract.ts` (prezentacije) |
-| Težina i razina | `skill.ts` (Elo/Rasch), `calibrate.ts` (AI procjena, Bingo provjera) |
+| Pitanja i AI | `generate.ts`, `factcheck.ts`, `editor.ts`, `rewrite.ts`, `proposals.ts` (AI prijedlozi i odobravanje), `learning.ts` (AI pamćenje), `extract.ts` (prezentacije) |
+| Težina i razina | `skill.ts` (Elo/Rasch), `calibrate.ts` (AI procjena, Bingo provjera), `settings.ts` (prekidači) |
 | Igre | `games.ts` (katalog), `duels.ts`, `solo.ts`, `minigames.ts`, `game-content.ts` (formati sadržaja), `bingo.ts` |
 | Činjenice o igračima | `wiki.ts`, `player-facts.ts` |
 | Bodovanje | `league.ts` (liga), `xp.ts`, `rating.ts` (Elo dvoboja) |

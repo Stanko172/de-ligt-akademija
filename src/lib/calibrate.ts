@@ -140,7 +140,8 @@ export async function verifyBingoBatch(): Promise<{ done: number; ok: number; re
       const keep = { ...(expectNat ? { expect_nat: expectNat } : {}), ...(wikiTitle ? { wiki_title: wikiTitle } : {}) };
       if (r.ok) {
         ok++;
-        await db.from('game_items').update({ payload: { name, title: r.title, tags: r.tags, v: 2, checked_at: now, ...keep }, status: 'active' }).eq('id', b.id);
+        // provjera samo upiše podatke; objavu (skica → igra) radi admin
+        await db.from('game_items').update({ payload: { name, title: r.title, tags: r.tags, v: 2, checked_at: now, ...keep } }).eq('id', b.id);
       } else {
         review++;
         const { review: _old, ...rest } = pl;

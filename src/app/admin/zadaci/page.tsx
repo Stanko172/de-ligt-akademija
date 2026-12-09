@@ -25,6 +25,8 @@ export default async function Zadaci() {
     known.set(a.task_id, k);
   }
   const active = (tasks ?? []).filter((t) => t.status === 'active').length;
+  const drafts = (tasks ?? []).filter((t) => t.status === 'draft');
+  const rest = (tasks ?? []).filter((t) => t.status !== 'draft');
 
   return (
     <div className="flex flex-col gap-8">
@@ -33,10 +35,27 @@ export default async function Zadaci() {
         <SectionTitle>Novi zadatak</SectionTitle>
         <AddTask />
       </section>
+      {drafts.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <SectionTitle count={drafts.length}>AI prijedlozi – čekaju pregled</SectionTitle>
+          <ul className="flex flex-col gap-2">
+            {drafts.map((t) => (
+              <li key={t.id} className="card flex flex-wrap items-center gap-3 p-4">
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="text-[15px] font-semibold">{t.prompt}</span>
+                  <span className="text-[13px] text-muted">{t.example ?? ''} · težina {t.difficulty}</span>
+                </span>
+                <form action={setTaskStatus.bind(null, t.id, 'active')}><button className="btn-primary btn-xs">Objavi</button></form>
+                <form action={setTaskStatus.bind(null, t.id, 'archived')}><button className="btn-ghost btn-xs">Odbaci</button></form>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section className="flex flex-col gap-3">
         <SectionTitle count={active}>Aktivni</SectionTitle>
         <ul className="flex flex-col gap-2">
-          {(tasks ?? []).map((t) => (
+          {rest.map((t) => (
             <li key={t.id} className={`card flex flex-wrap items-center gap-3 p-4 ${t.status === 'archived' ? 'opacity-55' : ''}`}>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="text-[15px] font-semibold">{t.prompt}</span>

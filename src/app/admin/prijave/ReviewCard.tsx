@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import { MoreMenu } from '../_components/QuestionActions';
+import { ProposalBox, type ProposalView } from '../_components/ProposalBox';
 import { aiRewriteQuestion, deleteQuestion, markFlagsReviewed, resolveFlags, restoreQuestionVersion, sendFlagsToAi } from '../actions';
 
 export type ReviewFlag = { reason: string; note: string | null; who: string };
@@ -13,6 +14,8 @@ export type ReviewItem = {
   status: string;
   prev: { prompt: string; answer: string } | null;
   ai: { action: string; note: string; at: string } | null;
+  /** AI prijedlog koji čeka odobrenje (pitanje je aktivno/prijavljeno) */
+  proposal?: ProposalView | null;
   flags: ReviewFlag[];
 };
 
@@ -36,7 +39,7 @@ export function ReviewCard({ item }: { item: ReviewItem }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [gone, setGone] = useState(false);
   const waiting = !item.ai;
-  const a = ACTION[waiting ? 'pending' : item.ai!.action] ?? ACTION.keep;
+  const a = item.proposal ? { label: 'Čeka tvoje odobrenje', cls: 'bg-warn/15 text-warn' } : (ACTION[waiting ? 'pending' : item.ai!.action] ?? ACTION.keep);
   const changed = item.ai?.action === 'rewrite' && item.prev && (item.prev.prompt !== item.prompt || item.prev.answer !== item.answer);
 
   if (gone) return null;
@@ -48,7 +51,7 @@ export function ReviewCard({ item }: { item: ReviewItem }) {
         <span className="text-[12px] text-muted">{item.ai ? when(item.ai.at) : 'u obradi'} · #{item.id}</span>
       </header>
 
-      {item.ai?.note && <p className="text-[15px] leading-relaxed text-text-soft">{item.ai.note}</p>}
+      {item.proposal ? <ProposalBox id={item.id} p={item.proposal} /> : item.ai?.note && <p className="text-[15px] leading-relaxed text-text-soft">{item.ai.note}</p>}
 
       {changed ? (
         <div className="grid gap-3 md:grid-cols-2">

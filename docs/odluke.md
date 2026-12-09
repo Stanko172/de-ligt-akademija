@@ -7,6 +7,19 @@ Kad se odluka promijeni, stara se ne briše: označi se kao zamijenjena i doda s
 
 ## 9. 12. 2026.
 
+**Ništa od AI-ja ne ide pred ekipu bez admina.**
+Admin želi sam pregledati sve što AI napravi ili nađe. Generator pitanja sprema samo nacrte. AI izmjene aktivnih pitanja (Reci AI-ju, obrada prijava, AI urednik) su prijedlozi s Odobri / Odbij. Sadržaj igara i AI teme za 60 sekundi su skice. Bingo provjera samo upiše podatke, a objavu radi admin.
+*Zamjenjuje: generator je prije pitanja koja prođu provjeru stavljao ravno u trening, a urednik je sam mijenjao i micao aktivna pitanja.*
+
+**Automatika koja troši AI samo uz prekidač, a novi prekidači su zadano isključeni.**
+Admin ne želi trošak koji nije sam pokrenuo. Dnevna AI procjena težine dobila je prekidač (isključen). Tjedni generator već ga ima. Bingo provjera izbačena je iz dnevnog rasporeda.
+
+**AI generiranje sadržaja igara i pregled na jednom mjestu: „AI za igre” pod AI.**
+Pregled svega novog na jednom mjestu je brži od obilaženja svake igre. Gumb „Provjeri igrače” je maknut: Bingo igrači dodani kroz AI se provjere sami. Za one iz Claude chata admin i Claude ionako zajedno provjere, a aplikacija ih provjeri i kad se otvori „AI za igre”.
+
+**Varijante koje prihvati AI sudac i dalje ulaze same.**
+To su sitnice (npr. samo prezime) kojih ima puno, pa bi pregled bio naporan. Igrač ionako odmah dobije bod. Ako je neka kriva, admin je makne u pitanju (Uredi).
+
 **Podaci o igračima (Bingo, Lanac) s Wikipedije i Wikidate, ne iz AI-ja.**
 AI je pri dopuni podataka o igračima griješio u otprilike 40 % slučajeva (krivi klubovi, trofeji). Činjenica pročitana s Wikipedije i potvrđena na Wikidati je provjerljiva. Igrač ulazi u igru tek kad se izvori slože, a inače ga admin pregleda.
 

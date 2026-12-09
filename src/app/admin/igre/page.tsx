@@ -3,19 +3,16 @@ import { requireAdmin } from '@/lib/auth';
 import { CONTENT, CONTENT_GAMES, DIFF_LABEL } from '@/lib/game-content';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { PageHeader, Pill, SectionTitle } from '../_components/ui';
-import { pendingCalibration } from '@/lib/calibrate';
-import { Calibrate } from './Calibrate';
 
 export const dynamic = 'force-dynamic';
 
 export default async function SadrzajIgara() {
   await requireAdmin();
   const admin = createAdminClient();
-  const [{ data: items }, { count: tasks }, { count: plays }, pending] = await Promise.all([
+  const [{ data: items }, { count: tasks }, { count: plays }] = await Promise.all([
     admin.from('game_items').select('game,status,difficulty').limit(20000),
     admin.from('game_tasks').select('id', { count: 'exact', head: true }).eq('status', 'active'),
     admin.from('solo_runs').select('id', { count: 'exact', head: true }).gte('started_at', new Date(Date.now() - 7 * 86400000).toISOString()),
-    pendingCalibration(),
   ]);
   const stat = (g: string) => {
     const rows = (items ?? []).filter((r) => r.game === g);
@@ -32,9 +29,8 @@ export default async function SadrzajIgara() {
     <div className="flex flex-col gap-8">
       <PageHeader
         title="Sadržaj igara"
-        description={<>Sve što igre koriste. Novi sadržaj dodaje Claude iz tvog chata izravno u bazu ili ga generira AI ovdje. Novo ide u <strong>skice</strong> dok ga ne objaviš. Igrano zadnjih 7 dana: {plays ?? 0} solo partija.</>}
+        description={<>Sve što igre koriste. Novi sadržaj dodaje Claude iz tvog chata ili AI u <Link href="/admin/ai-igre" className="font-semibold text-red-text hover:underline">AI za igre</Link>, gdje se i pregledava. Ništa ne ide u igru dok ga ne objaviš. Igrano zadnjih 7 dana: {plays ?? 0} solo partija.</>}
       />
-      <Calibrate pending={pending} />
       <section className="flex flex-col gap-3">
         <SectionTitle>Igre</SectionTitle>
         <ul className="grid gap-3 sm:grid-cols-2">

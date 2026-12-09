@@ -9,10 +9,22 @@ import { careerPrompt, wikiCareer } from './wiki';
 import type Anthropic from '@anthropic-ai/sdk';
 import { fullRecipe, recordFeedback } from './learning';
 import { createAdminClient } from './supabase/admin';
+import { aiChange, type ProposalSource } from './proposals';
 
 export type RewriteAction = 'rewrite' | 'archive' | 'keep';
 type Snap = { prompt: string; answer: string; format: string };
-export type RewriteResult = { action: RewriteAction; note: string; before?: Snap; after?: Snap; /** prerada odbijena (nije prošla provjeru činjenica / nema karijere) – pitanje je ostalo staro */ rejected?: boolean };
+export type RewriteResult = {
+  action: RewriteAction;
+  note: string;
+  before?: Snap;
+  after?: Snap;
+  /** prerada odbijena (nije prošla provjeru činjenica / nema karijere) – pitanje je ostalo staro */
+  rejected?: boolean;
+  /** aktivno pitanje: izmjena nije primijenjena nego čeka admina kao prijedlog */
+  proposed?: boolean;
+  /** AI ocjena nove verzije (kod prerade) */
+  quality?: { verdict: string; note: string } | null;
+};
 
 type AiOut = {
   action: RewriteAction;
@@ -63,10 +75,10 @@ function snapshot(q: Question) {
 }
 
 /**
- * AI uređuje pitanje prema uputi (admin) ili prijavama (ekipa) i odmah primjenjuje odluku.
- * Prethodna verzija ostaje u previous_version, pa se izmjena može vratiti.
+ * AI uređuje pitanje prema uputi (admin), prijavama (ekipa) ili ocjeni (urednik).
+ * Nacrt se izmijeni odmah; aktivno/prijavljeno pitanje dobije prijedlog koji admin odobri ili odbije (proposals.ts).
  */
-export async function aiEditQuestion(questionId: number, feedback: string): Promise<RewriteResult> {
+export async function aiEditQuestion(questionId: number, feedback: string, source: ProposalSource = 'admin_ai'): Promise<RewriteResult> {
   if (!hasAi()) throw new Error('AI nije dostupan (nema API ključa).');
   const admin = createAdminClient();
   const { data: q } = await admin.from('questions').select('*').eq('id', questionId).single<Question>();
@@ -75,12 +87,13 @@ export async function aiEditQuestion(questionId: number, feedback: string): Prom
   const out = await editWithWeb(q, feedback, `${SYSTEM}\n\n${await fullRecipe()}`);
   const before = { prompt: q.prompt, answer: q.answer, format: q.format };
   if (out.action === 'keep') {
-    if (q.status === 'flagged') await admin.from('questions').update({ status: 'active' }).eq('id', q.id);
-    return { action: 'keep', note: out.note, before, after: before };
+    // prijavljeno (skriveno) pitanje se vraća u trening samo kad admin odobri
+    const r = q.status === 'flagged' ? await aiChange(q, { kind: 'publish', note: out.note, source }) : 'ignored';
+    return { action: 'keep', note: out.note, before, after: before, proposed: r === 'proposed' };
   }
   if (out.action === 'archive') {
-    await admin.from('questions').update({ status: 'archived', previous_version: snapshot(q) }).eq('id', q.id);
-    return { action: 'archive', note: out.note, before };
+    const r = await aiChange(q, { kind: 'archive', note: out.note, source, previous: snapshot(q) });
+    return { action: 'archive', note: out.note, before, proposed: r === 'proposed' };
   }
 
   const isAbc = q.format === 'ABC' && out.options.length >= 2;
@@ -134,18 +147,20 @@ export async function aiEditQuestion(questionId: number, feedback: string): Prom
   let [quality] = await rateQuestions([{ ...next, format: q.format }]);
   // brzi model ne provjerava činjenice pouzdano: ako je jača provjera prošla, njegovo "sumnjivo" ne vrijedi
   if (f && quality?.verdict === 'sumnjivo') quality = { ...quality, verdict: 'ok', note: 'Činjenice potvrdila jača provjera.' };
-  await admin
-    .from('questions')
-    .update({
+  const r = await aiChange(q, {
+    kind: 'edit',
+    note: out.note,
+    source,
+    previous: snapshot(q),
+    patch: {
       ...next,
       ...(q.format === 'Postava' ? { lineup } : {}),
       quality: quality ?? q.quality ?? null,
-      previous_version: snapshot(q),
-      // prijavljeno pitanje se nakon popravka vraća u trening; nacrt ostaje nacrt
-      status: q.status === 'flagged' ? 'active' : q.status,
-    })
-    .eq('id', q.id);
-  return { action: 'rewrite', note: out.note, before, after: { prompt: next.prompt, answer: next.answer, format: q.format } };
+      // prijavljeno pitanje se nakon (odobrenog) popravka vraća u trening; nacrt ostaje nacrt
+      ...(q.status === 'flagged' ? { status: 'active' } : {}),
+    },
+  });
+  return { action: 'rewrite', note: out.note, before, after: { prompt: next.prompt, answer: next.answer, format: q.format }, proposed: r === 'proposed', quality: quality ?? null };
 }
 
 /** Vrati pitanje na verziju prije zadnje AI izmjene. */
@@ -178,7 +193,7 @@ export async function processOpenFlags(questionId: number): Promise<RewriteResul
     flags.map((f) => ({ reason: f.reason as FlagReason, note: f.note, isAdmin: (f.profiles as unknown as { role: string } | null)?.role === 'admin' })),
   );
   try {
-    const r = await aiEditQuestion(questionId, feedback);
+    const r = await aiEditQuestion(questionId, feedback, 'flag');
     await admin
       .from('question_flags')
       .update({ resolved_at: new Date().toISOString(), ai_action: { action: r.action, note: r.note, at: new Date().toISOString() } })

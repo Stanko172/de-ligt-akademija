@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 type Icon = 'home' | 'calendar' | 'list' | 'flag' | 'spark' | 'brain' | 'file' | 'users';
-type Item = { href: string; label: string; icon: Icon; badge?: 'flags' | 'drafts' };
+type Item = { href: string; label: string; icon: Icon; badge?: 'flags' | 'drafts' | 'games' };
 
 const GROUPS: { title?: string; items: Item[] }[] = [
   { items: [{ href: '/admin', label: 'Pregled', icon: 'home' }] },
@@ -19,6 +19,7 @@ const GROUPS: { title?: string; items: Item[] }[] = [
     title: 'AI',
     items: [
       { href: '/admin/generator', label: 'AI generator', icon: 'spark' },
+      { href: '/admin/ai-igre', label: 'AI za igre', icon: 'spark', badge: 'games' },
       { href: '/admin/pamcenje', label: 'AI pamćenje', icon: 'brain' },
       { href: '/admin/prezentacija', label: 'Materijal za AI', icon: 'file' },
     ],
@@ -52,7 +53,7 @@ function Glyph({ name }: { name: Icon }) {
   );
 }
 
-export function AdminNav({ counts }: { counts: { flags: number; drafts: number } }) {
+export function AdminNav({ counts }: { counts: { flags: number; drafts: number; games: number } }) {
   const path = usePathname();
   const active = (h: string) => (h === '/admin' ? path === h : path.startsWith(h));
   const badge = (it: Item) => (it.badge ? counts[it.badge] : 0);

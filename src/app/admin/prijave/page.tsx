@@ -3,15 +3,16 @@ import { requireAdmin } from '@/lib/auth';
 import { FLAG_LABELS, type FlagReason } from '@/lib/flags';
 import { ReviewCard, type ReviewItem } from './ReviewCard';
 import { PageHeader } from '../_components/ui';
+import type { ProposalView } from '../_components/ProposalBox';
 
 // AI radnje (preformulacija, ponovno slanje) idu kroz server akcije ove stranice
 export const maxDuration = 120;
 
 type Flag = { reason: FlagReason; note: string | null; resolved_at: string | null; reviewed_at: string | null; ai_action: { action: string; note: string; at: string } | null; profiles: { display_name: string } | null };
-type Row = { id: number; prompt: string; answer: string; status: string; previous_version: { prompt: string; answer: string } | null; question_flags: Flag[] };
+type Row = { id: number; prompt: string; answer: string; status: string; previous_version: { prompt: string; answer: string } | null; pending_edit: ProposalView | null; question_flags: Flag[] };
 
 const PER = 10;
-const FIELDS = 'id,prompt,answer,status,previous_version,question_flags!inner(reason,note,resolved_at,reviewed_at,ai_action,profiles(display_name))';
+const FIELDS = 'id,prompt,answer,status,previous_version,pending_edit,question_flags!inner(reason,note,resolved_at,reviewed_at,ai_action,profiles(display_name))';
 
 function toItem(q: Row): ReviewItem {
   const ai = q.question_flags.map((f) => f.ai_action).filter(Boolean).at(-1) ?? null;
@@ -22,6 +23,7 @@ function toItem(q: Row): ReviewItem {
     status: q.status,
     prev: q.previous_version ? { prompt: q.previous_version.prompt, answer: q.previous_version.answer } : null,
     ai,
+    proposal: q.pending_edit,
     flags: q.question_flags.map((f) => ({ reason: FLAG_LABELS[f.reason] ?? f.reason, note: f.note, who: f.profiles?.display_name ?? '' })),
   };
 }
