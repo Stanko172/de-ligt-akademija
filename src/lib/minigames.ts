@@ -61,7 +61,7 @@ async function itemsById(ids: number[]): Promise<Map<number, Record<string, unkn
   return new Map((data ?? []).map((r) => [r.id as number, r.payload as Record<string, unknown>]));
 }
 
-export async function pickMiniContent(game: MiniGame, forDuel = false, level = BASE_SKILL): Promise<number[]> {
+export async function pickMiniContent(game: MiniGame, forDuel = false, level = BASE_SKILL, userId?: string): Promise<number[]> {
   if (game === 'lanac') return chainPuzzles(await items('lanac'), level);
   const all = await items(game);
   if (game === 'visanize') {
@@ -117,36 +117,20 @@ export async function pickMiniContent(game: MiniGame, forDuel = false, level = B
   }
   if (game === 'uljez') return pickRamp(all, level, ODD_ROUNDS, { below: 200, above: 200 }).map((i) => i.id);
   if (game === 'bingo') return bingoBoard(all, level);
-  // veze: ista slagalica za sve taj dan; dvoboj dobiva neku drugu (da je nitko nije već riješio danas)
+  // veze: slagalica koju igrač još nije igrao, oko njegove razine; kad je sve odigrao – ona najdavnije igrana
   if (!all.length) return [];
-  const today = await vezeDay(all);
-  if (!forDuel || all.length < 2) return [today];
-  return pickRamp(all.filter((i) => i.id !== today), level, 1, { spread: 4 }).map((i) => i.id);
+  const played = userId ? await vezePlayed(userId) : new Map<number, string>();
+  const fresh = all.filter((i) => !played.has(i.id));
+  if (fresh.length) return pickRamp(fresh, level, 1, { spread: 4 }).map((i) => i.id);
+  return [[...all].sort((a, b) => (played.get(a.id) ?? '').localeCompare(played.get(b.id) ?? ''))[0].id];
 }
 
-/**
- * Slagalica dana se zapiše prvi put kad je netko zatraži, pa ostaje ista cijeli dan
- * i kad se dodaju nove. Bira se ona koja se najduže nije igrala kao slagalica dana.
- */
-async function vezeDay(all: Item[]): Promise<number> {
-  const key = `veze:${localDay()}`;
-  const read = async () => (await db().from('app_secrets').select('value').eq('key', key).maybeSingle()).data?.value as string | undefined;
-  const have = await read();
-  if (have && all.some((i) => i.id === Number(have))) return Number(have);
-  const { data: past } = await db().from('app_secrets').select('key,value').like('key', 'veze:%').order('key', { ascending: false }).limit(400);
-  const lastUsed = new Map<number, string>();
-  for (const p of past ?? []) if (!lastUsed.has(Number(p.value))) lastUsed.set(Number(p.value), p.key as string);
-  // slagalica dana je za sve ista: neka bude oko razine tipičnog igrača (malo teže), od onih koje se još nisu igrale
-  const fresh = all.filter((i) => !lastUsed.has(i.id)).sort((a, b) => Math.abs(a.rating - (BASE_SKILL + 50)) - Math.abs(b.rating - (BASE_SKILL + 50)));
-  const pick = fresh.length ? fresh[Math.floor(Math.random() * Math.min(3, fresh.length))] : [...all].sort((a, b) => (lastUsed.get(a.id) ?? '').localeCompare(lastUsed.get(b.id) ?? ''))[0];
-  await db().from('app_secrets').upsert({ key, value: String(pick.id) }, { onConflict: 'key', ignoreDuplicates: true });
-  return Number((await read()) ?? pick.id);
-}
-
-/** Puzzle "Veze" za danas (za prikaz na Kvizu). */
-export async function vezeToday() {
-  const ids = await pickMiniContent('veze');
-  return ids[0] ?? null;
+/** Koje je slagalice igrač već igrao (solo ili u dvoboju) i kad zadnji put. */
+async function vezePlayed(userId: string) {
+  const { data } = await db().from('solo_runs').select('question_ids,started_at').eq('user_id', userId).eq('game', 'veze').order('started_at', { ascending: false }).limit(1000);
+  const out = new Map<number, string>();
+  for (const r of data ?? []) for (const id of (r.question_ids as number[]) ?? []) if (!out.has(id)) out.set(id, r.started_at as string);
+  return out;
 }
 
 async function runFor(userId: string, runId: number, game: MiniGame) {
@@ -385,15 +369,6 @@ export async function vezeTry(userId: string, runId: number, picks: string[]) {
   return { ...v, hit: gi >= 0, oneAway, record: false };
 }
 
-/** Status današnje slagalice „Veze” za igrača (za karticu na Kvizu). */
-export async function vezeDaily(userId: string) {
-  const id = await vezeToday();
-  if (!id) return null;
-  const since = new Date(Date.now() - 20 * 3600000).toISOString();
-  const { data } = await db().from('solo_runs').select('id,score,finished_at,state').eq('user_id', userId).eq('game', 'veze').is('duel_id', null).gte('started_at', since).contains('question_ids', [id]).limit(1).maybeSingle();
-  const st = (data?.state ?? {}) as { solved?: number[]; mistakes?: number };
-  return { runId: data?.id as number | undefined, done: !!data?.finished_at, score: data?.score ?? 0, solved: st.solved?.length ?? 0, mistakes: st.mistakes ?? 0 };
-}
 
 // ───────────────────────── Bingo ─────────────────────────
 // question_ids = [-(indeks kategorije + 1) × 16, …id-jevi igrača u špilu]

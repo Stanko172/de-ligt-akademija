@@ -102,7 +102,7 @@ export async function createDuel(userId: string, kind: Kind, opponent: string | 
       if ((await chainGamesToday(userId)) >= CHAIN_PER_DAY) return { error: `Danas si već odigrao ${CHAIN_PER_DAY} Lanaca (AI provjere). Nove sutra – ostale igre su neograničene.` };
     }
     const { pickContent } = await import('./solo');
-    const ids = await pickContent(kind, true, await targetSkill(domainOf(kind), userId, opts.solo ? null : opponent));
+    const ids = await pickContent(kind, true, await targetSkill(domainOf(kind), userId, opts.solo ? null : opponent), userId);
     if (!ids.length) return { error: 'Nema dovoljno sadržaja za ovu igru.' };
     row.question_ids = ids;
   } else if (kind === 'penali') {

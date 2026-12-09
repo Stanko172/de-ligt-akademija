@@ -7,6 +7,9 @@ Kad se odluka promijeni, stara se ne briše: označi se kao zamijenjena i doda s
 
 ## 9. 12. 2026.
 
+**Veze kao ostale igre, bez slagalice dana.** *(zamjenjuje „Veze dana” na Kvizu: jedna slagalica dnevno, ista za sve)*
+Admin želi da se Veze mogu igrati koliko god puta, kao ostale igre. Igrač dobiva slagalicu koju još nije igrao (i u dvoboju izazivač); kad ih sve odigra, kreće od najdavnije igrane. Slagalica treba barem 100+ da se ne ponavljaju prebrzo – dodaju se kasnije.
+
 **Nove ekipe rade odmah, bez odobrenja.** *(zamjenjuje raniju praksu da nova ekipa čeka odobrenje glavnog admina)*
 Kolege s kvizova testiraju aplikaciju sa svojim ekipama; čekanje na odobrenje blokiralo bi link za poziv. Admin ekipu može naknadno odbiti, a broj novih ekipa je ograničen (20 u 24 sata) protiv spama.
 

@@ -52,7 +52,7 @@ async function activeIds(formats: string[]) {
  * Sadržaj jedne igre (isti se koristi i za dvoboj – oba igrača dobiju isto).
  * level = razina igrača (ili prosjek dvojice u dvoboju); sadržaj se slaže oko nje, od malo lakšeg prema težem.
  */
-export async function pickContent(game: SoloGame, forDuel = false, level = BASE_SKILL): Promise<number[]> {
+export async function pickContent(game: SoloGame, forDuel = false, level = BASE_SKILL, userId?: string): Promise<number[]> {
   if (game === 'prezivljavanje') {
     // zagrijavanje malo ispod razine, pa brzo teže; poslije 15. pitanja sve iznad razine
     const qs = await activeIds(['ABC', 'Otvoreno', 'Slika', 'Tragovi']);
@@ -64,21 +64,15 @@ export async function pickContent(game: SoloGame, forDuel = false, level = BASE_
   if (game === 'karijera') return pickRamp(await activeIds(['Karijera']), level, CAREERS_PER_RUN, { below: 100, above: 150 }).map((q) => q.id);
   if (game === 'toplista') return pickRamp(await activeIds(['Postava']), level + 50, 1, { spread: 8 }).map((q) => q.id);
   const { pickMiniContent } = await import('./minigames');
-  return pickMiniContent(game, forDuel, level);
+  return pickMiniContent(game, forDuel, level, userId);
 }
 
 export async function startSolo(userId: string, teamId: number | null, game: SoloGame, duel?: { id: number; question_ids: number[] }) {
   if (duel) {
     const { data: existing } = await db().from('solo_runs').select('id').eq('duel_id', duel.id).eq('user_id', userId).maybeSingle();
     if (existing) return { id: existing.id as number };
-  } else if (game === 'veze') {
-    // dnevna slagalica: jedan pokušaj na dan
-    const ids = await pickContent('veze');
-    const since = new Date(Date.now() - 20 * 3600000).toISOString();
-    const { data: done } = await db().from('solo_runs').select('id').eq('user_id', userId).eq('game', 'veze').is('duel_id', null).gte('started_at', since).contains('question_ids', ids).limit(1).maybeSingle();
-    if (done) return { id: done.id as number };
   }
-  const ids = duel ? duel.question_ids : await pickContent(game, false, await skillOf(userId, domainOf(game)));
+  const ids = duel ? duel.question_ids : await pickContent(game, false, await skillOf(userId, domainOf(game)), userId);
   if (!ids.length) return { error: 'Nema dovoljno pitanja za ovu igru.' };
   const { data, error } = await db().from('solo_runs').insert({ user_id: userId, team_id: teamId, game, question_ids: ids, duel_id: duel?.id ?? null }).select('id').single();
   if (error || !data) return { error: 'Igra se nije mogla pokrenuti.' };

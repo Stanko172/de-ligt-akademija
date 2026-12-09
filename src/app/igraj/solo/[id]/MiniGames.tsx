@@ -84,7 +84,7 @@ function Done({ back, eyebrow, score, unit, record, duel, game, children }: { ba
       {children}
       <div className="mt-auto flex flex-col gap-2.5 pt-4">
         <Link href={back} className="btn-primary w-full">{duel ? 'Rezultat dvoboja' : 'Natrag na igre'}</Link>
-        {!duel && game !== 'veze' && (
+        {!duel && (
           <form action={startSoloGame.bind(null, game as never)}><button className="btn-ghost w-full">↻ Igraj ponovno</button></form>
         )}
       </div>
@@ -297,7 +297,7 @@ export function OddOneOut({ runId, back, fresh }: { runId: number; back: string;
 type VezeV = NonNullable<Awaited<ReturnType<typeof vezeGet>>> & { hit?: boolean; oneAway?: boolean; already?: boolean; record?: boolean };
 const GROUP_TONES = ['bg-[#f2c14e]/25 border-[#f2c14e]/50', 'bg-ok/20 border-ok/40', 'bg-[#6aa9ff]/20 border-[#6aa9ff]/40', 'bg-[#b48cff]/20 border-[#b48cff]/40'];
 
-export function Connections({ runId, back, fresh, daily }: { runId: number; back: string; fresh: boolean; daily: boolean }) {
+export function Connections({ runId, back, fresh }: { runId: number; back: string; fresh: boolean }) {
   const [started, setStarted] = useState(!fresh);
   const [v, setV] = useState<VezeV | null>(null);
   const [sel, setSel] = useState<string[]>([]);
@@ -311,7 +311,7 @@ export function Connections({ runId, back, fresh, daily }: { runId: number; back
     vezeGet(runId).then((x) => { setV(x as VezeV); setOrder((x?.items ?? []) as string[]); });
   }, [started, runId]);
 
-  if (!started) return <Intro back={back} eyebrow={daily ? '🧩 Veze · slagalica dana' : '🧩 Veze'} title="16 pojmova, 4 veze." rules={['Odaberi 4 pojma koja imaju nešto zajedničko.', 'Najviše 4 greške – „Jedan fali” znači da si blizu.', daily ? 'Ista slagalica za sve danas, jedan pokušaj.' : 'Kod jednakih bodova pobjeđuje brži.']} onStart={() => setStarted(true)} />;
+  if (!started) return <Intro back={back} eyebrow="🧩 Veze" title="16 pojmova, 4 veze." rules={['Odaberi 4 pojma koja imaju nešto zajedničko.', 'Najviše 4 greške – „Jedan fali” znači da si blizu.', 'Kod jednakih bodova u dvoboju pobjeđuje brži.']} onStart={() => setStarted(true)} />;
   if (!v) return <Spinner />;
 
   const send = async () => {
@@ -343,7 +343,6 @@ export function Connections({ runId, back, fresh, daily }: { runId: number; back
     return (
       <Done back={back} eyebrow="🧩 Veze" score={v.score} unit={`bodova · ${v.solved.length}/4 veze${v.ms ? ` · ${Math.round(v.ms / 1000)} s` : ''}`} record={v.record} duel={!!v.duelId} game="veze">
         {groups}
-        {daily && <p className="text-center text-[13px] text-muted">Nova slagalica sutra.</p>}
       </Done>
     );
   }

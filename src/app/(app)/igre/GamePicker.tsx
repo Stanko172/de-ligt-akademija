@@ -169,7 +169,7 @@ export function GamePicker({ members, sixtyLeft, me, records }: { members: Membe
             {g.solo && g.duel && (
               <div role="tablist" aria-label="Način igre" className="relative grid grid-cols-2 gap-1 rounded-[16px] bg-surface p-1">
                 <span aria-hidden className="absolute inset-y-1 left-1 w-[calc(50%-6px)] rounded-[12px] bg-surface-2 shadow-sm transition-transform duration-300 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none" style={{ transform: mode === 'duel' ? 'translateX(calc(100% + 4px))' : 'none' }} />
-                {([['solo', game === 'veze' ? '🧩 Slagalica dana' : '🎯 Igraj sam'], ['duel', '⚔️ Izazovi nekoga']] as const).map(([m, label]) => (
+                {([['solo', '🎯 Igraj sam'], ['duel', '⚔️ Izazovi nekoga']] as const).map(([m, label]) => (
                   <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)} className={`relative z-[1] min-h-11 rounded-[12px] text-[14px] font-semibold transition-colors duration-200 ${mode === m ? 'text-text' : 'text-muted hover:text-text'}`}>{label}</button>
                 ))}
               </div>
@@ -235,7 +235,7 @@ export function GamePicker({ members, sixtyLeft, me, records }: { members: Membe
 
             {error && <p role="alert" className="text-[14px] text-warn">{error}</p>}
             {mode === 'solo' ? (
-              <button disabled={soloPending || blocked || needTopic} className="btn-primary w-full text-[17px]">{soloPending ? 'Slažem igru…' : game === 'veze' ? 'Otvori slagalicu dana' : 'Igraj'}</button>
+              <button disabled={soloPending || blocked || needTopic} className="btn-primary w-full text-[17px]">{soloPending ? 'Slažem igru…' : 'Igraj'}</button>
             ) : (
               <button disabled={duelPending || blocked || needTopic} className="btn-primary w-full text-[17px]">
                 {duelPending ? 'Slažem igru…' : who === 'link' ? 'Igraj prvi, pa pošalji link' : `Izazovi ${target?.display_name ?? ''} – igraj prvi`}

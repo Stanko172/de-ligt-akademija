@@ -26,7 +26,7 @@ export default async function Solo({ params, searchParams }: { params: Promise<{
   if (run.game === 'uljez') return <OddOneOut runId={id} back={back} fresh={fresh} />;
   if (run.game === 'lanac') return <ChainGame runId={id} back={back} fresh={fresh} />;
   if (run.game === 'bingo') return <Bingo runId={id} back={back} fresh={fresh} />;
-  if (run.game === 'veze') return <Connections runId={id} back={run.duel_id ? back : '/kviz'} fresh={fresh} daily={!run.duel_id} />;
+  if (run.game === 'veze') return <Connections runId={id} back={back} fresh={fresh} />;
   return (
     <PlayFlow
       title="Preživljavanje"
