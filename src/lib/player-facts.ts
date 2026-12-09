@@ -23,7 +23,7 @@ const CLUB_TITLES: Record<string, string[]> = {
   ben: ['S.L. Benfica', 'SL Benfica'], rom: ['AS Roma', 'A.S. Roma'], laz: ['SS Lazio', 'S.S. Lazio'], nap: ['SSC Napoli', 'S.S.C. Napoli'],
   val: ['Valencia CF'], sev: ['Sevilla FC'], tot: ['Tottenham Hotspur F.C.'], s04: ['FC Schalke 04'], mon: ['AS Monaco FC'],
   om: ['Olympique de Marseille'], gal: ['Galatasaray S.K. (football)'], fen: ['Fenerbahçe S.K. (football)'], fio: ['ACF Fiorentina'],
-  par: ['Parma Calcio 1913'], wol: ['VfL Wolfsburg'], lev: ['Bayer 04 Leverkusen'], psv: ['PSV Eindhoven'],
+  par: ['Parma Calcio 1913', 'Parma AC', 'Parma FC', 'A.C. Parma'], wol: ['VfL Wolfsburg'], lev: ['Bayer 04 Leverkusen'], psv: ['PSV Eindhoven'],
 };
 const CODE_BY_TITLE = new Map(Object.entries(CLUB_TITLES).flatMap(([code, ts]) => ts.map((t) => [nkey(t), code] as const)));
 const CLUB_CODES = BINGO_CATS.filter((c) => c.group === 'club').map((c) => c.key.slice(5));
