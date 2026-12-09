@@ -1,0 +1,115 @@
+# Važne odluke
+
+Popis odluka koje oblikuju aplikaciju: **što** je odlučeno i **zašto**. Najnovije su na vrhu.
+Kad se odluka promijeni, stara se ne briše: označi se kao zamijenjena i doda se nova.
+
+---
+
+## 9. 12. 2026.
+
+**Podaci o igračima (Bingo, Lanac) s Wikipedije i Wikidate, ne iz AI-ja.**
+AI je pri dopuni podataka o igračima griješio u otprilike 40 % slučajeva (krivi klubovi, trofeji). Činjenica pročitana s Wikipedije i potvrđena na Wikidati je provjerljiva. Igrač ulazi u igru tek kad se izvori slože, a inače ga admin pregleda.
+
+**Zaštita od imenjaka preko očekivane reprezentacije.**
+Pretraga po imenu znala je naći krivog igrača (Luis Suárez → Kolumbijac, Emerson → Talijan, Anderson → Englez). Ako članak kaže drugu reprezentaciju, igrač ide na pregled umjesto u igru. Za imenjake se upisuje točan naslov članka.
+
+**Trofeji samo kao igrač i samo osvojeni.**
+Inače bi pomoćni trener dobio Svjetsko prvenstvo (Walter Samuel, 2022), a finalist naslov.
+
+**Kategorija „Igrao u MLS-u” → „Igrao u SAD-u / Kanadi”.**
+Podaci uključuju i stare američke lige (NASL, USL), pa bi „MLS” bio netočan (npr. Cruyff).
+
+**Lanac bez vlastite baze igrača.**
+Baza svih igrača bi brzo postala prevelika i teška za održavanje. Suigrači se provjeravaju po godinama u istom klubu ili reprezentaciji (Wikipedija). AI odlučuje samo kad izvor ne zna, a presude se pamte.
+
+**Težina se određuje igranjem, a ne pitanjem pri ulasku.**
+Admin ne voli pitati ljude koliko znaju. Samoprocjena je ionako nepouzdana. Razina igrača i težina sadržaja se pomiču s odgovorima (Elo/Rasch). AI daje samo početnu procjenu.
+
+**Publika su iskusni kvizaši.**
+Igre su bile prelagane. „Lako” znači lako za znalca. Novi sadržaj se piše otprilike 20 % lako, 40 % srednje, 40 % teško.
+
+**Sadržaj igara dodaje Claudeov chat izravno u bazu.**
+Admin sadržaj puni preko svog Claude chata koji ima pristup bazi, bez kopiranja. Upute za to su u `sadrzaj-igara.md` (i u Claude projektu). Admin panel ima i „AI ovdje” za brzo punjenje.
+
+**Liste u adminu imaju stranice, a ne „Prikaži više”.**
+Kao Baza pitanja: preglednije kad sadržaja ima puno.
+
+**Dokumentacija u `docs/` se održava uz svaku promjenu.**
+Da se odluke i pravila ne gube po porukama uz izmjene.
+
+## 8. 12. 2026.
+
+**Limiti samo na igrama koje troše AI.**
+Trošak raste samo s AI-jem: 60 sekundi 10 dnevno, vlastite teme 5 dnevno, Lanac 10 dnevno. Ostale igre su neograničene.
+
+**Bez križić-kružića i Wordla.**
+Dogovor s adminom: te igre se ne dodaju.
+
+**Dnevni kviz: ista pitanja istim redom za sve.**
+Na kratko su pitanja i ABC odgovori bili izmiješani po igraču. Vraćeno je zbog fer usporedbe u ligi.
+
+**Liga mjeseca: bodovi kao u F1, 20 najboljih dana, zadnja 3 dana dvostruko.**
+Nagrađuje redovitost, ali jedan propušten dan ne uništi mjesec. Finiš drži napetost do kraja.
+
+**XP odvojen od lige.**
+XP nagrađuje sav trud u aplikaciji. Liga ostaje samo dnevni kviz, gdje su uvjeti isti za sve.
+
+**Rejting dvoboja (Elo), najviše 2 dvoboja dnevno protiv istog protivnika.**
+Pobjeda nad jačim vrijedi više. Ograničenje sprječava namještanje.
+
+**60 sekundi: netočan pojam −1.**
+Inače se isplati nasumično nabrajati. Ponovljeno i neprovjereno se ne kažnjava, a ukupno ne ide ispod 0.
+
+**Obavijesti isključene dok ih korisnik sam ne uključi; najviše 2 dnevno, ništa od 22 do 8 h.**
+Obavijesti ne smiju smetati, jer inače ih ljudi isključe zauvijek.
+
+**Izazovi istječu nakon 7 dana.**
+Da popisi ne rastu bez kraja.
+
+**Lozinke iz poznatih curenja se odbijaju (HaveIBeenPwned).**
+Zamjena za plaćenu Supabase Pro opciju. Lozinka se ne šalje nikamo (k-anonimnost).
+
+**Uvedene ekipe, ljestvice i rejting.**
+*Zamjenjuje odluku od 4. 12. „nema rang lista”.* Natjecanje i društveni dio motiviraju na redovito igranje. Učenje (trening, napredak po temama) ostaje.
+
+## 6. 12. 2026.
+
+**Naučeno nakon 2 točna zaredom, a naučeno se više ne vraća.**
+Jasniji napredak. Broj naučenih samo raste.
+
+**Prijave loših pitanja čekaju admina, ne idu automatski AI-ju.**
+Admin želi kontrolu nad izmjenama pitanja.
+
+**AI pamćenje: najviše 70 pravila.**
+Više pravila razvodnjava upute i poskupljuje svaki AI poziv.
+
+## 5. 12. 2026.
+
+**Trening bez samoocjenjivanja.**
+Aplikacija sama ocijeni odgovor: brže je i iskrenije od „Znao / Nisam”.
+
+**Profil pitanja iz ocjena stvarnih setova.**
+AI piše i bira pitanja po ukusu ekipe (razdoblje oko 1994.–2015., balkanske veze, igrači barem srednje poznati).
+
+**Generator: provjera činjenica i AI urednik prije nego pitanje uđe u trening.**
+Krivo pitanje u treningu uči krivu stvar. Sumnjiva pitanja ne idu igračima.
+
+**Karijera i postava iz Wikipedia infoboxa, a ne AI teksta.**
+Brojke (nastupi, golovi, godine) moraju biti točne.
+
+**Slikovna pitanja: grbovi srednje poznatih klubova i stadioni, ime zacrnjeno, bez velikana.**
+Grbovi velikih klubova su prelagani.
+
+**Teme: BiH spojena u Domaći nogomet, Reprezentacije samo Hrvatska, Navijačka scena izbačena.**
+Prema onome što ekipa stvarno dobiva na kvizovima.
+
+## 4. 12. 2026.
+
+**Stack: Next.js + Supabase + Vercel + Anthropic.**
+Besplatno za ovoliku ekipu, a AI košta par eura mjesečno. PWA umjesto aplikacije u trgovini.
+
+**Prijava korisničkim imenom; članove dodaje admin, bez samoregistracije.**
+Zatvorena aplikacija za ekipu. *Poslije proširena: ekipe se mogu otvoriti i članovi pozivaju linkom (8. 12.).*
+
+**Služi učenju, nema rang lista.**
+*Zamijenjeno 8. 12.*

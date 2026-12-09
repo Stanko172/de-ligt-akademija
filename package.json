@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "create-admin": "node --env-file=.env.local scripts/create-admin.mjs"
+    "create-admin": "node --env-file=.env.local scripts/create-admin.mjs",
+    "docs:sadrzaj": "npx --yes tsx scripts/gen-content-doc.ts > docs/sadrzaj-igara.md"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
