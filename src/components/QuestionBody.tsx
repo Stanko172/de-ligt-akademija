@@ -41,14 +41,14 @@ function CareerRows({ rows }: { rows: CRow[] }) {
     <>
       {rows.map((r, i) => (
         <tr key={i} className="border-t border-line">
-          <td className="whitespace-nowrap px-3 py-1.5 tabular-nums text-muted">{r.years}</td>
-          <td className="px-3 py-1.5 font-semibold">
+          <td className="whitespace-nowrap py-1.5 pl-2.5 pr-1.5 align-top text-[12.5px] tabular-nums text-muted sm:px-3 sm:text-[14px]">{r.years}</td>
+          <td className="px-1.5 py-1.5 align-top font-semibold [overflow-wrap:anywhere] sm:px-3">
             {r.loan && <span className="mr-1 text-muted">→</span>}
             {r.club}
-            {r.loan && <span className="ml-1.5 text-[12px] font-normal text-muted">(posudba)</span>}
+            {r.loan && <span className="ml-1.5 text-[12px] font-normal text-muted"><span className="sm:hidden">(pos.)</span><span className="hidden sm:inline">(posudba)</span></span>}
           </td>
-          <td className="px-3 py-1.5 text-right tabular-nums text-text-soft">{r.apps}</td>
-          <td className="px-3 py-1.5 text-right tabular-nums text-text-soft">({r.goals})</td>
+          <td className="whitespace-nowrap px-1.5 py-1.5 text-right align-top tabular-nums text-text-soft sm:px-3">{r.apps}</td>
+          <td className="whitespace-nowrap py-1.5 pl-1 pr-2.5 text-right align-top tabular-nums text-text-soft sm:px-3">({r.goals})</td>
         </tr>
       ))}
     </>
@@ -67,15 +67,15 @@ function Career({ prompt }: { prompt: string }) {
     <div className="flex flex-col gap-4">
       <h1 className="h-display text-[22px] leading-snug md:text-[26px]">Čija je ovo karijera?</h1>
       {c.other.length > 0 && <p className="text-[15px] text-text-soft">{c.other.join(' ')}</p>}
-      <div className="overflow-hidden rounded-[14px] border border-line">
-        <table className="w-full text-left text-[14.5px]">
+      <div className="overflow-x-auto rounded-[14px] border border-line">
+        <table className="w-full text-left text-[14px] sm:text-[14.5px]">
           <thead className="text-[11px] uppercase tracking-wider text-muted">
             {head('Seniorska karijera')}
             <tr className="bg-surface">
-              <th className="px-3 py-1.5 font-semibold">Godine</th>
-              <th className="px-3 py-1.5 font-semibold">Klub</th>
-              <th className="px-3 py-1.5 text-right font-semibold">Nast.</th>
-              <th className="px-3 py-1.5 text-right font-semibold">(Gol.)</th>
+              <th className="py-1.5 pl-2.5 pr-1.5 font-semibold sm:px-3">Godine</th>
+              <th className="px-1.5 py-1.5 font-semibold sm:px-3">Klub</th>
+              <th className="px-1.5 py-1.5 text-right font-semibold sm:px-3">Nast.</th>
+              <th className="py-1.5 pl-1 pr-2.5 text-right font-semibold sm:px-3">(Gol.)</th>
             </tr>
           </thead>
           <tbody>

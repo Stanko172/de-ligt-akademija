@@ -13,16 +13,19 @@ function Table({ rows, hidden = 0 }: { rows: Row[]; hidden?: number }) {
   const nat = rows.filter((r) => r.national);
   const Line = ({ r }: { r: Row }) => (
     <tr className="animate-enter border-t border-line">
-      <td className="whitespace-nowrap px-3 py-2 tabular-nums text-muted">{r.years}</td>
-      <td className="px-3 py-2 font-semibold">{r.loan && <span className="mr-1 text-muted">→</span>}{r.club}{r.loan && <span className="ml-1.5 text-[12px] font-normal text-muted">(posudba)</span>}</td>
-      <td className="px-3 py-2 text-right tabular-nums text-text-soft">{r.apps} <span className="text-muted">({r.goals})</span></td>
+      <td className="whitespace-nowrap py-2 pl-2.5 pr-1.5 align-top text-[12.5px] tabular-nums text-muted sm:px-3 sm:text-[14px]">{r.years}</td>
+      <td className="px-1.5 py-2 align-top font-semibold [overflow-wrap:anywhere] sm:px-3">
+        {r.loan && <span className="mr-1 text-muted">→</span>}{r.club}
+        {r.loan && <span className="ml-1.5 text-[12px] font-normal text-muted"><span className="sm:hidden">(pos.)</span><span className="hidden sm:inline">(posudba)</span></span>}
+      </td>
+      <td className="whitespace-nowrap py-2 pl-1.5 pr-2.5 text-right align-top tabular-nums text-text-soft sm:px-3">{r.apps} <span className="text-muted">({r.goals})</span></td>
     </tr>
   );
   return (
-    <div className="overflow-hidden rounded-[16px] border border-line">
-      <table className="w-full text-left text-[14.5px]">
+    <div className="overflow-x-auto rounded-[16px] border border-line">
+      <table className="w-full text-left text-[14px] sm:text-[14.5px]">
         <thead className="bg-surface-2/70 text-[11px] uppercase tracking-wider text-muted">
-          <tr><th className="px-3 py-1.5 font-semibold">Godine</th><th className="px-3 py-1.5 font-semibold">Klub</th><th className="px-3 py-1.5 text-right font-semibold">Nast. (gol.)</th></tr>
+          <tr><th className="py-1.5 pl-2.5 pr-1.5 font-semibold sm:px-3">Godine</th><th className="px-1.5 py-1.5 font-semibold sm:px-3">Klub</th><th className="whitespace-nowrap py-1.5 pl-1.5 pr-2.5 text-right font-semibold sm:px-3">Nast. (gol.)</th></tr>
         </thead>
         <tbody>
           {clubs.map((r, i) => <Line key={`c${i}`} r={r} />)}
