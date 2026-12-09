@@ -7,6 +7,9 @@ Kad se odluka promijeni, stara se ne briše: označi se kao zamijenjena i doda s
 
 ## 9. 12. 2026.
 
+**Hrvati i regija u mjeri, većina sadržaja strana.**
+Admin je primijetio da su ture previše išle preko hrvatskih igrača. Hrvati i regija ostaju (otprilike četvrtina do trećina), ostalo su strani igrači, klubovi i događaji.
+
 **Sadržaj iz svih razdoblja, a novije dublje ispod površine.**
 Admin je pregledao prvi uzorak (sve odobreno) i tražio da se ne izbjegavaju 2010-e i 2020-e. Za novije razdoblje pitaju se manje poznati igrači i detalji, jer je svježe pa ga znalci prate.
 

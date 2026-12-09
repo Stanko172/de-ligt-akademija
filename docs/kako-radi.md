@@ -90,7 +90,7 @@ Sve igre se igraju **sam** ili **1 na 1** (izazov ili uživo kad je suigrač onl
 
 - Izazovi istječu nakon 7 dana. Započet a nedovršen dvoboj se tada zatvara s postojećim rezultatom.
 - Poziv uživo bez odaziva postaje običan izazov nakon 3 min (ili kad protivnik klikne „Ne sad”).
-- **Letvica za novi sadržaj:** lako = ~70 % ekipe zna, srednje = ~50 %, teško = 15–30 %. Općepoznate stvari su zabranjene, a fokus je na 1990-ima i 2000-ima, kultnim igračima, nižim ligama i Balkanu (detalji u [sadrzaj-igara.md](sadrzaj-igara.md)). Sadržaj koji piše Claude u chatu admin prvo pregleda u tablici (Claude Sheets: Odluka Dodaj / Izmijeni / Odbaci + Komentar), pa se tek onda upiše.
+- **Letvica za novi sadržaj:** lako = ~70 % ekipe zna, srednje = ~50 %, teško = 15–30 %. Općepoznate stvari su zabranjene, a fokus su sva razdoblja od 1990. do danas (novije dublje ispod površine), kultni igrači i niže lige; Hrvati i regija otprilike četvrtina do trećina, ostalo strano (detalji u [sadrzaj-igara.md](sadrzaj-igara.md)). Sadržaj koji piše Claude u chatu admin prvo pregleda u tablici (Claude Sheets: Odluka Dodaj / Izmijeni / Odbaci + Komentar), pa se tek onda upiše.
 - Sadržaj mini igara (Viša ili niža, Redoslijed, Uljez, Veze, Bingo, Lanac) je u tablici `game_items`. Kako se dodaje: [sadrzaj-igara.md](sadrzaj-igara.md). Novi sadržaj je uvijek **skica** dok ga admin ne objavi u „AI za igre”.
 - Teme za 60 sekundi koje predloži AI u adminu su skice („AI prijedlozi – čekaju pregled”). Vlastite teme igrača se odobre odmah, ali ne ulaze u nasumični izbor drugima.
 

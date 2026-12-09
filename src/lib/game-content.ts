@@ -271,6 +271,7 @@ export const EXPERT_BAR = {
     'Što je novije, to dublje ispod površine: za zadnjih 10-ak godina ne pitaj o zvijezdama i velikim naslovima nego o manje poznatim igračima, transferima, golovima i detaljima – svježe je, pa i manje poznato znalci prate.',
     'Kultni igrači, „putnici” po ligama, igrači koji su bljesnuli pa nestali, treneri.',
     'Niže europske lige (Portugal, Nizozemska, Belgija, Škotska, Grčka, Turska, Rusija) i Balkan: HNL, BiH, Srbija, Slovenija, bivša Jugoslavija.',
+    'Hrvati i regija da, ali ne u svakom zapisu: otprilike četvrtina do trećina, ostalo strani igrači, klubovi i događaji.',
     'Detalji koje znaju oni koji su gledali: tko je zabio, tko je promašio penal, kome je to bio jedini trofej.',
   ],
   mix: 'Kad težina nije zadana: otprilike 20 % lakih, 40 % srednjih, 40 % teških – ali po gornjoj letvici, ne po letvici povremenog navijača.',
