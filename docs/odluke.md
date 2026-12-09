@@ -8,7 +8,7 @@ Kad se odluka promijeni, stara se ne briše: označi se kao zamijenjena i doda s
 ## 9. 12. 2026.
 
 **Asocijacija: 2–3 jasna kluba + 1–2 igre riječi.**
-Admin nije zadovoljan asocijacijama: stupci su bili samo klubovi ili statističke odrednice („najbrži gol Hrvatske”). Kao na pub kvizu: 2–3 stupca su klubovi i moraju se dati pogoditi (klubova je malo, nije Karijera), a 1–2 stupca su igra riječi ili šira veza (Zec ← šuma, Cissé ← DJ). Zapisano u upute AI generatoru i u AI pamćenje.
+Admin nije zadovoljan asocijacijama: stupci su bili samo klubovi ili statističke odrednice („najbrži gol Hrvatske”). Kao na pub kvizu: 2–3 stupca su klubovi i moraju se dati pogoditi (klubova je malo, nije Karijera), a 1–2 stupca su bočna veza koju ekipa zna ili može pogoditi: igra riječi na ime iz svakodnevice ili pop-kulture (Zec ← šuma, Santa Cruz ← križ, Mac Allister ← „Sam u kući”) ili općepoznata priča ili nadimak (Pršo ← automehaničar, Kanu ← srce, Zamorano ← plus, Hagi ← Karpati). Nišne trivijalnosti („Super Bosko”, „Das Phantom”) ne. Zapisano u upute AI generatoru i u AI pamćenje.
 
 **Veze kao ostale igre, bez slagalice dana.** *(zamjenjuje „Veze dana” na Kvizu: jedna slagalica dnevno, ista za sve)*
 Admin želi da se Veze mogu igrati koliko god puta, kao ostale igre. Igrač dobiva slagalicu koju još nije igrao (i u dvoboju izazivač); kad ih sve odigra, kreće od najdavnije igrane. Slagalica treba barem 100+ da se ne ponavljaju prebrzo – dodaju se kasnije.
