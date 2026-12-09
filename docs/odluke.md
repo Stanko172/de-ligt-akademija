@@ -14,7 +14,10 @@ Kolege s kvizova testiraju aplikaciju sa svojim ekipama; čekanje na odobrenje b
 Za praćenje što ljudi koriste dovoljno je ono što baza već ima (igre, trening, kviz, dueli) plus mali zapis posjeta stranicama i grešaka. Bez kolačića i trećih strana – nema banera za privatnost, a podaci ostaju kod nas. Demo ekipe se isključuju da ne iskrivljuju brojke.
 
 **Dojmovi iz same aplikacije.**
-Testeri najlakše kažu što ne valja odmah u aplikaciji: „Javi dojam” u Profilu i kao traka na vrhu početne dok traje testna faza (admin je gasi prekidačem, bez promjene koda). Dojmovi stižu u Analitiku s oznakom nepročitano.
+Testeri najlakše kažu što ne valja odmah u aplikaciji: „Javi dojam” u Profilu i kao traka na vrhu početne dok traje testna faza (admin je gasi prekidačem, bez promjene koda). Dojmovi stižu u Pregled (kartica Dojmovi) s oznakom nepročitano.
+
+**Analitika u Pregledu, u karticama.** *(zamjenjuje zasebnu stavku „Analitika” u izborniku)*
+Admin ne želi još jednu stavku u izborniku, a sve na jednoj stranici bilo je predugo za čitanje. Pregled je podijeljen na Danas, Korištenje, Ekipe, Dojmovi i Tehnika.
 
 **Hrvati i regija u mjeri, većina sadržaja strana.**
 Admin je primijetio da su ture previše išle preko hrvatskih igrača. Hrvati i regija ostaju (otprilike četvrtina do trećina), ostalo su strani igrači, klubovi i događaji.

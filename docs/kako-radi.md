@@ -22,7 +22,7 @@ Radi kao web aplikacija koja se na mobitelu doda na početni zaslon (PWA).
 - Lozinke koje su procurile u poznatim curenjima podataka se odbijaju (provjera preko HaveIBeenPwned, bez slanja lozinke).
 - **Ekipe:** svatko pripada ekipi. Bilo tko može sam otvoriti ekipu (Prijava → „Nemaš ekipu? Napravi svoju”) i postaje njen admin. Ekipa radi **odmah**, bez čekanja odobrenja; glavni admin je može naknadno odbiti (tada njen link prestaje raditi). Zaštita od spama: najviše 20 novih ekipa u 24 sata.
 - Članovi ulaze **linkom za poziv** (pozivnica): sami se registriraju i odmah su u ekipi. Tko već ima račun, linkom prelazi u novu ekipu.
-- **Javi dojam:** igrač šalje ocjenu 1–5 i komentar (najviše 10 dnevno), iz Profila ili s trake „Testna faza – reci što misliš” na vrhu početne. Traku admin gasi i pali u Analitici (kod Dojmova). Dojmovi stižu u Analitiku.
+- **Javi dojam:** igrač šalje ocjenu 1–5 i komentar (najviše 10 dnevno), iz Profila ili s trake „Testna faza – reci što misliš” na vrhu početne. Traku admin gasi i pali u Pregledu → Dojmovi, gdje stižu i dojmovi.
 - Admin dodaje članove, resetira lozinke i dodjeljuje teme za učenje.
 
 ## Trening (učenje)
@@ -159,20 +159,20 @@ Limiti postoje samo na igrama koje troše AI. Ostalo je neograničeno.
 
 ## Admin (Upravljanje)
 
-- Pregled, **Analitika**, Baza pitanja (sve radnje uz pitanje, „Reci AI-ju”, „Isprobaj u treningu”), Prijave, AI generator, AI pamćenje, Materijal za AI (prezentacije), Ekipe, Članovi.
+- Pregled (s analitikom u karticama), Baza pitanja (sve radnje uz pitanje, „Reci AI-ju”, „Isprobaj u treningu”), Prijave, AI generator, AI pamćenje, Materijal za AI (prezentacije), Ekipe, Članovi.
 - **Sadržaj igara** (izbornik Ekipa): sve igre s listama (50 po stranici), filtrima, objavom i arhivom.
 - **AI za igre** (izbornik AI):
   - ✦ Generiraj s AI (igra, koliko, težina, tema);
   - **Za pregled**: skice svih igara (objavi / obriši, pojedinačno ili odabrane) i Bingo igrači na pregledu;
-- **Analitika** (razdoblje 7 / 30 / 90 dana):
-  - „Na što paziti”: automatski zaključci (pad aktivnih, novi koji ne igraju ili se ne vraćaju, mini igre koje se ne dovrše < 70 %, dijelovi koje gotovo nitko ne koristi, greške, niska ocjena);
-  - aktivni danas / 7 / 30 dana, novi korisnici i ekipe, ocjena testera, prijave pitanja, greške;
-  - aktivni po danu (graf), što se koristi (igrača, korištenja, usporedba s prethodnim razdobljem, zadnje korištenje);
-  - mini igre (započete / dovršene), lijevak novih (registracija → prva igra → povratak drugi dan → nakon tjedan dana → aktivni sada);
-  - dojmovi (označi pročitano), ekipe (članova, aktivnih 7 dana, zadnja aktivnost, oznaka demo), uređaji (instalirana aplikacija, mobitel, gosti), najotvaranije stranice, greške u pregledniku.
-  - **Demo ekipe** (unesene za izgled ljestvica, nitko se nije prijavio) ne ulaze u brojke osim ako ih admin uključi; oznaka se mijenja u tablici ekipa.
+- **Pregled** ima kartice; razdoblje (7 / 30 / 90 dana) i uključivanje demo ekipa vrijede za sve kartice:
+  - **Danas:** što čeka admina (novi dojmovi, prijave za pregled, nacrti), aktivni danas / 7 / 30 dana i novi korisnici, „Na što paziti” (automatski zaključci: pad aktivnih, novi koji ne igraju ili se ne vraćaju, mini igre koje se dovrše < 70 %, dijelovi koje gotovo nitko ne koristi, greške, niska ocjena), graf aktivnih po danu, sadržaj i AI (pitanja u treningu, AI pravila, zadnji generator);
+  - **Korištenje:** što se koristi (igrača, korištenja, usporedba s prethodnim razdobljem, zadnje korištenje), mini igre (započete / dovršene), novi korisnici (registracija → prva igra → povratak drugi dan → nakon tjedan dana → aktivni sada);
+  - **Ekipe:** članova, aktivnih 7 dana, zadnja aktivnost, oznaka demo;
+  - **Dojmovi:** ocjena testera, prekidač trake „Testna faza”, popis dojmova (označi pročitano), broj prijava pitanja;
+  - **Tehnika:** greške u pregledniku, uređaji (instalirana aplikacija, mobitel, gosti), najotvaranije stranice.
+  - **Demo ekipe** (unesene za izgled ljestvica, nitko se nije prijavio) ne ulaze u brojke osim ako ih admin uključi; oznaka se mijenja u kartici Ekipe.
 - **Što se bilježi:** otvorene stranice (adrese bez id-eva), početak sesije (instalirana aplikacija da/ne, mobitel da/ne) i greške u pregledniku – u našoj bazi (`app_events`), bez kolačića i vanjskih servisa. Admin stranice se ne bilježe. Ostalo (igre, trening, kviz, dueli) dolazi iz tablica koje aplikacija ionako ima. Događaji stariji od 180 dana se brišu.
-- Brojke uz izbornik: Analitika = nepročitani dojmovi; Baza pitanja = nacrti + AI prijedlozi; AI za igre = skice igara.
+- Brojke uz izbornik: Pregled = nepročitani dojmovi; Baza pitanja = nacrti + AI prijedlozi; AI za igre = skice igara.
 - Sadržaj uglavnom dodaje **Claudeov chat izravno u bazu** po uputama iz [sadrzaj-igara.md](sadrzaj-igara.md). Upute su i u Claude projektu.
 
 ## Automatski poslovi
