@@ -10,13 +10,19 @@ Ovaj dokument kaže kako dodavati sadržaj za igre u aplikaciji De Ligt Akademij
 2. **Napiši zapise** po formatu i pravilima igre (ispod). Svaku činjenicu provjeri; ako nisi siguran, izostavi.
 3. **Spremi kao skice**:
    `insert into game_items (game, payload, difficulty, status, source) values ('<igra>', '<payload json>'::jsonb, <1–3>, 'draft', 'claude');`
-   - `difficulty`: 1 = Lako, 2 = Srednje, 3 = Teško (za Višu ili nižu i Bingo uvijek 2).
+   - `difficulty`: 1 = Lako, 2 = Srednje, 3 = Teško (za Višu ili nižu i Bingo uvijek 2; stupce `rating`, `rating_n` ne upisuj).
    - `status` uvijek `'draft'`, osim ako admin izričito kaže da odmah objaviš (`'active'`).
    - Ne mijenjaj i ne briši postojeće zapise bez izričitog zahtjeva.
 4. Na kraju javi koliko si dodao i po težinama.
 
-Opći ukus ekipe je u dokumentu **Profil pitanja** (claude/profil-pitanja.md): najbolje prolazi razdoblje
-otprilike 1994.–2015., balkanske veze gdje su prirodne, igrači barem srednje poznati.
+## Publika i težina
+
+- **Publika su iskusni kvizaši** i ljudi koji podrobno prate nogomet. Opće poznate stvari su im dosadne;
+  „Lako” znači lako za znalca. Kad nije zadana težina, piši otprilike 20 % lakih, 40 % srednjih, 40 % teških.
+- Opći ukus ekipe je u dokumentu **Profil pitanja** (claude/profil-pitanja.md): najbolje prolazi razdoblje
+  otprilike 1994.–2015., balkanske veze gdje su prirodne, igrači barem srednje poznati.
+- Težinu koju upišeš aplikacija koristi samo kao početnu. AI je jednom dnevno procijeni (`rating`, ne diraj ga),
+  a onda je odgovori igrača sami ispravljaju. Igrači dobivaju sadržaj oko svoje razine.
 
 **Payload** je JSON točno kako je opisano (bez polja "diff" – težina ide u stupac `difficulty`).
 
@@ -151,10 +157,13 @@ Igrač dobije 4 pojma: tri imaju nešto zajedničko, jedan je uljez. Nakon odgov
 
 Igrač dobiva igrače jednog po jednog i stavlja ih na ploču s kategorijama (klub, reprezentacija, trofej, pozicija).
 
-**Payload:** `{ "name": "Ime Prezime", "nat": "šifra države", "clubs": ["šifre klubova"], "trophies": ["šifre trofeja"], "pos": "gk" | "def" | "" }`
+**Payload:** `{ "name": "Ime Prezime", "nat": "šifra države", "clubs": ["šifre klubova"], "leagues": ["šifre liga"], "trophies": ["šifre trofeja"], "pos": "gk" | "def" | "" }`
 
 **Pravila:**
-- Klubovi (samo ovi, ostali se izostave): rma, bar, bay, juv, mil, int, mun, che, liv, ars, psg, atm, bvb, mci, aja (rma Real Madrid, bar Barcelona, bay Bayern, juv Juventus, mil Milan, int Inter, mun Man United, che Chelsea, liv Liverpool, ars Arsenal, psg PSG, atm Atlético, bvb Dortmund, mci Man City, aja Ajax).
+- Klubovi – navedi SVE iz ovog popisa za koje je igrao seniorski (i posudbe sa službenim nastupima), ostale izostavi: rma Real Madrid, bar Barcelona, bay Bayern, juv Juventus, mil Milan, int Inter, mun Man United, che Chelsea, liv Liverpool, ars Arsenal, psg PSG, atm Atlético, bvb Dortmund, mci Man City, aja Ajax, din Dinamo Zagreb, haj Hajduk, por Porto, ben Benfica, rom Roma, laz Lazio, nap Napoli, val Valencia, sev Sevilla, tot Tottenham, s04 Schalke, mon Monaco, om Marseille, gal Galatasaray, fen Fenerbahçe, fio Fiorentina, par Parma, wol Wolfsburg, lev Leverkusen, psv PSV.
+- Lige – SVE u kojima je igrao seniorski: en (Premier ligi), es (La Ligi), it (Serie A), de (Bundesligi), fr (Ligue 1), hr (HNL-u), tr (Turskoj), ru (Rusiji), us (MLS-u), as (Aziji), pt (Portugalu), nl (Nizozemskoj). „as” = bilo koja azijska liga (Kina, Japan, Koreja, Saudijska Arabija, Katar, UAE…).
+- Podaci moraju biti POTPUNI: igra pita „je li igrao za X” – ako klub ili liga fali, igrač će biti krivo ocijenjen. Ako nisi siguran za cijelu karijeru, izostavi igrača.
+- Publika su znalci: osim zvijezda dodaj i kultne igrače, regionalne putnike i solidne reprezentativce (vidi Profil pitanja).
 - Države: hr, br, ar, fr, es, de, it, en, pt, nl – za ostale napiši dvoslovnu ISO šifru malim slovima.
 - Trofeji kao igrač: ucl, wc, euro, ballon, el (ucl = Kup prvaka/LP, wc = SP, euro = EP, ballon = Zlatna lopta, el = Kup UEFA/EL).
 - "pos": "gk" za vratare, "def" za braniče, inače prazno. Svi klubovi u karijeri iz popisa moraju biti navedeni (i posudbe sa službenim nastupima).
@@ -167,7 +176,16 @@ Igrač dobiva igrače jednog po jednog i stavlja ih na ploču s kategorijama (kl
   "name": "Luka Modrić",
   "nat": "hr",
   "clubs": [
-    "rma"
+    "din",
+    "tot",
+    "rma",
+    "mil"
+  ],
+  "leagues": [
+    "hr",
+    "en",
+    "es",
+    "it"
   ],
   "trophies": [
     "ucl",
