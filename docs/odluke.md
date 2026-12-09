@@ -7,6 +7,10 @@ Kad se odluka promijeni, stara se ne briše: označi se kao zamijenjena i doda s
 
 ## 9. 12. 2026.
 
+**Bingo provjera samo nakon AI generiranja; igrače iz chata provjerava Claude.**
+Admin ne želi da mu provjera stoji u adminu. Sadržaj iz chata ionako zajedno pregledaju, pa Claude za to koristi skrivenu adresu `/admin/ai-igre?provjeri=1`.
+*Zamjenjuje (isti dan): provjera se pokretala sama pri svakom otvaranju „AI za igre”.*
+
 **AI procjena težine novog sadržaja radi se sama, čim je admin u panelu.**
 Admin ne želi ručno klikati za nešto što uvijek treba napraviti. Procjena je jeftina i dio je dodavanja sadržaja, pa ne treba ni gumb ni prekidač. Ne radi u rasporedu (bez admina), nego dok je admin u panelu.
 *Zamjenjuje (isti dan): gumb „Procijeni (AI)” i prekidač „Dnevna AI procjena”.*

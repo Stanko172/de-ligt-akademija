@@ -171,7 +171,7 @@ export const CONTENT: Record<ContentGame, Spec> = {
       'Upisuje se ime igrača kako ga ljudi znaju ("name") i njegova seniorska reprezentacija ("nat": hr, br, ar, fr, es, de, it, en, pt, nl ili dvoslovna ISO šifra malim slovima; wa Wales, sc Škotska). Reprezentacija služi kao zaštita: ako Wikipedija nađe imenjaka iz druge države, igrač ide na pregled umjesto u igru.',
       'Kad ime ima imenjake (Luis Suárez, Ronaldo, Emerson, Anderson…), dodaj "wiki" s točnim naslovom članka na engleskoj Wikipediji.',
       'Klubove, lige, reprezentaciju, poziciju i trofeje aplikacija sama čita s Wikipedije i provjerava na Wikidati – ne piši ih.',
-      'Aplikacija igrača sama provjeri čim admin otvori „AI za igre”. Kad se izvori slože, podaci se upišu i igrač čeka objavu; inače ide adminu na pregled. U igru ide tek kad ga admin objavi.',
+      'Nakon upisa iz chata Claude pokrene provjeru (otvori /admin/ai-igre?provjeri=1 i pričeka da završi) i s adminom pregleda rezultat. Kad se izvori slože, podaci se upišu i igrač čeka objavu; inače ide na pregled. U igru ide tek kad ga admin objavi.',
       'Publika su znalci: osim zvijezda dodaj i kultne igrače, regionalne putnike i solidne reprezentativce (vidi Profil pitanja). Igrač mora imati članak na engleskoj Wikipediji.',
     ],
     difficulty: 'Težina se ne upisuje (procjenjuje se sama).',

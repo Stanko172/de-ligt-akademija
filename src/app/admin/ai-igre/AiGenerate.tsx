@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { CONTENT, CONTENT_GAMES, DIFF_LABEL, type ContentGame } from '@/lib/game-content';
-import { generateItems, type ImportResult } from '../igre/actions';
+import { generateItems, verifyBingoStep, type ImportResult } from '../igre/actions';
 
 /** AI piše novi sadržaj za odabranu igru; sve ide u „Za pregled” (skice) dok ga ne objaviš. */
 export function AiGenerate() {
@@ -13,6 +13,7 @@ export function AiGenerate() {
   const [diff, setDiff] = useState(0);
   const [theme, setTheme] = useState('');
   const [result, setResult] = useState<ImportResult | null>(null);
+  const [checking, setChecking] = useState('');
   const [pending, start] = useTransition();
   const showDiff = game !== 'visanize' && game !== 'bingo';
 
@@ -21,7 +22,16 @@ export function AiGenerate() {
       setResult(null);
       const r = await generateItems(game, count, showDiff ? diff : 0, theme);
       setResult(r);
-      // nove skice se pojave ispod; Bingo igrače aplikacija odmah sama provjeri s Wikipedije
+      // Bingo: novi igrači se odmah provjere s Wikipedije i Wikidate (klubovi, lige, trofeji)
+      if (r.ok && game === 'bingo') {
+        setChecking('Provjeravam igrače s Wikipedije…');
+        for (let i = 0; i < 60; i++) {
+          const v = await verifyBingoStep();
+          if (v.error || !v.done || !v.left) break;
+          setChecking(`Provjeravam igrače s Wikipedije… još ${v.left}`);
+        }
+        setChecking('');
+      }
       if (r.ok) router.refresh();
     });
 
@@ -65,7 +75,8 @@ export function AiGenerate() {
           <input value={theme} onChange={(e) => setTheme(e.target.value)} maxLength={120} placeholder="npr. HNL i hrvatska reprezentacija" className="field py-2.5" />
         </label>
       </div>
-      <button type="button" disabled={pending} onClick={go} className="btn-primary btn-sm w-fit">{pending ? 'AI piše…' : '✦ Generiraj'}</button>
+      <button type="button" disabled={pending} onClick={go} className="btn-primary btn-sm w-fit">{checking ? 'Provjeravam…' : pending ? 'AI piše…' : '✦ Generiraj'}</button>
+      {checking && <p role="status" className="text-[14px] text-text-soft">{checking}</p>}
       {result && (
         <div role="status" className="flex flex-col gap-1 text-[14px]">
           {result.ok && <p className="text-ok">✓ {result.ok}</p>}

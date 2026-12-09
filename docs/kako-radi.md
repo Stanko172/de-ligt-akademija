@@ -98,7 +98,7 @@ Sve igre se igraju **sam** ili **1 na 1** (izazov ili uživo kad je suigrač onl
 - Podaci o igračima **ne dolaze iz AI pamćenja**, nego s Wikipedije i Wikidate.
   - S engleske Wikipedije (infobox): klubovi, godine, reprezentacija, pozicija.
   - S Wikipedije (odjeljak Honours): trofeji kao igrač, bez trenerskih i bez drugih mjesta. Zlatna lopta samo s popisa dobitnika.
-- **Bingo:** novi igrači (iz AI-ja ili Claude chata) se **sami provjere** čim admin otvori „AI za igre” (bez gumba). Kad se Wikipedija i Wikidata slože oko klubova, podaci se upišu i igrač čeka objavu. Inače ide na pregled („Prihvati Wikipediju” / „Arhiviraj”). Neprovjeren igrač se ne može objaviti.
+- **Bingo:** novi igrači iz „✦ Generiraj” se provjere **odmah nakon generiranja**. Igrače iz Claude chata provjeri Claude (otvori skrivenu adresu `/admin/ai-igre?provjeri=1`) i zajedno s adminom pregleda rezultat. U adminu nema gumba ni automatske provjere. Kad se Wikipedija i Wikidata slože oko klubova, podaci se upišu i igrač čeka objavu. Inače ide na pregled („Prihvati Wikipediju” / „Arhiviraj”). Neprovjeren igrač se ne može objaviti.
   - Zaštita od imenjaka: uz igrača se pamti očekivana reprezentacija. Ako članak kaže drugu, igrač ide na pregled.
   - Za imenjake se upisuje točan naslov članka (`wiki`).
 - **Lanac:** suigrači se provjeravaju po godinama u istom klubu ili reprezentaciji (preklapanje). AI odlučuje samo kad Wikipedija ne zna ili je granična godina. Presude se pamte.
@@ -124,7 +124,7 @@ Sve igre se igraju **sam** ili **1 na 1** (izazov ili uživo kad je suigrač onl
 | Generator piše nova pitanja | Baza pitanja → Nacrt | admin: „↑ U trening” |
 | Reci AI-ju / AI obrada prijave / AI urednik na aktivnom pitanju | prijedlog (Baza pitanja → AI prijedlozi, Prijave) | admin: Odobri / Odbij |
 | AI ovdje / Claude chat za igre | AI za igre → Za pregled (skice) | admin: Objavi / Obriši |
-| Bingo: podaci s Wikipedije/Wikidate | upiše podatke, igrač ostaje skica | admin: Objavi (ili „Prihvati Wikipediju”) |
+| Bingo: podaci s Wikipedije/Wikidate (nakon AI generiranja; za chat pokreće Claude) | upiše podatke, igrač ostaje skica | admin: Objavi (ili „Prihvati Wikipediju”) |
 | Teme za 60 sekundi (admin AI) | Zadaci → AI prijedlozi | admin: Objavi / Odbaci |
 | Grbovi: zacrnjivanje imena na slici | pitanje ostaje nacrt | admin: „↑ U trening” |
 
@@ -159,7 +159,7 @@ Limiti postoje samo na igrama koje troše AI. Ostalo je neograničeno.
 - **Sadržaj igara** (izbornik Ekipa): sve igre s listama (50 po stranici), filtrima, objavom i arhivom te „Kopiraj zadatak za Claude”.
 - **AI za igre** (izbornik AI):
   - ✦ Generiraj s AI (igra, koliko, težina, tema);
-  - **Za pregled**: skice svih igara (objavi / obriši, pojedinačno ili odabrane), Bingo igrači na pregledu, automatska provjera novih Bingo igrača;
+  - **Za pregled**: skice svih igara (objavi / obriši, pojedinačno ili odabrane) i Bingo igrači na pregledu;
 - Brojke uz izbornik: Baza pitanja = nacrti + AI prijedlozi; AI za igre = skice igara.
 - Sadržaj uglavnom dodaje **Claudeov chat izravno u bazu** po uputama iz [sadrzaj-igara.md](sadrzaj-igara.md). Upute su i u Claude projektu.
 
@@ -170,7 +170,7 @@ Limiti postoje samo na igrama koje troše AI. Ostalo je neograničeno.
 | Ponedjeljak 4:00 (+ nastavci do 7:00) | AI generator pitanja – **samo ako je uključen prekidač** u AI generatoru |
 | Svaki dan 18:00 | Večernji podsjetnik (bez AI-ja) |
 
-Nijedan zakazani posao koji troši AI ne radi bez uključenog prekidača. Ono što radi samo kad je admin u panelu: procjena težine novog sadržaja (bilo koja stranica admina) i provjera novih Bingo igrača (kad otvori „AI za igre”).
+Nijedan zakazani posao koji troši AI ne radi bez uključenog prekidača. Ono što radi samo kad je admin u panelu: procjena težine novog sadržaja (bilo koja stranica admina). Bingo provjera ide samo nakon AI generiranja ili kad je Claude pokrene za igrače iz chata.
 
 Vrijeme je UTC.
 

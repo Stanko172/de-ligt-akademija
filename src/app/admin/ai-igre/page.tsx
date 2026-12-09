@@ -18,7 +18,7 @@ const PER = 50;
 const chip = (on: boolean) => `inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[13.5px] font-semibold transition-colors ${on ? 'border-text bg-surface-2 text-text' : 'border-line text-text-soft hover:bg-surface-2'}`;
 
 /** AI za igre: generiranje sadržaja i sve što čeka pregled (skice svih igara, Bingo igrači). */
-export default async function AiIgre({ searchParams }: { searchParams: Promise<{ igra?: string; str?: string }> }) {
+export default async function AiIgre({ searchParams }: { searchParams: Promise<{ igra?: string; str?: string; provjeri?: string }> }) {
   await requireAdmin();
   const sp = await searchParams;
   const game = sp.igra && isContentGame(sp.igra) ? sp.igra : '';
@@ -73,7 +73,8 @@ export default async function AiIgre({ searchParams }: { searchParams: Promise<{
 
       <section className="flex flex-col gap-4">
         <SectionTitle count={totalDrafts + reviewRows.length}>Za pregled</SectionTitle>
-        <AutoVerify left={unchecked.length} />
+        {/* Bingo igrači iz Claude chata: provjeru pokreće Claude skrivenom adresom ?provjeri=1 (AI generiranje provjerava samo) */}
+        {sp.provjeri === '1' && <AutoVerify left={unchecked.length} />}
         <BingoReview rows={reviewRows} />
         <nav aria-label="Igra" className="flex flex-wrap gap-1.5">
           <Link href={href({ igra: '' })} aria-current={!game ? 'page' : undefined} className={chip(!game)}>Sve <span className="tabular-nums text-muted">{totalDrafts}</span></Link>
