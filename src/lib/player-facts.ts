@@ -93,7 +93,7 @@ export async function mapClubs(titles: string[]): Promise<Map<string, ClubInfo>>
       schema: { type: 'object', additionalProperties: false, required: ['items'], properties: { items: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['key', 'code', 'league', 'reserve'], properties: { key: { type: 'string' }, code: { type: 'string' }, league: { type: 'string' }, reserve: { type: 'boolean' } } } } } },
       system: `Razvrstavaš nogometne klubove (naslovi članaka na engleskoj Wikipediji).
 code: ako je to (seniorska momčad) jedan od ovih klubova, njegova šifra, inače "": ${Object.entries(CLUB_TITLES).map(([c, t]) => `${c}=${t[0]}`).join(', ')}.
-league: u kojoj državnoj ligi/piramidi klub igra: en (engleska, uključujući velške klubove u engleskoj ligi), es, it, de, fr (uključujući Monaco), hr, tr, ru, us (MLS, uključujući kanadske MLS klubove), as (Azija: AFC lige – Kina, Japan, Koreja, Saudijska Arabija, Katar, UAE, Iran, Indija…; NE Australija), pt, nl, ili "other".
+league: u kojoj državnoj ligi/piramidi klub igra: en (engleska, uključujući velške klubove u engleskoj ligi), es, it, de, fr (uključujući Monaco), hr, tr, ru, us (SAD i Kanada – MLS, NASL, USL i ostale tamošnje lige), as (Azija: AFC lige – Kina, Japan, Koreja, Saudijska Arabija, Katar, UAE, Iran, Indija…; NE Australija), pt, nl, ili "other".
 reserve: true za B-momčadi, rezerve, mlade (npr. Real Madrid Castilla, Barcelona Atlètic, Jong Ajax, U23).`,
       content: unknown.map((k) => `${k} :: ${labelOf.get(k) ?? k}`).join('\n'),
     });

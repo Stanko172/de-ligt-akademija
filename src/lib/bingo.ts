@@ -61,7 +61,7 @@ export const BINGO_CATS: { key: string; label: string; group: 'club' | 'nat' | '
   { key: 'lg:hr', label: 'Igrao u HNL-u', group: 'league' },
   { key: 'lg:tr', label: 'Igrao u Turskoj', group: 'league' },
   { key: 'lg:ru', label: 'Igrao u Rusiji', group: 'league' },
-  { key: 'lg:us', label: 'Igrao u MLS-u', group: 'league' },
+  { key: 'lg:us', label: 'Igrao u SAD-u / Kanadi', group: 'league' },
   { key: 'lg:as', label: 'Igrao u Aziji', group: 'league' },
   { key: 'lg:pt', label: 'Igrao u Portugalu', group: 'league' },
   { key: 'lg:nl', label: 'Igrao u Nizozemskoj', group: 'league' },
