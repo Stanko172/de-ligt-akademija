@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { DIFF_LABEL } from '@/lib/game-content';
 import { deleteDrafts, setItemDifficulty, setItemStatus } from '../actions';
 
@@ -23,6 +23,12 @@ export function ItemList({ game, items, showDiff }: { game: string; items: Item[
   const [sel, setSel] = useState<Set<number>>(new Set());
   const [limit, setLimit] = useState(60);
   const [pending, start] = useTransition();
+  // kad stignu nove skice (uvoz/AI), prebaci na njih
+  const prevDrafts = useRef(drafts);
+  useEffect(() => {
+    if (drafts > prevDrafts.current) { setStatus('draft'); setSel(new Set()); }
+    prevDrafts.current = drafts;
+  }, [drafts]);
 
   const list = useMemo(() => {
     const t = fold(q.trim());
