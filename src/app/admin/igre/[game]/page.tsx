@@ -6,7 +6,6 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { PageHeader } from '../../_components/ui';
 import { AddContent } from './AddContent';
 import { ItemList } from './ItemList';
-import { EnrichBingo } from '../Calibrate';
 import { bingoV2 } from '@/lib/bingo';
 
 export const dynamic = 'force-dynamic';
@@ -36,7 +35,7 @@ export default async function SadrzajIgre({ params, searchParams }: { params: Pr
     query,
     game === 'bingo' ? db.from('game_items').select('payload').eq('game', 'bingo').neq('status', 'archived') : Promise.resolve({ data: [] as { payload: unknown }[] }),
   ]);
-  const bingoLeft = (bingoAll ?? []).filter((r) => !bingoV2(r.payload as Record<string, unknown>) && !(r.payload as { skip?: boolean }).skip).length;
+  const bingoV2Count = (bingoAll ?? []).filter((r) => bingoV2(r.payload as Record<string, unknown>)).length;
   const items = (data ?? []).map((r) => {
     const pv = spec.preview(r.payload as Record<string, unknown>);
     return { id: r.id as number, status: r.status as Status, difficulty: r.difficulty as number, source: r.source as string, title: pv.title, sub: pv.sub ?? '' };
@@ -53,7 +52,7 @@ export default async function SadrzajIgre({ params, searchParams }: { params: Pr
   return (
     <div className="flex flex-col gap-8">
       <PageHeader back={{ href: '/admin/igre', label: 'Sadržaj igara' }} title={`${spec.icon} ${spec.label}`} description={spec.what} />
-      {game === 'bingo' && <EnrichBingo left={bingoLeft} />}
+      {game === 'bingo' && <p className="text-[13px] text-muted">Proširene kategorije (lige, Dinamo, Hajduk, Roma…) uključe se same kad bude barem 80 igrača s potpunim podacima (dodaje ih Claude u novom formatu; trenutno {bingoV2Count}). AI dopunu starih igrača sam isključio – griješila je u previše karijera.</p>}
       <AddContent game={game} showDiff={showDiff} />
       <ItemList
         game={game}
