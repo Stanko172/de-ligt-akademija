@@ -45,12 +45,69 @@ async function expand(values: string[]): Promise<string[]> {
   return values.map((v, i) => (parts[i] && parts[i] !== '-' ? parts[i] : clean(v)));
 }
 
-export type CareerRow = { years: string; club: string; apps: string; goals: string; loan: boolean };
+export type CareerRow = { years: string; club: string; apps: string; goals: string; loan: boolean; link?: string };
 
 /** Pronađi članak o igraču (izravno ili pretragom). */
 async function findTitle(name: string): Promise<string | null> {
   const j = await api({ action: 'query', list: 'search', srsearch: `${name} footballer`, srlimit: '1' });
   return j.query?.search?.[0]?.title ?? null;
+}
+
+export type WikiProfile = { title: string; clubs: CareerRow[]; national: CareerRow[]; position: string; honours: string[] };
+
+async function parseInfobox(title: string, minClubs: number) {
+  const j = await api({ action: 'parse', page: title, prop: 'wikitext', section: '0', redirects: '1' });
+  const text: string = j.parse?.wikitext ?? '';
+  if (!/\{\{\s*Infobox football biography/i.test(text)) return null;
+  // reprezentacija: polja su "national_team1" (novije) ili "nationalteam1" (starije)
+  const np = /\|\s*national_team1\s*=/.test(text) ? 'national_' : 'national';
+  const rows = async (prefix: '' | 'national_' | 'national') => {
+    const out: CareerRow[] = [];
+    const raw: string[] = [];
+    for (let i = 1; i <= 40; i++) {
+      const v = rawField(text, prefix ? `${prefix}team${i}` : `clubs${i}`);
+      if (!v) break;
+      raw.push(v.replace(/<ref[\s\S]*?<\/ref>|<ref[^>]*\/>/g, ''));
+    }
+    const names = await expand(raw);
+    for (let i = 1; i <= raw.length; i++) {
+      const club = names[i - 1];
+      if (!club) continue;
+      const years = field(text, `${prefix}years${i}`).replace(/\s/g, '');
+      const apps = field(text, `${prefix}caps${i}`) || '–';
+      const goals = field(text, `${prefix}goals${i}`).replace(/[()]/g, '') || '–';
+      const loan = /^→/.test(club) || /\(loan\)/i.test(club);
+      // naslov članka o klubu iz poveznice [[Naslov|prikaz]] – jednoznačan (isti kao na Wikidati)
+      const link = raw[i - 1].match(/\[\[([^\]|#]+)/)?.[1]?.trim();
+      out.push({ years, club: club.replace(/^→\s*/, '').replace(/\s*\(loan\)/i, '').trim(), apps, goals, loan, link });
+    }
+    return out;
+  };
+  const clubs = await rows('');
+  if (clubs.length < minClubs) return null;
+  return { title: (j.parse?.title as string) ?? title, clubs, national: await rows(np), position: field(text, 'position') };
+}
+
+/** Odlikovanja iz odjeljka „Honours” (samo osvojeno; drugo i treće mjesto se izbacuje kasnije). */
+async function honoursLines(title: string): Promise<string[]> {
+  const j = await api({ action: 'parse', page: title, prop: 'sections', redirects: '1' });
+  const sec = (j.parse?.sections ?? []).find((x: { line: string }) => /^honou?rs/i.test(String(x.line).replace(/<[^>]+>/g, '')));
+  if (!sec) return [];
+  const t = await api({ action: 'parse', page: title, prop: 'wikitext', section: String(sec.index), redirects: '1' });
+  return String(t.parse?.wikitext ?? '')
+    .split('\n')
+    .filter((l) => /^\*/.test(l))
+    .map((l) => clean(l.replace(/^\*+/, '')));
+}
+
+/** Cijeli profil igrača s engleske Wikipedije (infobox + odlikovanja). minClubs = koliko klubova najmanje. */
+export async function wikiProfile(name: string, minClubs = 1): Promise<WikiProfile | null> {
+  for (const title of [name, await findTitle(name)]) {
+    if (!title) continue;
+    const p = await parseInfobox(title, minClubs);
+    if (p) return { ...p, honours: await honoursLines(p.title).catch(() => []) };
+  }
+  return null;
 }
 
 /**
@@ -60,35 +117,34 @@ async function findTitle(name: string): Promise<string | null> {
 export async function wikiCareer(name: string): Promise<{ title: string; clubs: CareerRow[]; national: CareerRow[] } | null> {
   for (const title of [name, await findTitle(name)]) {
     if (!title) continue;
-    const j = await api({ action: 'parse', page: title, prop: 'wikitext', section: '0', redirects: '1' });
-    const text: string = j.parse?.wikitext ?? '';
-    if (!/\{\{\s*Infobox football biography/i.test(text)) continue;
-    // reprezentacija: polja su "national_team1" (novije) ili "nationalteam1" (starije)
-    const np = /\|\s*national_team1\s*=/.test(text) ? 'national_' : 'national';
-    const rows = async (prefix: '' | 'national_' | 'national') => {
-      const out: CareerRow[] = [];
-      const raw: string[] = [];
-      for (let i = 1; i <= 40; i++) {
-        const v = rawField(text, prefix ? `${prefix}team${i}` : `clubs${i}`);
-        if (!v) break;
-        raw.push(v.replace(/<ref[\s\S]*?<\/ref>|<ref[^>]*\/>/g, ''));
-      }
-      const names = await expand(raw);
-      for (let i = 1; i <= raw.length; i++) {
-        const club = names[i - 1];
-        if (!club) continue;
-        const years = field(text, `${prefix}years${i}`).replace(/\s/g, '');
-        const apps = field(text, `${prefix}caps${i}`) || '–';
-        const goals = field(text, `${prefix}goals${i}`).replace(/[()]/g, '') || '–';
-        const loan = /^→/.test(club) || /\(loan\)/i.test(club);
-        out.push({ years, club: club.replace(/^→\s*/, '').replace(/\s*\(loan\)/i, '').trim(), apps, goals, loan });
-      }
-      return out;
-    };
-    const clubs = await rows('');
-    if (clubs.length >= 3) return { title: j.parse?.title ?? title, clubs, national: await rows(np) };
+    const p = await parseInfobox(title, 3);
+    if (p) return { title: p.title, clubs: p.clubs, national: p.national };
   }
   return null;
+}
+
+/** Timovi igrača s Wikidate (svojstvo P54 „član momčadi”), engleski nazivi. Druga, neovisna provjera. */
+export async function wikidataTeams(enTitle: string): Promise<string[] | null> {
+  const wd = async (params: Record<string, string>) => {
+    const url = `https://www.wikidata.org/w/api.php?${new URLSearchParams({ format: 'json', ...params })}`;
+    const res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) throw new Error(`Wikidata HTTP ${res.status}`);
+    return res.json();
+  };
+  const e = await wd({ action: 'wbgetentities', sites: 'enwiki', titles: enTitle, props: 'claims' });
+  const ent = Object.values(e.entities ?? {})[0] as { claims?: Record<string, { mainsnak?: { datavalue?: { value?: { id?: string } } } }[]> } | undefined;
+  const ids = [...new Set((ent?.claims?.P54 ?? []).map((c) => c.mainsnak?.datavalue?.value?.id).filter(Boolean) as string[])];
+  if (!ids.length) return null;
+  const out: string[] = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    const l = await wd({ action: 'wbgetentities', ids: ids.slice(i, i + 50).join('|'), props: 'labels|sitelinks', languages: 'en', sitefilter: 'enwiki' });
+    for (const id of ids.slice(i, i + 50)) {
+      const x = l.entities?.[id];
+      // engleski naslov članka je isti oblik kao u infoboxu ("Real Madrid CF" → članak), naziv je rezerva
+      out.push(String(x?.sitelinks?.enwiki?.title ?? x?.labels?.en?.value ?? ''));
+    }
+  }
+  return out.filter(Boolean);
 }
 
 /** Tekst pitanja u obliku koji trening prikazuje kao tablicu (kao infobox). */

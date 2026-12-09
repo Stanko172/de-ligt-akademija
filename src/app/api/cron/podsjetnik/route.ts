@@ -20,9 +20,15 @@ export async function GET(req: Request) {
     const { calibrateBatch } = await import('@/lib/calibrate');
     for (let i = 0; i < 6; i++) { const r = await calibrateBatch(); calibrated += r.done; if (!r.done) break; }
   } catch (e) { console.error('kalibracija', e); }
+  // i novi Bingo igrači: podaci iz Wikipedije/Wikidate
+  let verified = 0;
+  try {
+    const { verifyBingoBatch } = await import('@/lib/calibrate');
+    for (let i = 0; i < 6; i++) { const r = await verifyBingoBatch(); verified += r.ok; if (!r.left || !r.done) break; }
+  } catch (e) { console.error('provjera igrača', e); }
   const { data: subs } = await admin.from('push_subscriptions').select('user_id');
   const ids = [...new Set((subs ?? []).map((s) => s.user_id))];
-  if (!ids.length) return NextResponse.json({ sent: 0, calibrated });
+  if (!ids.length) return NextResponse.json({ sent: 0, calibrated, verified });
   const since = new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10);
   const [{ data: people }, { data: plays }] = await Promise.all([
     admin.from('profiles').select('id,notify').in('id', ids),
@@ -41,5 +47,5 @@ export async function GET(req: Request) {
     if (!msg) continue;
     if (await notify(p.id, msg.kind, today, { title: msg.title, body: msg.body, url: '/igraj/dnevni' })) sent++;
   }
-  return NextResponse.json({ sent, calibrated });
+  return NextResponse.json({ sent, calibrated, verified });
 }

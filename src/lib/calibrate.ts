@@ -109,35 +109,43 @@ export async function calibrateBatch(): Promise<{ done: number; kind: 'q' | 'g' 
   return { done: items.length, kind: 'g' };
 }
 
-/** Dopuna Bingo igrača proširenim podacima (više klubova, lige). Vraća koliko je obrađeno (0 = gotovo). */
-export async function enrichBingoBatch(): Promise<{ done: number; left: number }> {
-  const { CONTENT } = await import('./game-content');
-  const { bingoV2 } = await import('./bingo');
+/** Bingo igrači koji još nisu provjereni iz izvora. */
+export async function bingoUnchecked() {
+  const { data } = await createAdminClient().from('game_items').select('id,payload,status').eq('game', 'bingo').neq('status', 'archived').order('id');
+  return (data ?? []).filter((r) => (r.payload as { v?: number; checked_at?: string }).v !== 2 && !(r.payload as { checked_at?: string }).checked_at);
+}
+
+/**
+ * Provjera Bingo igrača iz Wikipedije i Wikidate (ne iz AI pamćenja). Serija po 5.
+ * Kad se izvori slažu → podaci se spremaju i igrač ide u igru; inače ide adminu na pregled.
+ */
+export async function verifyBingoBatch(): Promise<{ done: number; ok: number; review: number; left: number }> {
+  const { verifyBingoPlayer } = await import('./player-facts');
   const db = createAdminClient();
-  const { data: all } = await db.from('game_items').select('id,payload').eq('game', 'bingo').neq('status', 'archived').order('id');
-  const todo = (all ?? []).filter((r) => !bingoV2(r.payload as Record<string, unknown>) && !(r.payload as { skip?: boolean }).skip);
-  if (!todo.length) return { done: 0, left: 0 };
-  const batch = todo.slice(0, 15);
-  const spec = CONTENT.bingo;
-  const r = await askJson<{ items: (Record<string, unknown> & { id: number; sure: boolean })[] }>({
-    model: MODELS.extract,
-    maxTokens: 6000,
-    thinking: 'on',
-    schema: {
-      type: 'object', additionalProperties: false, required: ['items'],
-      properties: { items: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['id', 'sure', 'nat', 'clubs', 'leagues', 'trophies', 'pos'], properties: { id: { type: 'integer' }, sure: { type: 'boolean' }, nat: { type: 'string' }, clubs: { type: 'array', items: { type: 'string' } }, leagues: { type: 'array', items: { type: 'string' } }, trophies: { type: 'array', items: { type: 'string' } }, pos: { type: 'string' } } } } },
-    },
-    system: `Dopunjavaš podatke o nogometašima za igru Bingo. Format i pravila:\n${spec.format}\n${spec.rules.map((x) => `- ${x}`).join('\n')}\nZa svakog igrača navedi CIJELU karijeru (seniorski klubovi i lige, uključujući posudbe sa službenim nastupima), stanje zaključno s 2025. sure=false ako nisi siguran za cijelu karijeru.`,
-    content: batch.map((b) => `#${b.id} ${(b.payload as { name: string }).name}`).join('\n'),
-  });
-  const byId = new Map(r.items.map((x) => [x.id, x]));
-  await Promise.all(batch.map(async (b) => {
-    const name = (b.payload as { name: string }).name;
-    const got = byId.get(b.id);
-    if (!got || !got.sure) return db.from('game_items').update({ payload: { ...(b.payload as object), skip: true } }).eq('id', b.id);
-    const parsed = spec.parse({ ...got, name });
-    if (typeof parsed === 'string') return db.from('game_items').update({ payload: { ...(b.payload as object), skip: true } }).eq('id', b.id);
-    return db.from('game_items').update({ payload: parsed.payload }).eq('id', b.id);
-  }));
-  return { done: batch.length, left: todo.length - batch.length };
+  const todo = await bingoUnchecked();
+  const batch = todo.slice(0, 5);
+  let ok = 0;
+  let review = 0;
+  for (const b of batch) {
+    const pl = b.payload as Record<string, unknown>;
+    const name = String(pl.name);
+    const now = new Date().toISOString();
+    try {
+      const r = await verifyBingoPlayer(name);
+      if (r.ok) {
+        ok++;
+        await db.from('game_items').update({ payload: { name, title: r.title, tags: r.tags, v: 2, checked_at: now }, status: 'active' }).eq('id', b.id);
+      } else {
+        review++;
+        const { review: _old, ...rest } = pl;
+        void _old;
+        await db.from('game_items').update({ payload: { ...rest, checked_at: now, review: { reason: r.reason, title: r.title ?? null, wiki: r.wiki ?? null, wikidata: r.wikidata ?? null, tags: r.tags ?? null } } }).eq('id', b.id);
+      }
+    } catch (e) {
+      console.error('provjera igrača', name, e);
+      review++;
+      await db.from('game_items').update({ payload: { ...pl, checked_at: now, review: { reason: 'Greška pri čitanju izvora – probaj ponovno' } } }).eq('id', b.id);
+    }
+  }
+  return { done: batch.length, ok, review, left: Math.max(0, todo.length - batch.length) };
 }

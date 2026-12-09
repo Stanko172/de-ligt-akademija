@@ -393,6 +393,7 @@ const tagsOf = (p: Record<string, unknown> | undefined) => bingoTags(p);
 function bingoBoard(everyone: Item[], level = BASE_SKILL): number[] {
   // proširene kategorije (više klubova, lige) samo kad je dovoljno igrača s dopunjenim podacima – i tada samo s njima,
   // inače bi igrač kojem fali podatak bio „kriv” na polju gdje zapravo pripada
+  everyone = everyone.filter((it) => tagsOf(it.payload).some((t) => t.startsWith('nat:')));
   const v2 = everyone.filter((it) => bingoV2(it.payload));
   const useV2 = v2.length >= 80;
   const all = useV2 ? v2 : everyone;
@@ -563,8 +564,35 @@ async function judgeChain(typed: string, last: string, target: string): Promise<
     name = data?.name ?? null;
   }
   const toLast = name ? await cachedLink(name, last) : null;
-  const toTarget = name ? (nkey(name) === nkey(target) ? { ok: true, sure: true, via: '' } : await cachedLink(name, target)) : null;
+  let toTarget = name ? (nkey(name) === nkey(target) ? { ok: true, sure: true, via: '' } : await cachedLink(name, target)) : null;
   if (name && toLast && toTarget) return { name, last: toLast, target: toTarget };
+
+  // 1) Wikipedija: tko je igrač i jesu li bili u istom klubu/reprezentaciji u isto vrijeme (bez AI-ja)
+  try {
+    const { cachedProfile, teammates } = await import('./player-facts');
+    const [tp, lp, gp] = await Promise.all([cachedProfile(typed), cachedProfile(last), cachedProfile(target)]);
+    if (tp) {
+      const wname = tp.title.replace(/\s*\(.*\)$/, '');
+      const sameAsTarget = gp && tp.title === gp.title;
+      const sameAsLast = lp && tp.title === lp.title;
+      const vl = lp ? teammates(tp, lp) : null;
+      const vt = sameAsTarget ? { ok: true, via: '' } : gp ? teammates(tp, gp) : null;
+      if (!sameAsLast && vl && vt) {
+        await db().from('chain_names').upsert({ typed_key: tk, name: sameAsTarget ? target : wname, name_key: nkey(sameAsTarget ? target : wname) }, { onConflict: 'typed_key' });
+        const lv = { ok: vl.ok, sure: true, via: vl.via.slice(0, 60) };
+        const tv = { ok: vt.ok, sure: true, via: vt.via.slice(0, 60) };
+        const nm = sameAsTarget ? target : wname;
+        await saveLink(nm, last, lv);
+        if (!sameAsTarget) await saveLink(nm, target, tv);
+        return { name: nm, last: lv, target: tv };
+      }
+      // Wikipedija zna igrača, ali ne može presuditi (npr. isti klub, granična godina) – AI ispod
+      if (!name) name = sameAsTarget ? target : wname;
+      if (vt && !toTarget) toTarget = { ok: vt.ok, sure: true, via: vt.via.slice(0, 60) };
+    }
+  } catch (e) {
+    console.error('lanac/wikipedija', e);
+  }
 
   const { askJson, MODELS } = await import('./ai');
   const r = await askJson<{ found: boolean; name: string; last: Verdict; target: Verdict }>({

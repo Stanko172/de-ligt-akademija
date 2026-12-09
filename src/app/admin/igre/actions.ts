@@ -103,14 +103,39 @@ export async function calibrateStep(): Promise<{ done: number; left: { questions
   }
 }
 
-export async function enrichBingoStep(): Promise<{ done: number; left: number; error?: string }> {
+export async function verifyBingoStep(): Promise<{ done: number; ok: number; review: number; left: number; error?: string }> {
   await requireAdmin();
-  const { enrichBingoBatch } = await import('@/lib/calibrate');
+  const { verifyBingoBatch } = await import('@/lib/calibrate');
   try {
-    const r = await enrichBingoBatch();
+    const r = await verifyBingoBatch();
     if (!r.left) done('bingo');
     return r;
   } catch (e) {
-    return { done: 0, left: -1, error: e instanceof Error ? e.message : 'greška' };
+    return { done: 0, ok: 0, review: 0, left: -1, error: e instanceof Error ? e.message : 'greška' };
   }
+}
+
+/** Pregled: prihvati podatke s Wikipedije (kad se Wikidata ne slaže ili je nema). */
+export async function acceptWiki(id: number) {
+  await requireAdmin();
+  const db = createAdminClient();
+  const { data } = await db.from('game_items').select('payload').eq('id', id).maybeSingle();
+  const pl = (data?.payload ?? {}) as { name?: string; review?: { tags?: string[] | null; title?: string | null } };
+  const tags = pl.review?.tags;
+  if (!tags?.some((t) => t.startsWith('nat:'))) return;
+  await db.from('game_items').update({ payload: { name: pl.name, title: pl.review?.title ?? null, tags, v: 2, checked_at: new Date().toISOString(), accepted: 'admin' }, status: 'active' }).eq('id', id);
+  done('bingo');
+}
+
+/** Ponovno provjeri (npr. nakon što se Wikipedija ispravi). */
+export async function recheckPlayer(id: number) {
+  await requireAdmin();
+  const db = createAdminClient();
+  const { data } = await db.from('game_items').select('payload').eq('id', id).maybeSingle();
+  const { review: _r, checked_at: _c, ...rest } = (data?.payload ?? {}) as Record<string, unknown>;
+  void _r; void _c;
+  await db.from('game_items').update({ payload: rest }).eq('id', id);
+  const { verifyBingoBatch } = await import('@/lib/calibrate');
+  await verifyBingoBatch();
+  done('bingo');
 }

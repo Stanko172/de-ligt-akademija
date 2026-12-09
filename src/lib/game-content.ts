@@ -164,42 +164,24 @@ export const CONTENT: Record<ContentGame, Spec> = {
   bingo: {
     label: 'Bingo (igrači)',
     icon: '🎱',
-    what: 'Igrač dobiva igrače jednog po jednog i stavlja ih na ploču s kategorijama (klub, reprezentacija, trofej, pozicija).',
-    format: '{ "name": "Ime Prezime", "nat": "šifra države", "clubs": ["šifre klubova"], "leagues": ["šifre liga"], "trophies": ["šifre trofeja"], "pos": "gk" | "def" | "" }',
-    example: [{ name: 'Luka Modrić', nat: 'hr', clubs: ['din', 'tot', 'rma', 'mil'], leagues: ['hr', 'en', 'es', 'it'], trophies: ['ucl', 'ballon'], pos: '' }],
+    what: 'Igrač dobiva igrače jednog po jednog i stavlja ih na ploču s kategorijama (klub, liga, reprezentacija, trofej, pozicija).',
+    format: '{ "name": "Ime Prezime" }',
+    example: [{ name: 'Luka Modrić' }],
     rules: [
-      `Klubovi – navedi SVE iz ovog popisa za koje je igrao seniorski (i posudbe sa službenim nastupima), ostale izostavi: ${CLUB_LIST}.`,
-      `Lige – SVE u kojima je igrao seniorski: ${LEAGUE_LIST}. „as” = bilo koja azijska liga (Kina, Japan, Koreja, Saudijska Arabija, Katar, UAE…).`,
-      'Podaci moraju biti POTPUNI: igra pita „je li igrao za X” – ako klub ili liga fali, igrač će biti krivo ocijenjen. Ako nisi siguran za cijelu karijeru, izostavi igrača.',
-      'Publika su znalci: osim zvijezda dodaj i kultne igrače, regionalne putnike i solidne reprezentativce (vidi Profil pitanja).',
-      `Države: ${NAT.join(', ')} – za ostale napiši dvoslovnu ISO šifru malim slovima.`,
-      `Trofeji kao igrač: ${TROPHIES.join(', ')} (ucl = Kup prvaka/LP, wc = SP, euro = EP, ballon = Zlatna lopta, el = Kup UEFA/EL).`,
-      '"pos": "gk" za vratare, "def" za braniče, inače prazno. Svi klubovi u karijeri iz popisa moraju biti navedeni (i posudbe sa službenim nastupima).',
+      'Upisuje se SAMO ime igrača (kako se zove članak na engleskoj Wikipediji, npr. „Ronaldo (Brazilian footballer)” kad ime nije jednoznačno).',
+      'Klubove, lige, reprezentaciju, poziciju i trofeje aplikacija sama čita s Wikipedije i provjerava na Wikidati – ne piši ih.',
+      'Igrač ulazi u igru tek kad se izvori slože; inače ide adminu na pregled.',
+      'Publika su znalci: osim zvijezda dodaj i kultne igrače, regionalne putnike i solidne reprezentativce (vidi Profil pitanja). Igrač mora imati članak na engleskoj Wikipediji.',
     ],
-    difficulty: 'Težina se ne upisuje.',
+    difficulty: 'Težina se ne upisuje (procjenjuje se sama).',
     parse: (o) => {
-      const name = str(o.name, 60);
-      const nat = str(o.nat, 2).toLowerCase();
-      const clubs = Array.isArray(o.clubs) ? o.clubs.map((x) => str(x, 5).toLowerCase()) : [];
-      const leagues = Array.isArray(o.leagues) ? o.leagues.map((x) => str(x, 3).toLowerCase()) : [];
-      const badLg = leagues.find((l) => !LEAGUES.includes(l));
-      if (badLg) return `nepoznata liga "${badLg}"`;
-      const trophies = Array.isArray(o.trophies) ? o.trophies.map((x) => str(x, 8).toLowerCase()) : [];
-      const pos = str(o.pos, 3).toLowerCase();
+      const name = str(o.name, 80);
       if (!name) return 'nedostaje "name"';
-      if (!/^[a-z]{2}$/.test(nat)) return '"nat" mora biti dvoslovna šifra';
-      const badClub = clubs.find((c) => !CLUBS.includes(c));
-      if (badClub) return `nepoznat klub "${badClub}"`;
-      const badT = trophies.find((t) => !TROPHIES.includes(t));
-      if (badT) return `nepoznat trofej "${badT}"`;
-      if (pos && pos !== 'gk' && pos !== 'def') return '"pos" mora biti gk, def ili prazno';
-      if (!leagues.length) return 'nedostaje "leagues" (u kojim je ligama igrao)';
-      const tags = [`nat:${nat}`, ...[...new Set(clubs)].map((c) => `club:${c}`), ...[...new Set(leagues)].map((l) => `lg:${l}`), ...[...new Set(trophies)], ...(pos ? [pos] : [])];
-      return { payload: { name, tags, v: 2 }, difficulty: 2, key: fold(name) };
+      return { payload: { name }, difficulty: 2, key: fold(name) };
     },
-    preview: (p) => ({ title: p.name as string, sub: bingoTags(p).map((t) => BINGO_CATS.find((c) => c.key === t)?.label ?? t.replace('nat:', '').toUpperCase()).join(', ') }),
-    target: 300,
-    schema: obj({ name: { type: 'string' }, nat: { type: 'string' }, clubs: { type: 'array', items: { type: 'string' } }, leagues: { type: 'array', items: { type: 'string' } }, trophies: { type: 'array', items: { type: 'string' } }, pos: { type: 'string' } }),
+    preview: (p) => ({ title: p.name as string, sub: bingoTags(p).length ? bingoTags(p).map((t) => BINGO_CATS.find((c) => c.key === t)?.label ?? t.replace('nat:', '').toUpperCase()).join(', ') : 'čeka provjeru iz izvora' }),
+    target: 400,
+    schema: obj({ name: { type: 'string' } }),
   },
   lanac: {
   label: 'Lanac',
