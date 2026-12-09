@@ -46,7 +46,7 @@ export function AddContent({ game, showDiff }: { game: ContentGame; existingTitl
   const [result, setResult] = useState<ImportResult | null>(null);
   const [pending, start] = useTransition();
 
-  const task = `Dodaj u bazu De Ligt Akademije ${count} novih zapisa za igru „${CONTENT[game].label}” (game = '${game}')${diff ? `, težina ${diff} (${DIFF_LABEL[diff]})` : ', mješavina težina'}${theme.trim() ? `, tema: ${theme.trim()}` : ''}. Drži se uputa iz projektnog dokumenta „Sadržaj igara” (claude/sadrzaj-igara.md): provjeri duplikate, provjeri činjenice i spremi kao skice (status 'draft', source 'claude').`;
+  const task = `Dodaj u bazu De Ligt Akademije ${count} novih zapisa za igru „${CONTENT[game].label}” (game = '${game}')${!showDiff ? '' : diff ? `, težina ${diff} (${DIFF_LABEL[diff]})` : ', mješavina težina'}${theme.trim() ? `, tema: ${theme.trim()}` : ''}. Drži se uputa iz projektnog dokumenta „Sadržaj igara” (claude/sadrzaj-igara.md): provjeri duplikate, provjeri činjenice i spremi kao skice (status 'draft', source 'claude').`;
 
   const copy = async () => {
     try { await navigator.clipboard.writeText(task); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { /* preglednik ne da – tekst je vidljiv ispod */ }
