@@ -47,6 +47,8 @@ const NAT: Record<string, string> = {
   japan: 'jp', 'south korea': 'kr', 'korea republic': 'kr', australia: 'au', liberia: 'lr', iran: 'ir', paraguay: 'py', peru: 'pe', ecuador: 'ec',
   canada: 'ca', gabon: 'ga', togo: 'tg', georgia: 'ge', armenia: 'am', iceland: 'is', albania: 'al', kosovo: 'xk', israel: 'il', guinea: 'gn',
   'dr congo': 'cd', venezuela: 've', jamaica: 'jm', 'costa rica': 'cr', 'saudi arabia': 'sa', qatar: 'qa', china: 'cn',
+  belarus: 'by', lithuania: 'lt', latvia: 'lv', estonia: 'ee', moldova: 'md', azerbaijan: 'az', kazakhstan: 'kz', cyprus: 'cy',
+  luxembourg: 'lu', 'faroe islands': 'fo', 'south africa': 'za', bolivia: 'bo', honduras: 'hn', panama: 'pa', 'cape verde': 'cv',
 };
 
 /** Seniorska reprezentacija iz redova infoboxa (bez U21, olimpijske, B…). */
