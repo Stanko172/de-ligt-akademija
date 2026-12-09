@@ -142,6 +142,7 @@ export default async function Profil() {
           {profile.role === 'admin' && (
             <Link href="/admin" className="flex min-h-[56px] items-center justify-between border-b border-line px-5 text-[15px] font-semibold text-text hover:bg-surface-2/60">Upravljanje<Chevron /></Link>
           )}
+          <Link href="/dojam?od=/profil" className="flex min-h-[56px] items-center justify-between border-b border-line px-5 text-[15px] font-semibold text-text hover:bg-surface-2/60">Javi dojam<Chevron /></Link>
           <Link href="/lozinka" className="flex min-h-[56px] items-center justify-between border-b border-line px-5 text-[15px] font-semibold text-text hover:bg-surface-2/60">Promijeni lozinku<Chevron /></Link>
           <form action={signOut}>
             <SubmitButton pendingText="Odjavljujem…" className="flex min-h-[56px] w-full items-center px-5 text-left text-[15px] font-semibold text-red-text hover:bg-surface-2/60 disabled:opacity-70">Odjava</SubmitButton>

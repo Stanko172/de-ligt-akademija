@@ -139,6 +139,9 @@ export default async function Pocetna() {
           )}
         </div>
       </div>
+      <p className="text-center text-[14px] text-muted">
+        Aplikacija je u testiranju. <Link href="/dojam?od=/" className="font-semibold">Javi dojam →</Link>
+      </p>
     </div>
   );
 }

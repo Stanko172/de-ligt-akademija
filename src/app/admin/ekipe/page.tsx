@@ -1,7 +1,7 @@
 import { requireAdmin } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { restoreQuiz, setTeamStatus } from '../actions';
-import { EmptyState, PageHeader, Pill, SectionTitle } from '../_components/ui';
+import { PageHeader, Pill, SectionTitle } from '../_components/ui';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,7 +35,7 @@ export default async function Ekipe() {
         {t.status !== 'active' && (
           <form action={setTeamStatus.bind(null, t.id, 'active')}><button className="btn-primary btn-xs">Odobri</button></form>
         )}
-        {t.status === 'pending' && (
+        {t.status !== 'rejected' && (
           <form action={setTeamStatus.bind(null, t.id, 'rejected')}><button className="btn-ghost btn-xs">Odbij</button></form>
         )}
       </li>
@@ -44,11 +44,13 @@ export default async function Ekipe() {
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader title="Ekipe" description="Nove ekipe čekaju tvoje odobrenje. Dok ne odobriš, osnivač može igrati, ali link za poziv ne radi." />
-      <section className="flex flex-col gap-3">
-        <SectionTitle count={pending.length}>Čekaju odobrenje</SectionTitle>
-        {pending.length ? <ul className="flex flex-col gap-2.5">{pending.map((t) => <Row key={t.id} t={t} />)}</ul> : <EmptyState title="Nema novih ekipa" />}
-      </section>
+      <PageHeader title="Ekipe" description="Nove ekipe rade odmah. Ako je neka sumnjiva (spam, uvredljivo ime), odbij je: tada njen link za poziv prestaje raditi." />
+      {pending.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <SectionTitle count={pending.length}>Čekaju odobrenje</SectionTitle>
+          <ul className="flex flex-col gap-2.5">{pending.map((t) => <Row key={t.id} t={t} />)}</ul>
+        </section>
+      )}
       {(hiddenQuizzes ?? []).length > 0 && (
         <section className="flex flex-col gap-3">
           <SectionTitle count={hiddenQuizzes!.length}>Skriveni javni kvizovi</SectionTitle>

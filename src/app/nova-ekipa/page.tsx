@@ -17,7 +17,7 @@ export default async function NovaEkipa() {
         <p className="text-[15px] leading-relaxed text-muted">Dnevni kviz, liga mjeseca s kapetanskom trakom i dueli s ekipom. Ti postaješ admin ekipe i dobivaš link za poziv.</p>
       </div>
       <SignupForm action={createTeam} withTeam submitLabel="Napravi ekipu" />
-      <p className="text-center text-[14px] text-muted">Nova ekipa kratko čeka odobrenje, a ti odmah možeš igrati. <Link href="/prijava" className="font-semibold">Već imaš račun?</Link></p>
+      <p className="text-center text-[14px] text-muted">Ekipa radi odmah: nakon registracije dobivaš link koji šalješ ekipi. <Link href="/prijava" className="font-semibold">Već imaš račun?</Link></p>
     </main>
   );
 }

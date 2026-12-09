@@ -1,7 +1,7 @@
 # Kako De Ligt Akademija radi
 
 Pregled cijele aplikacije: što radi i po kojim pravilima. Razlozi za važne odluke su u [odluke.md](odluke.md).
-Zadnje ažurirano: 9. 12. 2026. (AI pregled, automatska procjena težine)
+Zadnje ažurirano: 9. 12. 2026. (ekipe bez čekanja, analitika i dojmovi)
 
 ## Ukratko
 
@@ -20,7 +20,9 @@ Radi kao web aplikacija koja se na mobitelu doda na početni zaslon (PWA).
 
 - Prijava je korisničkim imenom i lozinkom. Ime se u pozadini pretvara u e-mail računa preko profila.
 - Lozinke koje su procurile u poznatim curenjima podataka se odbijaju (provjera preko HaveIBeenPwned, bez slanja lozinke).
-- **Ekipe:** svatko pripada ekipi. Nova ekipa se može otvoriti, a članovi se pozivaju linkom (pozivnica).
+- **Ekipe:** svatko pripada ekipi. Bilo tko može sam otvoriti ekipu (Prijava → „Nemaš ekipu? Napravi svoju”) i postaje njen admin. Ekipa radi **odmah**, bez čekanja odobrenja; glavni admin je može naknadno odbiti (tada njen link prestaje raditi). Zaštita od spama: najviše 20 novih ekipa u 24 sata.
+- Članovi ulaze **linkom za poziv** (pozivnica): sami se registriraju i odmah su u ekipi. Tko već ima račun, linkom prelazi u novu ekipu.
+- **Javi dojam:** u Profilu i na dnu početnog ekrana igrač šalje ocjenu 1–5 i komentar (najviše 10 dnevno). Stiže u Analitiku.
 - Admin dodaje članove, resetira lozinke i dodjeljuje teme za učenje.
 
 ## Trening (učenje)
@@ -157,12 +159,20 @@ Limiti postoje samo na igrama koje troše AI. Ostalo je neograničeno.
 
 ## Admin (Upravljanje)
 
-- Pregled, Baza pitanja (sve radnje uz pitanje, „Reci AI-ju”, „Isprobaj u treningu”), Prijave, AI generator, AI pamćenje, Materijal za AI (prezentacije), Ekipe, Članovi.
+- Pregled, **Analitika**, Baza pitanja (sve radnje uz pitanje, „Reci AI-ju”, „Isprobaj u treningu”), Prijave, AI generator, AI pamćenje, Materijal za AI (prezentacije), Ekipe, Članovi.
 - **Sadržaj igara** (izbornik Ekipa): sve igre s listama (50 po stranici), filtrima, objavom i arhivom.
 - **AI za igre** (izbornik AI):
   - ✦ Generiraj s AI (igra, koliko, težina, tema);
   - **Za pregled**: skice svih igara (objavi / obriši, pojedinačno ili odabrane) i Bingo igrači na pregledu;
-- Brojke uz izbornik: Baza pitanja = nacrti + AI prijedlozi; AI za igre = skice igara.
+- **Analitika** (razdoblje 7 / 30 / 90 dana):
+  - „Na što paziti”: automatski zaključci (pad aktivnih, novi koji ne igraju ili se ne vraćaju, mini igre koje se ne dovrše < 70 %, dijelovi koje gotovo nitko ne koristi, greške, niska ocjena);
+  - aktivni danas / 7 / 30 dana, novi korisnici i ekipe, ocjena testera, prijave pitanja, greške;
+  - aktivni po danu (graf), što se koristi (igrača, korištenja, usporedba s prethodnim razdobljem, zadnje korištenje);
+  - mini igre (započete / dovršene), lijevak novih (registracija → prva igra → povratak drugi dan → nakon tjedan dana → aktivni sada);
+  - dojmovi (označi pročitano), ekipe (članova, aktivnih 7 dana, zadnja aktivnost, oznaka demo), uređaji (instalirana aplikacija, mobitel, gosti), najotvaranije stranice, greške u pregledniku.
+  - **Demo ekipe** (unesene za izgled ljestvica, nitko se nije prijavio) ne ulaze u brojke osim ako ih admin uključi; oznaka se mijenja u tablici ekipa.
+- **Što se bilježi:** otvorene stranice (adrese bez id-eva), početak sesije (instalirana aplikacija da/ne, mobitel da/ne) i greške u pregledniku – u našoj bazi (`app_events`), bez kolačića i vanjskih servisa. Admin stranice se ne bilježe. Ostalo (igre, trening, kviz, dueli) dolazi iz tablica koje aplikacija ionako ima. Događaji stariji od 180 dana se brišu.
+- Brojke uz izbornik: Analitika = nepročitani dojmovi; Baza pitanja = nacrti + AI prijedlozi; AI za igre = skice igara.
 - Sadržaj uglavnom dodaje **Claudeov chat izravno u bazu** po uputama iz [sadrzaj-igara.md](sadrzaj-igara.md). Upute su i u Claude projektu.
 
 ## Automatski poslovi
@@ -170,7 +180,7 @@ Limiti postoje samo na igrama koje troše AI. Ostalo je neograničeno.
 | Kad | Što |
 |---|---|
 | Ponedjeljak 4:00 (+ nastavci do 7:00) | AI generator pitanja – **samo ako je uključen prekidač** u AI generatoru |
-| Svaki dan 18:00 | Večernji podsjetnik (bez AI-ja) |
+| Svaki dan 18:00 | Večernji podsjetnik (bez AI-ja) i brisanje događaja analitike starijih od 180 dana |
 
 Nijedan zakazani posao koji troši AI ne radi bez uključenog prekidača. Ono što radi samo kad je admin u panelu: procjena težine novog sadržaja (bilo koja stranica admina). Bingo provjera ide samo nakon AI generiranja ili kad je Claude pokrene za igrače iz chata.
 

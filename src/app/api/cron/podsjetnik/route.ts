@@ -15,6 +15,8 @@ export async function GET(req: Request) {
   const admin = createAdminClient();
   const today = localDay();
   // AI procjena težine ovdje se više ne radi: novi sadržaj se procijeni sam čim je admin u panelu (AutoCalibrate).
+  // Analitika: događaji stariji od 180 dana se brišu.
+  await admin.from('app_events').delete().lt('created_at', new Date(Date.now() - 180 * 86400000).toISOString());
   const { data: subs } = await admin.from('push_subscriptions').select('user_id');
   const ids = [...new Set((subs ?? []).map((s) => s.user_id))];
   if (!ids.length) return NextResponse.json({ sent: 0 });

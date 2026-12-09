@@ -7,6 +7,15 @@ Kad se odluka promijeni, stara se ne briše: označi se kao zamijenjena i doda s
 
 ## 9. 12. 2026.
 
+**Nove ekipe rade odmah, bez odobrenja.** *(zamjenjuje raniju praksu da nova ekipa čeka odobrenje glavnog admina)*
+Kolege s kvizova testiraju aplikaciju sa svojim ekipama; čekanje na odobrenje blokiralo bi link za poziv. Admin ekipu može naknadno odbiti, a broj novih ekipa je ograničen (20 u 24 sata) protiv spama.
+
+**Vlastita analitika umjesto vanjskog servisa.**
+Za praćenje što ljudi koriste dovoljno je ono što baza već ima (igre, trening, kviz, dueli) plus mali zapis posjeta stranicama i grešaka. Bez kolačića i trećih strana – nema banera za privatnost, a podaci ostaju kod nas. Demo ekipe se isključuju da ne iskrivljuju brojke.
+
+**Dojmovi iz same aplikacije.**
+Testeri najlakše kažu što ne valja odmah u aplikaciji: „Javi dojam” u Profilu i na dnu početnog ekrana, a dojmovi stižu u Analitiku s oznakom nepročitano.
+
 **Hrvati i regija u mjeri, većina sadržaja strana.**
 Admin je primijetio da su ture previše išle preko hrvatskih igrača. Hrvati i regija ostaju (otprilike četvrtina do trećina), ostalo su strani igrači, klubovi i događaji.
 

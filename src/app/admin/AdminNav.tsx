@@ -3,11 +3,11 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
-type Icon = 'home' | 'calendar' | 'list' | 'flag' | 'spark' | 'brain' | 'file' | 'users';
-type Item = { href: string; label: string; icon: Icon; badge?: 'flags' | 'drafts' | 'games' };
+type Icon = 'home' | 'calendar' | 'list' | 'flag' | 'spark' | 'brain' | 'file' | 'users' | 'chart';
+type Item = { href: string; label: string; icon: Icon; badge?: 'flags' | 'drafts' | 'games' | 'feedback' };
 
 const GROUPS: { title?: string; items: Item[] }[] = [
-  { items: [{ href: '/admin', label: 'Pregled', icon: 'home' }] },
+  { items: [{ href: '/admin', label: 'Pregled', icon: 'home' }, { href: '/admin/analitika', label: 'Analitika', icon: 'chart', badge: 'feedback' }] },
   {
     title: 'Pitanja',
     items: [
@@ -42,6 +42,7 @@ const PATHS: Record<Icon, string> = {
   spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z',
   brain: 'M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a2 2 0 0 0-3-1zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1',
   file: 'M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M9 13h6M9 17h6',
+  chart: 'M4 20V10M10 20V4M16 20v-7M21 20H3',
   users: 'M16 20v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 20v-1a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
 };
 
@@ -53,7 +54,7 @@ function Glyph({ name }: { name: Icon }) {
   );
 }
 
-export function AdminNav({ counts }: { counts: { flags: number; drafts: number; games: number } }) {
+export function AdminNav({ counts }: { counts: { flags: number; drafts: number; games: number; feedback: number } }) {
   const path = usePathname();
   const active = (h: string) => (h === '/admin' ? path === h : path.startsWith(h));
   const badge = (it: Item) => (it.badge ? counts[it.badge] : 0);

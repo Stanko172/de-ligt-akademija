@@ -29,16 +29,18 @@ export async function switchToTeam(code: string) {
   redirect('/ekipa');
 }
 
-/** Nova ekipa: osnivač postaje admin ekipe; ekipa čeka odobrenje glavnog admina. */
+/** Nova ekipa: osnivač postaje admin ekipe; ekipa radi odmah (glavni admin je može naknadno odbiti). */
 export async function createTeam(_: SignupState, form: FormData): Promise<SignupState> {
   const teamName = String(form.get('team') ?? '').trim().slice(0, 40);
   if (teamName.length < 2) return { error: 'Upiši ime ekipe.' };
   const { input, error } = validateSignup(form);
   if (!input) return { error };
   const admin = createAdminClient();
-  const { count: waiting } = await admin.from('teams').select('id', { count: 'exact', head: true }).eq('status', 'pending');
-  if ((waiting ?? 0) >= 30) return { error: 'Trenutno puno ekipa čeka odobrenje. Probaj malo kasnije.' };
-  const { data: team, error: tErr } = await admin.from('teams').insert({ name: teamName, status: 'pending' }).select('id').single();
+  // zaštita od spama: najviše 20 novih ekipa u zadnja 24 sata
+  const since = new Date(Date.now() - 864e5).toISOString();
+  const { count: recent } = await admin.from('teams').select('id', { count: 'exact', head: true }).gte('created_at', since);
+  if ((recent ?? 0) >= 20) return { error: 'Danas je otvoreno puno novih ekipa. Probaj sutra.' };
+  const { data: team, error: tErr } = await admin.from('teams').insert({ name: teamName, status: 'active' }).select('id').single();
   if (tErr || !team) return { error: 'Ekipa se nije mogla napraviti. Probaj ponovno.' };
   const r = await createAccountAndSignIn(input, team.id, 'admin');
   if (r.error) {
