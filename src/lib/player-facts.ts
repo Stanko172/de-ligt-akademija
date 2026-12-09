@@ -113,7 +113,8 @@ const BALLON = ['Stanley Matthews', 'Alfredo Di Stéfano', 'Raymond Kopa', 'Luis
 /** Osvojeno (ne finale/drugo mjesto) iz odjeljka Honours. */
 export function trophiesFrom(honours: string[], title: string) {
   // samo retci „Natjecanje: godine” (bez individualnih nagrada tipa „FIFA World Cup Golden Ball”), bez drugog/trećeg mjesta
-  const won = honours.filter((l) => !/runner|runners-up|second|third|fourth|finalist|semi|place/i.test(l));
+  // „FIFA World Cup: 1994, 2002; runner-up: 1998” → zadrži dio prije „;” (osvojeno), odbaci samo finale/mjesta
+  const won = honours.map((l) => l.split(';')[0].trim()).filter((l) => !/runner|runners-up|second|third|fourth|finalist|semi|place/i.test(l));
   const has = (re: RegExp) => won.some((l) => re.test(l));
   const t: string[] = [];
   if (has(/^(UEFA Champions League|European Cup)\s*:/i)) t.push('ucl');
