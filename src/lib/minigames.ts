@@ -4,7 +4,7 @@ import { finishRun, getRun, type Run } from './solo';
 import { GRACE_MS } from './grade';
 import { createAdminClient } from './supabase/admin';
 import { normalize } from './answers';
-import { BINGO_CATS, BINGO_CELLS, BINGO_DECK, BINGO_MS } from './bingo';
+import { BINGO_CATS, BINGO_CELLS, BINGO_DECK, BINGO_MS, bingoTags } from './bingo';
 
 /**
  * Igre bez AI-ja tijekom igranja: Viša ili niža, Redoslijed, Uljez, Veze.
@@ -369,7 +369,7 @@ export async function vezeDaily(userId: string) {
 // ───────────────────────── Bingo ─────────────────────────
 // question_ids = [-(indeks kategorije + 1) × 16, …id-jevi igrača u špilu]
 
-const tagsOf = (p: Record<string, unknown> | undefined) => ((p?.tags ?? []) as string[]);
+const tagsOf = (p: Record<string, unknown> | undefined) => bingoTags(p);
 
 function bingoBoard(all: Item[]): number[] {
   const fits = (it: Item, ci: number) => tagsOf(it.payload).includes(BINGO_CATS[ci].key);

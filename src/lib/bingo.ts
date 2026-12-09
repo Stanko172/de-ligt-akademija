@@ -36,3 +36,12 @@ export const BINGO_CATS: { key: string; label: string; group: 'club' | 'nat' | '
 export const BINGO_CELLS = 16;
 export const BINGO_DECK = 22;
 export const BINGO_MS = 20000;
+
+/** Oznake igrača: spremljene kao tags, ili iz čitljivog oblika {nat, clubs, trophies, pos} (kad ga Claude upiše izravno). */
+export function bingoTags(p?: Record<string, unknown>): string[] {
+  if (!p) return [];
+  if (Array.isArray(p.tags)) return p.tags as string[];
+  const arr = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x).toLowerCase().trim()) : []);
+  const pos = String(p.pos ?? '').toLowerCase().trim();
+  return [p.nat ? `nat:${String(p.nat).toLowerCase().trim()}` : '', ...arr(p.clubs).map((c) => `club:${c}`), ...arr(p.trophies), pos === 'gk' || pos === 'def' ? pos : ''].filter(Boolean);
+}

@@ -2,7 +2,7 @@
  * Sadržaj igara (tablica game_items): opis formata, provjera uvoza, pregled i upute za Claude.
  * Bez server koda – koristi se i u adminu u pregledniku (provjera prije uvoza).
  */
-import { BINGO_CATS } from './bingo';
+import { BINGO_CATS, bingoTags } from './bingo';
 
 export type ContentGame = 'visanize' | 'redoslijed' | 'uljez' | 'veze' | 'bingo' | 'lanac';
 export type Parsed = { payload: Record<string, unknown>; difficulty: number; key: string };
@@ -187,7 +187,7 @@ export const CONTENT: Record<ContentGame, Spec> = {
       const tags = [`nat:${nat}`, ...[...new Set(clubs)].map((c) => `club:${c}`), ...[...new Set(trophies)], ...(pos ? [pos] : [])];
       return { payload: { name, tags }, difficulty: 2, key: fold(name) };
     },
-    preview: (p) => ({ title: p.name as string, sub: (p.tags as string[]).map((t) => BINGO_CATS.find((c) => c.key === t)?.label ?? t.replace('nat:', '').toUpperCase()).join(', ') }),
+    preview: (p) => ({ title: p.name as string, sub: bingoTags(p).map((t) => BINGO_CATS.find((c) => c.key === t)?.label ?? t.replace('nat:', '').toUpperCase()).join(', ') }),
     target: 300,
     schema: obj({ name: { type: 'string' }, nat: { type: 'string' }, clubs: { type: 'array', items: { type: 'string' } }, trophies: { type: 'array', items: { type: 'string' } }, pos: { type: 'string' } }),
   },
