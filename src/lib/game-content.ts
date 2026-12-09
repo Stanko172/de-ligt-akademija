@@ -53,8 +53,8 @@ export const CONTENT: Record<ContentGame, Spec> = {
     what: 'Igrač vidi broj za jedan pojam i pogađa je li broj sljedećeg pojma iz iste kategorije veći ili manji. Igra jednu kategoriju po partiji.',
     format: '{ "cat": "šifra kategorije", "label": "pojam", "value": broj, "title"?: "naslov nove kategorije", "unit"?: "jedinica", "more"?: "Više", "less"?: "Manje" }',
     example: [
-      { cat: 'lp', label: 'Real Madrid', value: 15 },
       { cat: 'repgol', title: 'Golovi za reprezentaciju', unit: 'golova za reprezentaciju', label: 'Davor Šuker', value: 45 },
+      { cat: 'repnast', title: 'Nastupi za reprezentaciju', unit: 'nastupa za reprezentaciju', label: 'Darijo Srna', value: 134 },
     ],
     rules: [
       `Postojeće kategorije: ${Object.entries(HOL_BUILTIN).map(([k, v]) => `"${k}" (${v.title})`).join(', ')}. Za novu kategoriju smisli kratku šifru i u SVAKI zapis te kategorije stavi "title" i "unit" (po želji "more"/"less", npr. "Kasnije"/"Ranije" za godine).`,
@@ -84,7 +84,7 @@ export const CONTENT: Record<ContentGame, Spec> = {
     icon: '📅',
     what: 'Igrač dobije 4 nogometna događaja i slaže ih od najstarijeg prema najnovijem.',
     format: '{ "label": "kratak opis događaja", "year": godina, "diff": 1–3 }',
-    example: [{ label: '„Čudo u Istanbulu” – Liverpool protiv Milana', year: 2005, diff: 1 }],
+    example: [{ label: 'Hajduk u četvrtfinalu Lige prvaka protiv Ajaxa', year: 1995, diff: 3 }],
     rules: [
       'Opis kratak (do ~70 znakova), jednoznačan i bez godine u tekstu.',
       'Raznolikost: finala manjih natjecanja, transferi, debiji, smjene trenera, rekordi, SP/EP kvalifikacije, HNL, BiH, regija.',
@@ -108,7 +108,7 @@ export const CONTENT: Record<ContentGame, Spec> = {
     icon: '🕵️',
     what: 'Igrač dobije 4 pojma: tri imaju nešto zajedničko, jedan je uljez. Nakon odgovora vidi objašnjenje.',
     format: '{ "options": ["A", "B", "C", "D"], "odd": indeks uljeza 0–3, "why": "kratko objašnjenje", "diff": 1–3 }',
-    example: [{ options: ['Ajax', 'PSV', 'Anderlecht', 'Feyenoord'], odd: 2, why: 'Anderlecht nije nizozemski klub.', diff: 1 }],
+    example: [{ options: ['Boban', 'Bokšić', 'Šuker', 'Asanović'], odd: 3, why: 'Boban (Milan 1994.), Bokšić (Marseille 1993.) i Šuker (Real 1998.) osvojili su Ligu prvaka; Asanović nije.', diff: 2 }],
     rules: [
       'Mora postojati JEDAN jasan uljez – provjeri da se ne može tvrditi da je neki drugi pojam uljez po nekom drugom pravilu.',
       '"why" u jednoj rečenici objasni što tri pojma dijele (i zašto uljez ne).',
@@ -193,7 +193,7 @@ export const CONTENT: Record<ContentGame, Spec> = {
   icon: '🔗',
   what: 'Igrač povezuje dva nogometaša preko suigrača (isti klub ili ista reprezentacija u isto vrijeme). Svaku poveznicu koju upiše provjerava AI, pa smije upisati bilo kojeg igrača.',
   format: '{ "start": "Ime Prezime", "target": "Ime Prezime", "path": ["start", "…suigrači…", "target"], "diff": 1–3 }',
-  example: [{ start: 'Zlatan Ibrahimović', target: 'Kylian Mbappé', path: ['Zlatan Ibrahimović', 'Marco Verratti', 'Kylian Mbappé'], diff: 1 }],
+  example: [{ start: 'Mario Mandžukić', target: 'Alexis Sánchez', path: ['Mario Mandžukić', 'Ivan Perišić', 'Alexis Sánchez'], diff: 2 }],
   rules: [
     'Start i cilj NIKAD nisu bili suigrači (ni u klubu ni u reprezentaciji).',
     '"path" je jedan ispravan, što kraći put: svaka dva susjedna igrača bila su suigrači u isto vrijeme. Provjeri svaku poveznicu.',

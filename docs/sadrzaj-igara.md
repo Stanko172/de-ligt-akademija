@@ -61,9 +61,11 @@ Igrač vidi broj za jedan pojam i pogađa je li broj sljedećeg pojma iz iste ka
 **Primjer payloada:**
 ```json
 {
-  "cat": "lp",
-  "label": "Real Madrid",
-  "value": 15
+  "cat": "repgol",
+  "title": "Golovi za reprezentaciju",
+  "unit": "golova za reprezentaciju",
+  "label": "Davor Šuker",
+  "value": 45
 }
 ```
 
@@ -84,8 +86,8 @@ Igrač dobije 4 nogometna događaja i slaže ih od najstarijeg prema najnovijem.
 **Primjer payloada:**
 ```json
 {
-  "label": "„Čudo u Istanbulu” – Liverpool protiv Milana",
-  "year": 2005
+  "label": "Hajduk u četvrtfinalu Lige prvaka protiv Ajaxa",
+  "year": 1995
 }
 ```
 
@@ -106,13 +108,13 @@ Igrač dobije 4 pojma: tri imaju nešto zajedničko, jedan je uljez. Nakon odgov
 ```json
 {
   "options": [
-    "Ajax",
-    "PSV",
-    "Anderlecht",
-    "Feyenoord"
+    "Boban",
+    "Bokšić",
+    "Šuker",
+    "Asanović"
   ],
-  "odd": 2,
-  "why": "Anderlecht nije nizozemski klub."
+  "odd": 3,
+  "why": "Boban (Milan 1994.), Bokšić (Marseille 1993.) i Šuker (Real 1998.) osvojili su Ligu prvaka; Asanović nije."
 }
 ```
 
@@ -213,12 +215,12 @@ Igrač povezuje dva nogometaša preko suigrača (isti klub ili ista reprezentaci
 **Primjer payloada:**
 ```json
 {
-  "start": "Zlatan Ibrahimović",
-  "target": "Kylian Mbappé",
+  "start": "Mario Mandžukić",
+  "target": "Alexis Sánchez",
   "path": [
-    "Zlatan Ibrahimović",
-    "Marco Verratti",
-    "Kylian Mbappé"
+    "Mario Mandžukić",
+    "Ivan Perišić",
+    "Alexis Sánchez"
   ]
 }
 ```
