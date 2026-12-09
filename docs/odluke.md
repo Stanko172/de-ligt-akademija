@@ -7,12 +7,16 @@ Kad se odluka promijeni, stara se ne briše: označi se kao zamijenjena i doda s
 
 ## 9. 12. 2026.
 
+**AI procjena težine novog sadržaja radi se sama, čim je admin u panelu.**
+Admin ne želi ručno klikati za nešto što uvijek treba napraviti. Procjena je jeftina i dio je dodavanja sadržaja, pa ne treba ni gumb ni prekidač. Ne radi u rasporedu (bez admina), nego dok je admin u panelu.
+*Zamjenjuje (isti dan): gumb „Procijeni (AI)” i prekidač „Dnevna AI procjena”.*
+
 **Ništa od AI-ja ne ide pred ekipu bez admina.**
 Admin želi sam pregledati sve što AI napravi ili nađe. Generator pitanja sprema samo nacrte. AI izmjene aktivnih pitanja (Reci AI-ju, obrada prijava, AI urednik) su prijedlozi s Odobri / Odbij. Sadržaj igara i AI teme za 60 sekundi su skice. Bingo provjera samo upiše podatke, a objavu radi admin.
 *Zamjenjuje: generator je prije pitanja koja prođu provjeru stavljao ravno u trening, a urednik je sam mijenjao i micao aktivna pitanja.*
 
 **Automatika koja troši AI samo uz prekidač, a novi prekidači su zadano isključeni.**
-Admin ne želi trošak koji nije sam pokrenuo. Dnevna AI procjena težine dobila je prekidač (isključen). Tjedni generator već ga ima. Bingo provjera izbačena je iz dnevnog rasporeda.
+Admin ne želi trošak koji nije sam pokrenuo. Tjedni generator ima prekidač. Bingo provjera i procjena težine izbačene su iz dnevnog rasporeda.
 
 **AI generiranje sadržaja igara i pregled na jednom mjestu: „AI za igre” pod AI.**
 Pregled svega novog na jednom mjestu je brži od obilaženja svake igre. Gumb „Provjeri igrače” je maknut: Bingo igrači dodani kroz AI se provjere sami. Za one iz Claude chata admin i Claude ionako zajedno provjere, a aplikacija ih provjeri i kad se otvori „AI za igre”.

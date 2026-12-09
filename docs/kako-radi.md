@@ -1,7 +1,7 @@
 # Kako De Ligt Akademija radi
 
 Pregled cijele aplikacije: što radi i po kojim pravilima. Razlozi za važne odluke su u [odluke.md](odluke.md).
-Zadnje ažurirano: 9. 12. 2026. (AI pregled)
+Zadnje ažurirano: 9. 12. 2026. (AI pregled, automatska procjena težine)
 
 ## Ukratko
 
@@ -111,7 +111,7 @@ Sve igre se igraju **sam** ili **1 na 1** (izazov ili uživo kad je suigrač onl
 - Svako pitanje i svaki sadržaj ima **rejting težine**.
 - Model je Elo/Rasch: šansa za točan odgovor ovisi o razlici razine i težine. 1100 = tipičan iskusni kvizaš.
 - Nakon odgovora se pomiču i razina igrača i težina pitanja, ali samo kod **prvog susreta** s tim pitanjem.
-- **Početnu težinu** procijeni AI („koliki postotak znalaca to zna”) kad admin klikne „Procijeni (AI)” u „AI za igre”, ili svaki dan navečer ako je uključen prekidač „Dnevna AI procjena” (zadano isključen). Poslije je odgovori igrača sami ispravljaju.
+- **Početnu težinu** procijeni AI („koliki postotak znalaca to zna”) **sam, čim stigne novi sadržaj** (pitanja i zapisi igara iz bilo kojeg izvora) i admin je u panelu – u kutu piše „AI procjenjuje težinu novog sadržaja…”. Bez gumba i prekidača. Poslije je odgovori igrača sami ispravljaju. Viša ili niža se ne procjenjuje (težina = razlika brojeva).
 - Igre biraju sadržaj **oko tvoje razine**, s malim rasponom lakših i težih.
   - U dvobojima se bira oko prosjeka oba igrača.
   - Dnevni kviz je fiksan za sve.
@@ -160,7 +160,6 @@ Limiti postoje samo na igrama koje troše AI. Ostalo je neograničeno.
 - **AI za igre** (izbornik AI):
   - ✦ Generiraj s AI (igra, koliko, težina, tema);
   - **Za pregled**: skice svih igara (objavi / obriši, pojedinačno ili odabrane), Bingo igrači na pregledu, automatska provjera novih Bingo igrača;
-  - težina sadržaja: „Procijeni (AI)” i prekidač za dnevnu procjenu.
 - Brojke uz izbornik: Baza pitanja = nacrti + AI prijedlozi; AI za igre = skice igara.
 - Sadržaj uglavnom dodaje **Claudeov chat izravno u bazu** po uputama iz [sadrzaj-igara.md](sadrzaj-igara.md). Upute su i u Claude projektu.
 
@@ -169,9 +168,9 @@ Limiti postoje samo na igrama koje troše AI. Ostalo je neograničeno.
 | Kad | Što |
 |---|---|
 | Ponedjeljak 4:00 (+ nastavci do 7:00) | AI generator pitanja – **samo ako je uključen prekidač** u AI generatoru |
-| Svaki dan 18:00 | Večernji podsjetnik; AI procjena težine novog sadržaja – **samo ako je uključen prekidač** „Dnevna AI procjena” |
+| Svaki dan 18:00 | Večernji podsjetnik (bez AI-ja) |
 
-Nijedan automatski posao koji troši AI ne radi bez uključenog prekidača. Bingo provjera nije u rasporedu: pokreće se kad admin otvori „AI za igre”.
+Nijedan zakazani posao koji troši AI ne radi bez uključenog prekidača. Ono što radi samo kad je admin u panelu: procjena težine novog sadržaja (bilo koja stranica admina) i provjera novih Bingo igrača (kad otvori „AI za igre”).
 
 Vrijeme je UTC.
 
@@ -192,7 +191,7 @@ Vrijeme je UTC.
 | Provjera odgovora | `answers.ts` (slojevi 1–4), `judge.ts` (AI sudac) |
 | Trening | `srs.ts` (ponavljanje), `daily.ts` (izbor treninga), `progress.ts` (napredak) |
 | Pitanja i AI | `generate.ts`, `factcheck.ts`, `editor.ts`, `rewrite.ts`, `proposals.ts` (AI prijedlozi i odobravanje), `learning.ts` (AI pamćenje), `extract.ts` (prezentacije) |
-| Težina i razina | `skill.ts` (Elo/Rasch), `calibrate.ts` (AI procjena, Bingo provjera), `settings.ts` (prekidači) |
+| Težina i razina | `skill.ts` (Elo/Rasch), `calibrate.ts` (AI procjena, Bingo provjera), `settings.ts` (prekidač generatora) |
 | Igre | `games.ts` (katalog), `duels.ts`, `solo.ts`, `minigames.ts`, `game-content.ts` (formati sadržaja), `bingo.ts` |
 | Činjenice o igračima | `wiki.ts`, `player-facts.ts` |
 | Bodovanje | `league.ts` (liga), `xp.ts`, `rating.ts` (Elo dvoboja) |

@@ -106,7 +106,7 @@ export async function calibrateStep(): Promise<{ done: number; left: { questions
   try {
     const r = await calibrateBatch();
     const left = await pendingCalibration();
-    if (!r.done) { revalidatePath('/admin/igre'); revalidatePath('/admin/pitanja'); }
+    if (!r.done) { revalidatePath('/admin/igre'); revalidatePath('/admin/pitanja'); revalidatePath('/admin', 'layout'); }
     return { done: r.done, left };
   } catch (e) {
     return { done: 0, left: await pendingCalibration(), error: e instanceof Error ? e.message : 'greška' };
@@ -152,11 +152,3 @@ export async function recheckPlayer(id: number) {
   done('bingo');
 }
 
-/** Prekidač: dnevna AI procjena težine novog sadržaja (cron u 18 h). */
-export async function toggleAutoCalibrate(on: boolean) {
-  await requireAdmin();
-  const { setAutoCalibrate } = await import('@/lib/settings');
-  await setAutoCalibrate(on);
-  revalidatePath('/admin/ai-igre');
-  return on;
-}

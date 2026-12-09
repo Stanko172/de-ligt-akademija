@@ -14,19 +14,10 @@ export async function GET(req: Request) {
   }
   const admin = createAdminClient();
   const today = localDay();
-  // usput: AI procjena težine za novi sadržaj – samo ako je admin uključio prekidač (troši AI tokene).
-  // Bingo igrači se ovdje više ne provjeravaju: provjera se pokreće sama kad admin otvori „AI za igre”.
-  let calibrated = 0;
-  try {
-    const { isAutoCalibrate } = await import('@/lib/settings');
-    if (await isAutoCalibrate()) {
-      const { calibrateBatch } = await import('@/lib/calibrate');
-      for (let i = 0; i < 6; i++) { const r = await calibrateBatch(); calibrated += r.done; if (!r.done) break; }
-    }
-  } catch (e) { console.error('kalibracija', e); }
+  // AI procjena težine ovdje se više ne radi: novi sadržaj se procijeni sam čim je admin u panelu (AutoCalibrate).
   const { data: subs } = await admin.from('push_subscriptions').select('user_id');
   const ids = [...new Set((subs ?? []).map((s) => s.user_id))];
-  if (!ids.length) return NextResponse.json({ sent: 0, calibrated });
+  if (!ids.length) return NextResponse.json({ sent: 0 });
   const since = new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10);
   const [{ data: people }, { data: plays }] = await Promise.all([
     admin.from('profiles').select('id,notify').in('id', ids),
@@ -45,5 +36,5 @@ export async function GET(req: Request) {
     if (!msg) continue;
     if (await notify(p.id, msg.kind, today, { title: msg.title, body: msg.body, url: '/igraj/dnevni' })) sent++;
   }
-  return NextResponse.json({ sent, calibrated });
+  return NextResponse.json({ sent });
 }

@@ -21,7 +21,7 @@ Ovaj dokument kaže kako dodavati sadržaj za igre u aplikaciji De Ligt Akademij
   „Lako” znači lako za znalca. Kad nije zadana težina, piši otprilike 20 % lakih, 40 % srednjih, 40 % teških.
 - Opći ukus ekipe je u dokumentu **Profil pitanja** (claude/profil-pitanja.md): najbolje prolazi razdoblje
   otprilike 1994.–2015., balkanske veze gdje su prirodne, igrači barem srednje poznati.
-- Težinu koju upišeš aplikacija koristi samo kao početnu. AI je procijeni kad admin to pokrene (`rating`, ne diraj ga),
+- Težinu koju upišeš aplikacija koristi samo kao početnu. AI je sam procijeni čim stigne (`rating`, ne diraj ga),
   a onda je odgovori igrača sami ispravljaju. Igrači dobivaju sadržaj oko svoje razine.
 
 **Payload** je JSON točno kako je opisano (bez polja "diff" – težina ide u stupac `difficulty`).

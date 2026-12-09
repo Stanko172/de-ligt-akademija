@@ -1,15 +1,11 @@
 import Link from 'next/link';
 import { Pager } from '@/components/Pager';
 import { requireAdmin } from '@/lib/auth';
-import { bingoUnchecked, pendingCalibration } from '@/lib/calibrate';
+import { bingoUnchecked } from '@/lib/calibrate';
 import { CONTENT, CONTENT_GAMES, isContentGame } from '@/lib/game-content';
-import { isAutoCalibrate } from '@/lib/settings';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { PageHeader, SectionTitle } from '../_components/ui';
-import { SwitchCard } from '../_components/SwitchCard';
-import { Calibrate } from '../igre/Calibrate';
 import { BingoReview } from '../igre/[game]/BingoReview';
-import { toggleAutoCalibrate } from '../igre/actions';
 import { AiGenerate } from './AiGenerate';
 import { AutoVerify } from './AutoVerify';
 import { DraftReview, type DraftRow } from './DraftReview';
@@ -21,7 +17,7 @@ export const maxDuration = 300;
 const PER = 50;
 const chip = (on: boolean) => `inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[13.5px] font-semibold transition-colors ${on ? 'border-text bg-surface-2 text-text' : 'border-line text-text-soft hover:bg-surface-2'}`;
 
-/** AI za igre: generiranje sadržaja, sve što čeka pregled (skice svih igara, Bingo igrači) i AI procjena težine. */
+/** AI za igre: generiranje sadržaja i sve što čeka pregled (skice svih igara, Bingo igrači). */
 export default async function AiIgre({ searchParams }: { searchParams: Promise<{ igra?: string; str?: string }> }) {
   await requireAdmin();
   const sp = await searchParams;
@@ -31,13 +27,11 @@ export default async function AiIgre({ searchParams }: { searchParams: Promise<{
 
   let q = db.from('game_items').select('id,game,payload,source', { count: 'exact' }).eq('status', 'draft').order('id', { ascending: false }).range(page * PER, page * PER + PER - 1);
   if (game) q = q.eq('game', game);
-  const [{ data, count }, { data: allDrafts }, unchecked, { data: bingoAll }, calib, autoCalib] = await Promise.all([
+  const [{ data, count }, { data: allDrafts }, unchecked, { data: bingoAll }] = await Promise.all([
     q,
     db.from('game_items').select('game').eq('status', 'draft').limit(10000),
     bingoUnchecked(),
     db.from('game_items').select('id,payload').eq('game', 'bingo').neq('status', 'archived'),
-    pendingCalibration(),
-    isAutoCalibrate(),
   ]);
 
   const perGame = new Map<string, number>();
@@ -93,17 +87,6 @@ export default async function AiIgre({ searchParams }: { searchParams: Promise<{
         <Pager page={page} total={count ?? 0} perPage={PER} href={(p) => href({ str: p })} />
       </section>
 
-      <section className="flex flex-col gap-3">
-        <SectionTitle>Težina sadržaja</SectionTitle>
-        <Calibrate pending={calib} />
-        <SwitchCard
-          initial={autoCalib}
-          title="Dnevna AI procjena"
-          onText="Svaki dan navečer AI sam procijeni težinu novog sadržaja (troši AI tokene)."
-          offText="Ne pokreće se sama. Procjenu pokreneš gumbom iznad kad hoćeš."
-          action={toggleAutoCalibrate}
-        />
-      </section>
     </div>
   );
 }
