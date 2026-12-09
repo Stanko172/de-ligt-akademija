@@ -5,7 +5,7 @@ import { RECIPE } from './recipe';
 import { createAdminClient } from './supabase/admin';
 
 /** Najviše aktivnih naučenih pravila u AI pamćenju. */
-export const MAX_RULES = 70;
+export const MAX_RULES = 100;
 
 export type FeedbackSource = 'flag' | 'admin_ai' | 'admin_edit' | 'admin_remove' | 'ai_factcheck' | 'ai_editor';
 

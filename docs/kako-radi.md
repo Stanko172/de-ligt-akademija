@@ -1,7 +1,7 @@
 # Kako De Ligt Akademija radi
 
 Pregled cijele aplikacije: što radi i po kojim pravilima. Razlozi za važne odluke su u [odluke.md](odluke.md).
-Zadnje ažurirano: 9. 12. 2026. (Veze kao obična igra, analitika u Pregledu)
+Zadnje ažurirano: 9. 12. 2026. (AI pamćenje do 100 pravila)
 
 ## Ukratko
 
@@ -58,7 +58,7 @@ Radi kao web aplikacija koja se na mobitelu doda na početni zaslon (PWA).
 - **Prezentacije** (PPTX/PDF): AI izvuče pitanja, admin ih provjeri i objavi. Služe i kao materijal za AI.
 - **Prijave loših pitanja:** član prijavi, pitanje se skloni iz treninga, a prijava čeka admina. Admin je riješi sam, preda AI-ju, vrati, arhivira ili izbriše pitanje. Ono što AI predloži za prijavljeno pitanje je prijedlog (vidi niže).
 - **AI izmjene postojećih pitanja** (Reci AI-ju, AI obrada prijave, AI urednik): za **aktivno ili prijavljeno** pitanje AI samo napravi **prijedlog** (staro → novo, ili „makni” / „vrati u trening”). Do odobrenja ekipa vidi staro pitanje. Prijedlozi su u Bazi pitanja (filter „AI prijedlozi izmjena”) i u Prijavama, s gumbima Odobri / Odbij. Odobrena izmjena se može vratiti („Vrati staru verziju”). Odbijen prijedlog urednika znači „dobro je” i AI ga više ne predlaže. Nacrte AI smije mijenjati izravno, ali ih nikad ne pušta u trening.
-- **AI pamćenje:** prijave, upute i ispravci admina postaju pravila za sve AI korake. Ima najviše 70 aktivnih pravila.
+- **AI pamćenje:** prijave, upute i ispravci admina postaju pravila za sve AI korake. Ima najviše 100 aktivnih pravila.
 
 ## Kviz i liga
 

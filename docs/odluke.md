@@ -7,6 +7,9 @@ Kad se odluka promijeni, stara se ne briše: označi se kao zamijenjena i doda s
 
 ## 9. 12. 2026.
 
+**AI pamćenje: najviše 100 pravila (umjesto 70).**
+Admin s puno ručnih tura sadržaja skuplja više pravila nego što 70 mjesta drži; 100 i dalje drži upute kratkima.
+
 **Asocijacija: 2–3 jasna kluba + 1–2 igre riječi.**
 Admin nije zadovoljan asocijacijama: stupci su bili samo klubovi ili statističke odrednice („najbrži gol Hrvatske”). Kao na pub kvizu: 2–3 stupca su klubovi i moraju se dati pogoditi (klubova je malo, nije Karijera), a 1–2 stupca su bočna veza koju ekipa zna ili može pogoditi: igra riječi na ime iz svakodnevice ili pop-kulture (Zec ← šuma, Santa Cruz ← križ, Mac Allister ← „Sam u kući”) ili općepoznata priča ili nadimak (Pršo ← automehaničar, Kanu ← srce, Zamorano ← plus, Hagi ← Karpati). Nišne trivijalnosti („Super Bosko”, „Das Phantom”) ne. Zapisano u upute AI generatoru i u AI pamćenje.
 
@@ -131,7 +134,7 @@ Jasniji napredak. Broj naučenih samo raste.
 **Prijave loših pitanja čekaju admina, ne idu automatski AI-ju.**
 Admin želi kontrolu nad izmjenama pitanja.
 
-**AI pamćenje: najviše 70 pravila.**
+**AI pamćenje: najviše 70 pravila.** *(Zamijenjeno 9. 12. 2026.: sada 100.)*
 Više pravila razvodnjava upute i poskupljuje svaki AI poziv.
 
 ## 5. 12. 2026.
