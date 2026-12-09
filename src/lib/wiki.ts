@@ -27,9 +27,24 @@ function clean(v: string) {
 }
 
 function rawField(text: string, name: string) {
-  // vrijednost ide do sljedećeg "|" ili kraja reda, ali [[a|b]] i {{x|y}} čita u cijelosti
-  const m = text.match(new RegExp(`\\|\\s*${name}\\s*=((?:\\[\\[[^\\]]*\\]\\]|\\{\\{[^}]*\\}\\}|[^\\n|\\[{]|[\\[{](?![\\[{]))*)`));
-  return m ? m[1].trim() : '';
+  // vrijednost ide do sljedećeg "|" na vrhu; [[a|b]] i {{x|{{y}}}} (i ugniježđeni) čita u cijelosti
+  const src = text.replace(/<!--[\s\S]*?-->/g, '');
+  const m = new RegExp(`\\|\\s*${name}\\s*=`).exec(src);
+  if (!m) return '';
+  let i = m.index + m[0].length;
+  let depth = 0;
+  let out = '';
+  while (i < src.length) {
+    const two = src.slice(i, i + 2);
+    if (two === '{{' || two === '[[') { depth++; out += two; i += 2; continue; }
+    if (two === '}}' || two === ']]') {
+      if (depth === 0) break; // kraj infoboxa
+      depth--; out += two; i += 2; continue;
+    }
+    if (src[i] === '|' && depth === 0) break;
+    out += src[i++];
+  }
+  return out.trim();
 }
 
 function field(text: string, name: string) {
@@ -64,21 +79,25 @@ async function parseInfobox(title: string, minClubs: number) {
   const rows = async (prefix: '' | 'national_' | 'national') => {
     const out: CareerRow[] = [];
     const raw: string[] = [];
-    for (let i = 1; i <= 40; i++) {
-      const v = rawField(text, prefix ? `${prefix}team${i}` : `clubs${i}`);
-      if (!v) break;
-      raw.push(v.replace(/<ref[\s\S]*?<\/ref>|<ref[^>]*\/>/g, ''));
+    const idx: number[] = [];
+    // ne staje na prvoj praznini – neki članci preskoče broj (team1, team3…)
+    for (let n = 1; n <= 40; n++) {
+      const v = rawField(text, prefix ? `${prefix}team${n}` : `clubs${n}`).replace(/<ref[\s\S]*?<\/ref>|<ref[^>]*\/>/g, '').trim();
+      if (!v) continue;
+      raw.push(v);
+      idx.push(n);
     }
     const names = await expand(raw);
-    for (let i = 1; i <= raw.length; i++) {
-      const club = names[i - 1];
+    for (let k = 0; k < raw.length; k++) {
+      const i = idx[k];
+      const club = names[k];
       if (!club) continue;
       const years = field(text, `${prefix}years${i}`).replace(/\s/g, '');
       const apps = field(text, `${prefix}caps${i}`) || '–';
       const goals = field(text, `${prefix}goals${i}`).replace(/[()]/g, '') || '–';
       const loan = /^→/.test(club) || /\(loan\)/i.test(club);
       // naslov članka o klubu iz poveznice [[Naslov|prikaz]] – jednoznačan (isti kao na Wikidati)
-      const link = raw[i - 1].match(/\[\[([^\]|#]+)/)?.[1]?.trim();
+      const link = raw[k].match(/\[\[([^\]|#]+)/)?.[1]?.trim();
       out.push({ years, club: club.replace(/^→\s*/, '').replace(/\s*\(loan\)/i, '').trim(), apps, goals, loan, link });
     }
     return out;
@@ -94,7 +113,10 @@ async function honoursLines(title: string): Promise<string[]> {
   const sec = (j.parse?.sections ?? []).find((x: { line: string }) => /^honou?rs/i.test(String(x.line).replace(/<[^>]+>/g, '')));
   if (!sec) return [];
   const t = await api({ action: 'parse', page: title, prop: 'wikitext', section: String(sec.index), redirects: '1' });
+  // izvori (<ref>…</ref>) se znaju protegnuti kroz više redaka – makni ih prije dijeljenja na retke
   return String(t.parse?.wikitext ?? '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<ref[^>]*\/>|<ref[\s\S]*?<\/ref>/g, '')
     .split('\n')
     .filter((l) => /^\*/.test(l))
     .map((l) => clean(l.replace(/^\*+/, '')));
