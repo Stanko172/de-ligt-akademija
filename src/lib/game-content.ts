@@ -88,7 +88,7 @@ export const CONTENT: Record<ContentGame, Spec> = {
     rules: [
       'Opis kratak (do ~70 znakova), jednoznačan i bez godine u tekstu.',
       'Raznolikost: finala manjih natjecanja, transferi, debiji, smjene trenera, rekordi, SP/EP kvalifikacije, HNL, BiH, regija.',
-      'Najteže je kad su događaji blizu u vremenu (isto desetljeće ili iste godine) – zato puno događaja iz 1990-ih i 2000-ih.',
+      'Najteže je kad su događaji blizu u vremenu (isto desetljeće ili iste godine) – zato puno događaja iz svakog desetljeća, od 1990-ih do danas.',
       'Godina mora biti točna.',
     ],
     difficulty: '1 = ~70 % ekipe zna godinu otprilike, 2 = ~50 %, 3 = 15–30 % (događaj je poznat, ali ga je teško smjestiti u godinu).',

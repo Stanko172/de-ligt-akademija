@@ -38,8 +38,8 @@ Ovaj dokument kaže kako dodavati sadržaj za igre u aplikaciji De Ligt Akademij
 - Detalji koje znaju oni koji su gledali: tko je zabio, tko je promašio penal, kome je to bio jedini trofej.
 
 - Kad težina nije zadana: otprilike 20 % lakih, 40 % srednjih, 40 % teških – ali po gornjoj letvici, ne po letvici povremenog navijača.
-- Opći ukus ekipe je u dokumentu **Profil pitanja** (claude/profil-pitanja.md): najbolje prolazi razdoblje
-  otprilike 1994.–2015., balkanske veze gdje su prirodne, igrači barem srednje poznati.
+- Opći ukus ekipe je u dokumentu **Profil pitanja** (claude/profil-pitanja.md): balkanske veze gdje su prirodne,
+  igrači barem srednje poznati. Za igre vrijede sva razdoblja do danas (gore).
 - Težinu koju upišeš aplikacija koristi samo kao početnu. AI je sam procijeni čim stigne (`rating`, ne diraj ga),
   a onda je odgovori igrača sami ispravljaju. Igrači dobivaju sadržaj oko svoje razine.
 
@@ -79,7 +79,7 @@ Igrač dobije 4 nogometna događaja i slaže ih od najstarijeg prema najnovijem.
 **Pravila:**
 - Opis kratak (do ~70 znakova), jednoznačan i bez godine u tekstu.
 - Raznolikost: finala manjih natjecanja, transferi, debiji, smjene trenera, rekordi, SP/EP kvalifikacije, HNL, BiH, regija.
-- Najteže je kad su događaji blizu u vremenu (isto desetljeće ili iste godine) – zato puno događaja iz 1990-ih i 2000-ih.
+- Najteže je kad su događaji blizu u vremenu (isto desetljeće ili iste godine) – zato puno događaja iz svakog desetljeća, od 1990-ih do danas.
 - Godina mora biti točna.
 
 **Težina:** 1 = ~70 % ekipe zna godinu otprilike, 2 = ~50 %, 3 = 15–30 % (događaj je poznat, ali ga je teško smjestiti u godinu).

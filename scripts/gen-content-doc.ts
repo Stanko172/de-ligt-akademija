@@ -32,8 +32,8 @@ ${EXPERT_BAR.banned.map((r) => `- ${r}`).join('\n')}
 ${EXPERT_BAR.focus.map((r) => `- ${r}`).join('\n')}
 
 - ${EXPERT_BAR.mix}
-- Opći ukus ekipe je u dokumentu **Profil pitanja** (claude/profil-pitanja.md): najbolje prolazi razdoblje
-  otprilike 1994.–2015., balkanske veze gdje su prirodne, igrači barem srednje poznati.
+- Opći ukus ekipe je u dokumentu **Profil pitanja** (claude/profil-pitanja.md): balkanske veze gdje su prirodne,
+  igrači barem srednje poznati. Za igre vrijede sva razdoblja do danas (gore).
 - Težinu koju upišeš aplikacija koristi samo kao početnu. AI je sam procijeni čim stigne (\`rating\`, ne diraj ga),
   a onda je odgovori igrača sami ispravljaju. Igrači dobivaju sadržaj oko svoje razine.
 
