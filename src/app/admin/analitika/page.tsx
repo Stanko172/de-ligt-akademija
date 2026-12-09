@@ -82,9 +82,9 @@ export default async function Analitika({ searchParams }: { searchParams: Promis
       />
 
       <div className="flex flex-wrap items-center gap-3">
-        <div role="tablist" aria-label="Razdoblje" className="segmented">
+        <div role="tablist" aria-label="Razdoblje" className="segmented w-fit">
           {PERIODS.map((p) => (
-            <Link key={p} href={href({ dana: p })} role="tab" aria-selected={p === days}>{p} dana</Link>
+            <Link key={p} href={href({ dana: p })} role="tab" aria-selected={p === days} className="segment">{p} dana</Link>
           ))}
         </div>
         <Link href={href({ demo: !demo })} className="text-[14px] text-muted hover:text-text">
