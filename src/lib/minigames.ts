@@ -29,7 +29,7 @@ export const HOL_CATS: Record<string, { title: string; unit: string; more: strin
   osnovan: { title: 'Godina osnutka kluba', unit: 'osnovan', more: 'Kasnije', less: 'Ranije' },
 };
 
-type Item = { id: number; payload: Record<string, unknown> };
+type Item = { id: number; payload: Record<string, unknown>; difficulty?: number };
 
 function shuffle<T>(a: T[]) {
   const b = [...a];
@@ -41,7 +41,7 @@ function shuffle<T>(a: T[]) {
 }
 
 async function items(game: MiniGame): Promise<Item[]> {
-  const { data } = await db().from('game_items').select('id,payload').eq('game', game).eq('status', 'active').order('id');
+  const { data } = await db().from('game_items').select('id,payload,difficulty').eq('game', game).eq('status', 'active').order('id');
   return (data ?? []) as Item[];
 }
 
@@ -55,7 +55,11 @@ export async function pickMiniContent(game: MiniGame, forDuel = false): Promise<
   const all = await items(game);
   if (game === 'visanize') {
     // jedna kategorija po igri, nasumičan niz
-    const cats = [...new Set(all.map((i) => i.payload.cat as string))];
+    // samo kategorije s dovoljno pojmova
+    const counts = new Map<string, number>();
+    for (const i of all) counts.set(i.payload.cat as string, (counts.get(i.payload.cat as string) ?? 0) + 1);
+    const cats = [...counts.entries()].filter(([, n]) => n >= 8).map(([c]) => c);
+    if (!cats.length) return [];
     const cat = cats[Math.floor(Math.random() * cats.length)];
     // izbjegni dva ista broja zaredom (inače je „jednako” prečesto i dosadno)
     const pool = shuffle(all.filter((i) => i.payload.cat === cat));
@@ -81,17 +85,45 @@ export async function pickMiniContent(game: MiniGame, forDuel = false): Promise<
       if (round.length < ORDER_SIZE) break;
       rounds.push(round.map((x) => x.id));
     }
-    return rounds.flat();
+    // od lakših rundi prema težima
+    const dOf = new Map(all.map((i) => [i.id, i.difficulty ?? 2]));
+    const avg = (r: number[]) => r.reduce((a, id) => a + (dOf.get(id) ?? 2), 0) / r.length;
+    return rounds.sort((a, b) => avg(a) - avg(b)).flat();
   }
-  if (game === 'uljez') return shuffle(all).map((i) => i.id).slice(0, ODD_ROUNDS);
+  if (game === 'uljez') {
+    // mješavina 3 lake · 4 srednje · 3 teške (koliko ima), poredano od lakših prema težima
+    const by = (d: number) => shuffle(all.filter((i) => (i.difficulty ?? 2) === d));
+    const plan: [number, number][] = [[1, 3], [2, 4], [3, 3]];
+    const picked: Item[] = plan.flatMap(([d, n]) => by(d).slice(0, n));
+    const rest = shuffle(all.filter((i) => !picked.includes(i)));
+    const ten = [...picked, ...rest].slice(0, ODD_ROUNDS);
+    return ten.sort((a, b) => (a.difficulty ?? 2) - (b.difficulty ?? 2)).map((i) => i.id);
+  }
   if (game === 'bingo') return bingoBoard(all);
   // veze: ista slagalica za sve taj dan; dvoboj dobiva neku drugu (da je nitko nije već riješio danas)
   if (!all.length) return [];
-  const dayNo = Math.floor(new Date(`${localDay()}T00:00:00Z`).getTime() / 86400000);
-  const today = all[dayNo % all.length].id;
+  const today = await vezeDay(all);
   if (!forDuel || all.length < 2) return [today];
   const others = all.filter((i) => i.id !== today);
   return [others[Math.floor(Math.random() * others.length)].id];
+}
+
+/**
+ * Slagalica dana se zapiše prvi put kad je netko zatraži, pa ostaje ista cijeli dan
+ * i kad se dodaju nove. Bira se ona koja se najduže nije igrala kao slagalica dana.
+ */
+async function vezeDay(all: Item[]): Promise<number> {
+  const key = `veze:${localDay()}`;
+  const read = async () => (await db().from('app_secrets').select('value').eq('key', key).maybeSingle()).data?.value as string | undefined;
+  const have = await read();
+  if (have && all.some((i) => i.id === Number(have))) return Number(have);
+  const { data: past } = await db().from('app_secrets').select('key,value').like('key', 'veze:%').order('key', { ascending: false }).limit(400);
+  const lastUsed = new Map<number, string>();
+  for (const p of past ?? []) if (!lastUsed.has(Number(p.value))) lastUsed.set(Number(p.value), p.key as string);
+  const fresh = all.filter((i) => !lastUsed.has(i.id));
+  const pick = fresh.length ? fresh[0] : [...all].sort((a, b) => (lastUsed.get(a.id) ?? '').localeCompare(lastUsed.get(b.id) ?? ''))[0];
+  await db().from('app_secrets').upsert({ key, value: String(pick.id) }, { onConflict: 'key', ignoreDuplicates: true });
+  return Number((await read()) ?? pick.id);
 }
 
 /** Puzzle "Veze" za danas (za prikaz na Kvizu). */
@@ -132,14 +164,15 @@ export async function holView(userId: string, runId: number) {
   const a = map.get(run.question_ids[i]);
   const b = map.get(run.question_ids[i + 1]);
   const cat = (a?.cat as string) ?? 'lp';
+  const meta = HOL_CATS[cat] ?? { title: (a?.title as string) ?? cat, unit: (a?.unit as string) ?? '', more: (a?.more as string) ?? 'Više', less: (a?.less as string) ?? 'Manje' };
   const history = (run.answers as unknown as { a: string; b: string; av: number; bv: number; ok: boolean; late?: boolean }[]) ?? [];
-  if (run.finished_at || !a || !b) return { done: true as const, score: run.score, cat, meta: HOL_CATS[cat], history, duelId: run.duel_id };
+  if (run.finished_at || !a || !b) return { done: true as const, score: run.score, cat, meta, history, duelId: run.duel_id };
   if (!run.q_started_at) run = await startClock(run);
   return {
     done: false as const,
     index: i,
     cat,
-    meta: HOL_CATS[cat],
+    meta,
     a: { label: a.label as string, value: a.value as number },
     b: { label: b.label as string },
     score: run.score,

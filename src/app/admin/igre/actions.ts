@@ -1,0 +1,85 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { requireAdmin } from '@/lib/auth';
+import { CONTENT, isContentGame, keyOf, parseImport, DIFF_LABEL, type ContentGame } from '@/lib/game-content';
+import { createAdminClient } from '@/lib/supabase/admin';
+
+export type ImportResult = { ok?: string; error?: string; bad?: { i: number; why: string }[]; dup?: number[] };
+
+async function existingKeys(game: ContentGame) {
+  const { data } = await createAdminClient().from('game_items').select('payload').eq('game', game).limit(5000);
+  return new Set((data ?? []).map((r) => keyOf(game, r.payload as Record<string, unknown>)).filter(Boolean));
+}
+
+function done(game: string) {
+  revalidatePath('/admin/igre');
+  revalidatePath(`/admin/igre/${game}`);
+}
+
+/** Uvoz zalijepljenog JSON-a (iz Claude chata). Provjera je ista kao u pregledu. */
+export async function importItems(game: string, text: string, publish: boolean): Promise<ImportResult> {
+  await requireAdmin();
+  if (!isContentGame(game)) return { error: 'Nepoznata igra.' };
+  const r = parseImport(game, text, await existingKeys(game));
+  if ('error' in r) return { error: r.error };
+  if (!r.ok.length) return { error: 'Nema novih ispravnih zapisa.', bad: r.bad, dup: r.dup };
+  const rows = r.ok.map((x) => ({ game, payload: x.payload, difficulty: x.difficulty, status: publish ? 'active' : 'draft', source: 'claude' }));
+  const { error } = await createAdminClient().from('game_items').insert(rows);
+  if (error) return { error: `Spremanje nije uspjelo: ${error.message}` };
+  done(game);
+  return { ok: `Uvezeno ${rows.length}${publish ? ' i objavljeno' : ' kao skice'}.`, bad: r.bad, dup: r.dup };
+}
+
+/** AI ovdje u adminu generira nove zapise; spremaju se kao skice za pregled. */
+export async function generateItems(game: string, count: number, diff: number, theme: string): Promise<ImportResult> {
+  await requireAdmin();
+  if (!isContentGame(game)) return { error: 'Nepoznata igra.' };
+  const { askJson, MODELS } = await import('@/lib/ai');
+  const { claudeBrief } = await import('@/lib/game-content');
+  const admin = createAdminClient();
+  const { data: rows } = await admin.from('game_items').select('payload').eq('game', game).limit(5000);
+  const spec = CONTENT[game];
+  const existing = (rows ?? []).map((r) => spec.preview(r.payload as Record<string, unknown>).title);
+  const n = Math.min(25, Math.max(1, Math.round(count) || 10));
+  try {
+    const out = await askJson<{ items: unknown[] }>({
+      model: MODELS.extract,
+      maxTokens: 12000,
+      thinking: 'on',
+      schema: { type: 'object', additionalProperties: false, required: ['items'], properties: { items: { type: 'array', items: spec.schema } } },
+      system: 'Ti si urednik nogometnog kviza. Pišeš samo činjenično točan sadržaj; ono u što nisi siguran izostaviš.',
+      content: claudeBrief(game, { count: n, diff: diff >= 1 && diff <= 3 ? diff : undefined, theme: theme.trim().slice(0, 120) || undefined, existing }).replace('Vrati SAMO JSON niz zapisa, bez ikakvog drugog teksta.', 'Vrati zapise u polju "items".'),
+    });
+    const r = parseImport(game, JSON.stringify(out.items ?? []), await existingKeys(game));
+    if ('error' in r) return { error: r.error };
+    if (!r.ok.length) return { error: 'AI nije vratio nijedan novi ispravan zapis.', bad: r.bad, dup: r.dup };
+    await admin.from('game_items').insert(r.ok.map((x) => ({ game, payload: x.payload, difficulty: x.difficulty, status: 'draft', source: 'ai' })));
+    done(game);
+    return { ok: `AI je dodao ${r.ok.length} skica${diff ? ` (${DIFF_LABEL[diff]})` : ''}. Pregledaj ih i objavi.`, bad: r.bad, dup: r.dup };
+  } catch (e) {
+    return { error: `AI nije uspio: ${e instanceof Error ? e.message : 'greška'}` };
+  }
+}
+
+export async function setItemStatus(game: string, ids: number[], status: 'active' | 'archived' | 'draft') {
+  await requireAdmin();
+  if (!ids.length) return;
+  await createAdminClient().from('game_items').update({ status }).in('id', ids.slice(0, 1000));
+  done(game);
+}
+
+export async function setItemDifficulty(game: string, id: number, difficulty: number) {
+  await requireAdmin();
+  if (![1, 2, 3].includes(difficulty)) return;
+  await createAdminClient().from('game_items').update({ difficulty }).eq('id', id);
+  done(game);
+}
+
+/** Skice koje ne želiš – briše ih (samo skice; objavljeno se arhivira, jer ga igre možda koriste). */
+export async function deleteDrafts(game: string, ids: number[]) {
+  await requireAdmin();
+  if (!ids.length) return;
+  await createAdminClient().from('game_items').delete().in('id', ids.slice(0, 1000)).eq('status', 'draft');
+  done(game);
+}

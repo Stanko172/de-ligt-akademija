@@ -28,7 +28,7 @@ export default async function Zadaci() {
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader title="Zadaci za 60 sekundi" description="Igrač u 60 sekundi nabraja pojmove. AI provjerava odgovore jednim pozivom po igri i pamti ih, pa svaki zadatak s vremenom postaje besplatan." actions={<GenerateTasks />} />
+      <PageHeader back={{ href: "/admin/igre", label: "Sadržaj igara" }} title="Zadaci za 60 sekundi" description="Igrač u 60 sekundi nabraja pojmove. AI provjerava odgovore jednim pozivom po igri i pamti ih, pa svaki zadatak s vremenom postaje besplatan." actions={<GenerateTasks />} />
       <section className="flex flex-col gap-3">
         <SectionTitle>Novi zadatak</SectionTitle>
         <AddTask />

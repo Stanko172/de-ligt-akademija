@@ -27,7 +27,7 @@ const GROUPS: { title?: string; items: Item[] }[] = [
     title: 'Ekipa',
     items: [
       { href: '/admin/ekipe', label: 'Ekipe', icon: 'calendar' },
-      { href: '/admin/zadaci', label: 'Zadaci za igre', icon: 'spark' },
+      { href: '/admin/igre', label: 'Sadržaj igara', icon: 'spark' },
       { href: '/admin/clanovi', label: 'Članovi', icon: 'users' },
     ],
   },
