@@ -72,7 +72,12 @@ export async function setItemStatus(game: string, ids: number[], status: 'active
 export async function setItemDifficulty(game: string, id: number, difficulty: number) {
   await requireAdmin();
   if (![1, 2, 3].includes(difficulty)) return;
-  await createAdminClient().from('game_items').update({ difficulty }).eq('id', id);
+  const db = createAdminClient();
+  // ručna oznaka mijenja i početnu težinu, dok je igrači nisu dovoljno „izmjerili”
+  const { data } = await db.from('game_items').select('rating_n').eq('id', id).maybeSingle();
+  const patch: Record<string, unknown> = { difficulty };
+  if ((data?.rating_n ?? 0) < 8) patch.rating = 950 + (difficulty - 2) * 150 + (difficulty === 3 ? 100 : 0);
+  await db.from('game_items').update(patch).eq('id', id);
   done(game);
 }
 
@@ -82,4 +87,18 @@ export async function deleteDrafts(game: string, ids: number[]) {
   if (!ids.length) return;
   await createAdminClient().from('game_items').delete().in('id', ids.slice(0, 1000)).eq('status', 'draft');
   done(game);
+}
+
+/** Jedna serija AI procjene težine (gumb u adminu poziva dok ne ostane ništa). */
+export async function calibrateStep(): Promise<{ done: number; left: { questions: number; items: number }; error?: string }> {
+  await requireAdmin();
+  const { calibrateBatch, pendingCalibration } = await import('@/lib/calibrate');
+  try {
+    const r = await calibrateBatch();
+    const left = await pendingCalibration();
+    if (!r.done) { revalidatePath('/admin/igre'); revalidatePath('/admin/pitanja'); }
+    return { done: r.done, left };
+  } catch (e) {
+    return { done: 0, left: await pendingCalibration(), error: e instanceof Error ? e.message : 'greška' };
+  }
 }

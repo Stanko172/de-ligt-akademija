@@ -1,4 +1,5 @@
 import 'server-only';
+import { domainOf, pickRamp, questionPrior, rate, targetSkill, verdictY } from './skill';
 import { normalize } from './answers';
 import { notify } from './push';
 import { eloDeltas, RATED_PER_PAIR_PER_DAY } from './rating';
@@ -70,19 +71,20 @@ function shuffle<T>(a: T[]) {
   return b;
 }
 
-/** Kratka pitanja za penale: ABC, otvorena, slike i tragovi srednje težine. */
-async function penaltyQuestions() {
+/** Kratka pitanja za penale (ABC, otvorena, slike, tragovi) oko razine oba igrača, od lakšeg prema težem. */
+async function penaltyQuestions(level: number) {
   const { data } = await db()
     .from('questions')
-    .select('id')
+    .select('id,rating,difficulty')
     .eq('status', 'active')
     .in('format', ['ABC', 'Otvoreno', 'Slika', 'Tragovi'])
-    .gte('difficulty', 2)
-    .lte('difficulty', 4)
     .or('quality.is.null,quality->>verdict.neq.sumnjivo')
-    .limit(2000);
-  const ids = shuffle((data ?? []).map((r) => r.id as number)).slice(0, PENALTIES + SUDDEN);
-  return { main: ids.slice(0, PENALTIES), sudden: ids.slice(PENALTIES) };
+    .limit(3000);
+  const pool = (data ?? []).map((r) => ({ id: r.id as number, rating: (r.rating as number | null) ?? questionPrior(r.difficulty as number) }));
+  const main = pickRamp(pool, level, PENALTIES, { below: 150, above: 150 });
+  const rest = pool.filter((q) => !main.includes(q));
+  const sudden = pickRamp(rest, level + 100, SUDDEN, { below: 50, above: 150 });
+  return { main: main.map((q) => q.id), sudden: sudden.map((q) => q.id) };
 }
 
 export async function aiGamesToday(userId: string) {
@@ -100,11 +102,11 @@ export async function createDuel(userId: string, kind: Kind, opponent: string | 
       if ((await chainGamesToday(userId)) >= CHAIN_PER_DAY) return { error: `Danas si već odigrao ${CHAIN_PER_DAY} Lanaca (AI provjere). Nove sutra – ostale igre su neograničene.` };
     }
     const { pickContent } = await import('./solo');
-    const ids = await pickContent(kind, true);
+    const ids = await pickContent(kind, true, await targetSkill(domainOf(kind), userId, opts.solo ? null : opponent));
     if (!ids.length) return { error: 'Nema dovoljno sadržaja za ovu igru.' };
     row.question_ids = ids;
   } else if (kind === 'penali') {
-    const { main, sudden } = await penaltyQuestions();
+    const { main, sudden } = await penaltyQuestions(await targetSkill('quiz', userId, opponent));
     if (main.length < PENALTIES) return { error: 'Nema dovoljno pitanja.' };
     row.question_ids = main;
     row.sudden_ids = sudden;
@@ -244,6 +246,7 @@ export async function answerDuelQuestion(userId: string, duelId: number, index: 
   // isti sat (q_started_at) = isto pitanje; drugi klik ili drugi tab ne broji se dvaput
   const { data: upd } = await db().from('duel_plays').update(patch).eq('duel_id', duelId).eq('user_id', userId).eq('q_started_at', p.q_started_at).select('duel_id');
   if (!upd?.length) return null;
+  await rate(userId, 'quiz', 'q', q.id, verdictY(g.verdict));
   if (finishedStage) await resolveDuel(duelId);
   return { verdict: g.verdict, points: goal, score: (patch.score as number) ?? p.score, reason: 'reason' in g ? g.reason : undefined, byAi: g.byAi, listHits: 'listHits' in g ? g.listHits : undefined, question: q, finished: finishedStage, timedOut };
 }

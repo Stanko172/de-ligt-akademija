@@ -4,7 +4,7 @@ import { notify } from '@/lib/push';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 /** Navečer: podsjetnik na dnevni kviz onima koji ga danas još nisu odigrali (samo ako su to uključili). */
 export async function GET(req: Request) {
@@ -14,9 +14,15 @@ export async function GET(req: Request) {
   }
   const admin = createAdminClient();
   const today = localDay();
+  // usput: AI procjena težine za novi sadržaj (npr. ono što je Claude dodao preko dana)
+  let calibrated = 0;
+  try {
+    const { calibrateBatch } = await import('@/lib/calibrate');
+    for (let i = 0; i < 6; i++) { const r = await calibrateBatch(); calibrated += r.done; if (!r.done) break; }
+  } catch (e) { console.error('kalibracija', e); }
   const { data: subs } = await admin.from('push_subscriptions').select('user_id');
   const ids = [...new Set((subs ?? []).map((s) => s.user_id))];
-  if (!ids.length) return NextResponse.json({ sent: 0 });
+  if (!ids.length) return NextResponse.json({ sent: 0, calibrated });
   const since = new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10);
   const [{ data: people }, { data: plays }] = await Promise.all([
     admin.from('profiles').select('id,notify').in('id', ids),
@@ -35,5 +41,5 @@ export async function GET(req: Request) {
     if (!msg) continue;
     if (await notify(p.id, msg.kind, today, { title: msg.title, body: msg.body, url: '/igraj/dnevni' })) sent++;
   }
-  return NextResponse.json({ sent });
+  return NextResponse.json({ sent, calibrated });
 }

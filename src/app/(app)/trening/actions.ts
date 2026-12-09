@@ -1,6 +1,7 @@
 'use server';
 
 import { getMe } from '@/lib/auth';
+import { rate } from '@/lib/skill';
 import { normalize } from '@/lib/answers';
 import { listVerdict, localCheck, type Verdict } from '@/lib/check';
 import { QUESTION_FIELDS, type Question } from '@/lib/data';
@@ -123,6 +124,8 @@ export async function recordResult(input: {
     }),
   ]);
   if (error) throw new Error(error.message);
+  // razina igrača i težina pitanja (samo prvi put za ovo pitanje)
+  await rate(uid, 'quiz', 'q', input.questionId, input.result === 'znao' ? 1 : input.result === 'napola' ? 0.5 : 0);
   // XP za točan odgovor u treningu (dnevni strop), isto pitanje isti dan samo jednom
   if (input.result === 'znao') await awardXp(uid, 'training', 2, `${input.questionId}:${new Date().toISOString().slice(0, 10)}`, me.profile.team_id);
   return { learnedNow: !prev?.learned_at && !!next.learned_at };

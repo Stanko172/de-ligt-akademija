@@ -4,6 +4,7 @@ import { finishRun, getRun, type Run } from './solo';
 import { GRACE_MS } from './grade';
 import { createAdminClient } from './supabase/admin';
 import { normalize } from './answers';
+import { BASE_SKILL, itemPrior, pickRamp, rate } from './skill';
 import { BINGO_CATS, BINGO_CELLS, BINGO_DECK, BINGO_MS, bingoTags } from './bingo';
 
 /**
@@ -29,7 +30,7 @@ export const HOL_CATS: Record<string, { title: string; unit: string; more: strin
   osnovan: { title: 'Godina osnutka kluba', unit: 'osnovan', more: 'Kasnije', less: 'Ranije' },
 };
 
-type Item = { id: number; payload: Record<string, unknown>; difficulty?: number };
+type Item = { id: number; payload: Record<string, unknown>; difficulty?: number; rating: number };
 
 function shuffle<T>(a: T[]) {
   const b = [...a];
@@ -41,8 +42,8 @@ function shuffle<T>(a: T[]) {
 }
 
 async function items(game: MiniGame): Promise<Item[]> {
-  const { data } = await db().from('game_items').select('id,payload,difficulty').eq('game', game).eq('status', 'active').order('id');
-  return (data ?? []) as Item[];
+  const { data } = await db().from('game_items').select('id,payload,difficulty,rating').eq('game', game).eq('status', 'active').order('id');
+  return (data ?? []).map((r) => ({ ...r, rating: (r.rating as number | null) ?? itemPrior(r.difficulty as number) })) as Item[];
 }
 
 async function itemsById(ids: number[]): Promise<Map<number, Record<string, unknown>>> {
@@ -50,62 +51,53 @@ async function itemsById(ids: number[]): Promise<Map<number, Record<string, unkn
   return new Map((data ?? []).map((r) => [r.id as number, r.payload as Record<string, unknown>]));
 }
 
-export async function pickMiniContent(game: MiniGame, forDuel = false): Promise<number[]> {
-  if (game === 'lanac') return chainPuzzles(await items('lanac'));
+export async function pickMiniContent(game: MiniGame, forDuel = false, level = BASE_SKILL): Promise<number[]> {
+  if (game === 'lanac') return chainPuzzles(await items('lanac'), level);
   const all = await items(game);
   if (game === 'visanize') {
-    // jedna kategorija po igri, nasumičan niz
-    // samo kategorije s dovoljno pojmova
+    // jedna kategorija po igri (samo one s dovoljno pojmova)
     const counts = new Map<string, number>();
     for (const i of all) counts.set(i.payload.cat as string, (counts.get(i.payload.cat as string) ?? 0) + 1);
     const cats = [...counts.entries()].filter(([, n]) => n >= 8).map(([c]) => c);
     if (!cats.length) return [];
     const cat = cats[Math.floor(Math.random() * cats.length)];
-    // izbjegni dva ista broja zaredom (inače je „jednako” prečesto i dosadno)
+    // niz u kojem su parovi sve bliži (teži): rampa težine para od (razina − 250) do (razina + 300)
     const pool = shuffle(all.filter((i) => i.payload.cat === cat));
-    const seq: Item[] = [];
-    while (pool.length) {
-      const prev = seq[seq.length - 1]?.payload.value;
-      const k = pool.findIndex((i) => i.payload.value !== prev);
-      seq.push(pool.splice(k >= 0 ? k : 0, 1)[0]);
+    const seq: Item[] = [pool.shift()!];
+    const n = pool.length;
+    for (let k = 0; pool.length; k++) {
+      const t = level - 250 + (550 * k) / Math.max(1, n - 1);
+      const prev = seq[seq.length - 1].payload.value as number;
+      const scored = pool.map((it, idx) => ({ idx, d: Math.abs(pairRating(prev, it.payload.value as number, cat) - t) + (it.payload.value === prev ? 400 : 0) }));
+      scored.sort((a, b) => a.d - b.d);
+      const pickIdx = scored[Math.floor(Math.random() * Math.min(3, scored.length))].idx;
+      seq.push(pool.splice(pickIdx, 1)[0]);
     }
     return seq.map((i) => i.id).slice(0, 40);
   }
   if (game === 'redoslijed') {
-    // 5 rundi po 4 događaja; u rundi su godine različite
-    const pool = shuffle(all);
-    const rounds: number[][] = [];
+    // 20 događaja oko razine (od lakših prema težima), složeni u 5 rundi s različitim godinama
+    const picked = pickRamp(all, level, Math.min(all.length, ORDER_ROUNDS * ORDER_SIZE + 6), { below: 200, above: 250 });
+    const rounds: Item[][] = [];
+    const left = [...picked];
     for (let r = 0; r < ORDER_ROUNDS; r++) {
       const round: Item[] = [];
-      for (const it of pool) {
-        if (round.length === ORDER_SIZE) break;
-        if (rounds.flat().includes(it.id) || round.some((x) => x.payload.year === it.payload.year)) continue;
-        round.push(it);
+      for (let k = 0; k < left.length && round.length < ORDER_SIZE; ) {
+        if (round.some((x) => x.payload.year === left[k].payload.year)) { k++; continue; }
+        round.push(left.splice(k, 1)[0]);
       }
       if (round.length < ORDER_SIZE) break;
-      rounds.push(round.map((x) => x.id));
+      rounds.push(round);
     }
-    // od lakših rundi prema težima
-    const dOf = new Map(all.map((i) => [i.id, i.difficulty ?? 2]));
-    const avg = (r: number[]) => r.reduce((a, id) => a + (dOf.get(id) ?? 2), 0) / r.length;
-    return rounds.sort((a, b) => avg(a) - avg(b)).flat();
+    return rounds.flat().map((i) => i.id);
   }
-  if (game === 'uljez') {
-    // mješavina 3 lake · 4 srednje · 3 teške (koliko ima), poredano od lakših prema težima
-    const by = (d: number) => shuffle(all.filter((i) => (i.difficulty ?? 2) === d));
-    const plan: [number, number][] = [[1, 3], [2, 4], [3, 3]];
-    const picked: Item[] = plan.flatMap(([d, n]) => by(d).slice(0, n));
-    const rest = shuffle(all.filter((i) => !picked.includes(i)));
-    const ten = [...picked, ...rest].slice(0, ODD_ROUNDS);
-    return ten.sort((a, b) => (a.difficulty ?? 2) - (b.difficulty ?? 2)).map((i) => i.id);
-  }
-  if (game === 'bingo') return bingoBoard(all);
+  if (game === 'uljez') return pickRamp(all, level, ODD_ROUNDS, { below: 200, above: 200 }).map((i) => i.id);
+  if (game === 'bingo') return bingoBoard(all, level);
   // veze: ista slagalica za sve taj dan; dvoboj dobiva neku drugu (da je nitko nije već riješio danas)
   if (!all.length) return [];
   const today = await vezeDay(all);
   if (!forDuel || all.length < 2) return [today];
-  const others = all.filter((i) => i.id !== today);
-  return [others[Math.floor(Math.random() * others.length)].id];
+  return pickRamp(all.filter((i) => i.id !== today), level, 1, { spread: 4 }).map((i) => i.id);
 }
 
 /**
@@ -120,8 +112,9 @@ async function vezeDay(all: Item[]): Promise<number> {
   const { data: past } = await db().from('app_secrets').select('key,value').like('key', 'veze:%').order('key', { ascending: false }).limit(400);
   const lastUsed = new Map<number, string>();
   for (const p of past ?? []) if (!lastUsed.has(Number(p.value))) lastUsed.set(Number(p.value), p.key as string);
-  const fresh = all.filter((i) => !lastUsed.has(i.id));
-  const pick = fresh.length ? fresh[0] : [...all].sort((a, b) => (lastUsed.get(a.id) ?? '').localeCompare(lastUsed.get(b.id) ?? ''))[0];
+  // slagalica dana je za sve ista: neka bude oko razine tipičnog igrača (malo teže), od onih koje se još nisu igrale
+  const fresh = all.filter((i) => !lastUsed.has(i.id)).sort((a, b) => Math.abs(a.rating - (BASE_SKILL + 50)) - Math.abs(b.rating - (BASE_SKILL + 50)));
+  const pick = fresh.length ? fresh[Math.floor(Math.random() * Math.min(3, fresh.length))] : [...all].sort((a, b) => (lastUsed.get(a.id) ?? '').localeCompare(lastUsed.get(b.id) ?? ''))[0];
   await db().from('app_secrets').upsert({ key, value: String(pick.id) }, { onConflict: 'key', ignoreDuplicates: true });
   return Number((await read()) ?? pick.id);
 }
@@ -155,6 +148,14 @@ async function finish(run: Run, score: number, patch: Record<string, unknown>) {
 }
 
 // ───────────────────────── Viša ili niža ─────────────────────────
+
+/** Težina para: što su brojevi bliži, to teže (jednaki se priznaju, pa su laki). */
+export function pairRating(a: number, b: number, cat?: string) {
+  if (a === b) return 800;
+  const years = cat === 'osnovan' || (a > 1800 && a < 2100 && b > 1800 && b < 2100);
+  const c = years ? 1 - Math.min(1, Math.abs(a - b) / 40) : 1 - Math.abs(a - b) / Math.max(Math.abs(a), Math.abs(b), 1);
+  return 800 + 550 * Math.max(0, Math.min(1, c));
+}
 
 export async function holView(userId: string, runId: number) {
   let run = await runFor(userId, runId, 'visanize');
@@ -193,6 +194,7 @@ export async function holGuess(userId: string, runId: number, index: number, gue
   const late = Date.now() - new Date(run.q_started_at).getTime() > HOL_MS + GRACE_MS;
   const ok = !late && guess !== 'isteklo' && (bv === av || (guess === 'vise' ? bv > av : bv < av));
   const answers = [...(run.answers as unknown[]), { a: a.label, b: b.label, av, bv, ok, late: late || guess === 'isteklo' }];
+  await rate(userId, 'visanize', 'g', null, ok ? 1 : 0, pairRating(av, bv, a.cat as string));
   const score = run.score + (ok ? 1 : 0);
   const last = index + 2 >= run.question_ids.length;
   if (!ok || last) {
@@ -228,6 +230,7 @@ export async function orderSubmit(userId: string, runId: number, round: number, 
   const correct = [...ids].sort((x, y) => (map.get(x)!.year as number) - (map.get(y)!.year as number));
   const clean = order.filter((id) => ids.includes(id)).slice(0, ORDER_SIZE);
   const points = late || clean.length !== ORDER_SIZE ? 0 : clean.filter((id, i) => id === correct[i]).length;
+  await Promise.all(ids.map((id) => rate(userId, 'redoslijed', 'g', id, !late && clean.indexOf(id) === correct.indexOf(id) ? 1 : 0)));
   const solution = correct.map((id) => ({ id, label: map.get(id)!.label as string, year: map.get(id)!.year as number }));
   const answers = [...(run.answers as unknown[]), { points, items: solution }];
   const score = run.score + points;
@@ -270,6 +273,7 @@ export async function oddPick(userId: string, runId: number, index: number, pick
   const perm = oddPerm(run.id, index, (it.options as string[]).length);
   const shownOdd = perm.indexOf(it.odd as number);
   const ok = !late && pick === shownOdd;
+  await rate(userId, 'uljez', 'g', run.question_ids[index], ok ? 1 : 0);
   const answers = [...(run.answers as unknown[]), { ok, pick }];
   const score = run.score + (ok ? 1 : 0);
   const finished = index + 1 >= run.question_ids.length;
@@ -347,6 +351,7 @@ export async function vezeTry(userId: string, runId: number, picks: string[]) {
   const ms = run.q_started_at ? Date.now() - new Date(run.q_started_at).getTime() : null;
   const state = { solved, mistakes, tries, ms: finished ? ms : undefined };
   if (finished) {
+    await rate(userId, 'veze', 'g', run.question_ids[0], score / 400);
     const record = await finish(run, score, { state, answers: tries.map((t) => ({ t })) });
     const v = await vezeView(userId, runId);
     return { ...v, hit: gi >= 0, oneAway, record };
@@ -371,7 +376,7 @@ export async function vezeDaily(userId: string) {
 
 const tagsOf = (p: Record<string, unknown> | undefined) => bingoTags(p);
 
-function bingoBoard(all: Item[]): number[] {
+function bingoBoard(all: Item[], level = BASE_SKILL): number[] {
   const fits = (it: Item, ci: number) => tagsOf(it.payload).includes(BINGO_CATS[ci].key);
   const ok = BINGO_CATS.map((_, ci) => all.filter((it) => fits(it, ci)).length >= 4);
   const pick = (group: string, n: number) => shuffle(BINGO_CATS.map((c, i) => ({ c, i })).filter((x) => x.c.group === group && ok[x.i])).slice(0, n).map((x) => x.i);
@@ -380,7 +385,8 @@ function bingoBoard(all: Item[]): number[] {
     if (cells.length !== BINGO_CELLS) continue;
     // svako polje mora imati svog igrača u špilu (sparivanje, Kuhn)
     const owner = new Map<number, number>(); // id igrača → polje
-    const order = shuffle(all);
+    // igrači oko razine imaju prednost (poznatiji za početnike, manje poznati za znalce), uz malo nasumičnosti
+    const order = [...all].map((it) => ({ it, k: Math.abs(it.rating - level) + Math.random() * 250 })).sort((a, b) => a.k - b.k).map((x) => x.it);
     const tryCell = (ci: number, seen: Set<number>): boolean => {
       for (const it of order) {
         if (!fits(it, cells[ci]) || seen.has(it.id)) continue;
@@ -392,7 +398,7 @@ function bingoBoard(all: Item[]): number[] {
     };
     if (!cells.every((_, ci) => tryCell(ci, new Set()))) continue;
     const must = [...owner.keys()];
-    const extra = shuffle(all.filter((it) => !owner.has(it.id))).slice(0, BINGO_DECK - must.length).map((it) => it.id);
+    const extra = order.filter((it) => !owner.has(it.id)).slice(0, BINGO_DECK - must.length).map((it) => it.id);
     return [...cells.map((ci) => -(ci + 1)), ...shuffle([...must, ...extra])];
   }
   return [];
@@ -470,6 +476,10 @@ export async function bingoMove(userId: string, runId: number, pos: number, cell
   const score = bingoScore(count, deck.length - next);
   const state = { cells: filled, wild, misses, last };
   if (count >= BINGO_CELLS || next >= deck.length) {
+    // težina ploče = prosjek igrača u špilu (poznatiji = lakše)
+    const { data: dr } = await db().from('game_items').select('rating,difficulty').in('id', deck);
+    const avg = (dr ?? []).reduce((a, r) => a + (r.rating ?? itemPrior(r.difficulty)), 0) / Math.max(1, dr?.length ?? 1);
+    await rate(userId, 'bingo', 'g', null, count / BINGO_CELLS, avg);
     const record = await finish(run, score, { state, current_index: next });
     return { ...(await bingoView(userId, runId))!, record };
   }
@@ -491,11 +501,8 @@ type Puzzle = { start: string; target: string; path: string[] };
 type ChainStep = { name: string; via: string };
 type ChainState = { chain?: ChainStep[]; tries?: number; results?: { points: number; path: string[]; best: string[] }[] };
 
-function chainPuzzles(all: Item[]): number[] {
-  const by = (d: number) => shuffle(all.filter((i) => (i.difficulty ?? 2) === d));
-  const picked = [by(1)[0], by(2)[0], by(3)[0] ?? by(2)[1]].filter(Boolean) as Item[];
-  const rest = shuffle(all.filter((i) => !picked.includes(i)));
-  return [...picked, ...rest].slice(0, CHAIN_ROUNDS).sort((a, b) => (a.difficulty ?? 2) - (b.difficulty ?? 2)).map((i) => i.id);
+function chainPuzzles(all: Item[], level: number): number[] {
+  return pickRamp(all, level, CHAIN_ROUNDS, { below: 150, above: 200, spread: 4 }).map((i) => i.id);
 }
 
 /** Koliko je partija Lanca igrač danas počeo (AI provjere koštaju, pa je dnevni limit). */
@@ -634,6 +641,7 @@ export async function chainMove(userId: string, runId: number, round: number, ty
   const optimal = Math.max(1, pz.path.length - 2);
   const points = solved ? Math.max(1, CHAIN_MAX - Math.max(0, steps - optimal)) : 0;
   const results = [...(st.results ?? []), { points, path: chain.map((c) => c.name), best: pz.path }];
+  await rate(userId, 'lanac', 'g', run.question_ids[round], points / CHAIN_MAX);
   const score = run.score + points;
   const rounds = Math.min(CHAIN_ROUNDS, run.question_ids.length);
   const state = { chain: [], tries: 0, results };

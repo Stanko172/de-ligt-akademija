@@ -1,4 +1,5 @@
 import 'server-only';
+import { BASE_SKILL, domainOf, pickRamp, questionPrior, rate, skillOf, verdictY } from './skill';
 import { revalidatePath } from 'next/cache';
 import { checkText } from './answers';
 import type { AnswerResult, OpenResult } from './daily-quiz';
@@ -41,24 +42,29 @@ function shuffle<T>(a: T[]) {
   return b;
 }
 
-async function activeIds(formats: string[], extra?: (q: { id: number; difficulty: number }) => boolean) {
-  const { data } = await db().from('questions').select('id,difficulty').eq('status', 'active').in('format', formats).or('quality.is.null,quality->>verdict.neq.sumnjivo').limit(3000);
-  return (data ?? []).filter((q) => !extra || extra(q)) as { id: number; difficulty: number }[];
+async function activeIds(formats: string[]) {
+  const { data } = await db().from('questions').select('id,difficulty,rating').eq('status', 'active').in('format', formats).or('quality.is.null,quality->>verdict.neq.sumnjivo').limit(3000);
+  return (data ?? []).map((q) => ({ id: q.id as number, rating: (q.rating as number | null) ?? questionPrior(q.difficulty as number) }));
 }
 
 /** Sadržaj jedne igre (isti se koristi i za dvoboj – oba igrača dobiju isto). */
-export async function pickContent(game: SoloGame, forDuel = false): Promise<number[]> {
+/**
+ * Sadržaj jedne igre (isti se koristi i za dvoboj – oba igrača dobiju isto).
+ * level = razina igrača (ili prosjek dvojice u dvoboju); sadržaj se slaže oko nje, od malo lakšeg prema težem.
+ */
+export async function pickContent(game: SoloGame, forDuel = false, level = BASE_SKILL): Promise<number[]> {
   if (game === 'prezivljavanje') {
-    // sve teže: lakša pitanja prva, pa promiješano unutar težine
+    // zagrijavanje malo ispod razine, pa brzo teže; poslije 15. pitanja sve iznad razine
     const qs = await activeIds(['ABC', 'Otvoreno', 'Slika', 'Tragovi']);
-    const by = (d: number) => shuffle(qs.filter((q) => q.difficulty === d).map((q) => q.id));
-    const ids = [...by(1), ...by(2), ...by(3), ...by(4), ...by(5)];
-    return [...ids.slice(0, 15), ...shuffle(ids.slice(15))].slice(0, 80);
+    const first = pickRamp(qs, level, 15, { below: 250, above: 150 });
+    const rest = qs.filter((q) => !first.includes(q));
+    const hard = pickRamp(rest, level + 250, 65, { below: 50, above: 250, spread: 10 }).sort((a, b) => a.rating - b.rating);
+    return [...first, ...hard].map((q) => q.id);
   }
-  if (game === 'karijera') return shuffle((await activeIds(['Karijera'])).map((q) => q.id)).slice(0, CAREERS_PER_RUN);
-  if (game === 'toplista') return shuffle((await activeIds(['Postava'])).map((q) => q.id)).slice(0, 1);
+  if (game === 'karijera') return pickRamp(await activeIds(['Karijera']), level, CAREERS_PER_RUN, { below: 100, above: 150 }).map((q) => q.id);
+  if (game === 'toplista') return pickRamp(await activeIds(['Postava']), level + 50, 1, { spread: 8 }).map((q) => q.id);
   const { pickMiniContent } = await import('./minigames');
-  return pickMiniContent(game, forDuel);
+  return pickMiniContent(game, forDuel, level);
 }
 
 export async function startSolo(userId: string, teamId: number | null, game: SoloGame, duel?: { id: number; question_ids: number[] }) {
@@ -72,7 +78,7 @@ export async function startSolo(userId: string, teamId: number | null, game: Sol
     const { data: done } = await db().from('solo_runs').select('id').eq('user_id', userId).eq('game', 'veze').is('duel_id', null).gte('started_at', since).contains('question_ids', ids).limit(1).maybeSingle();
     if (done) return { id: done.id as number };
   }
-  const ids = duel ? duel.question_ids : await pickContent(game);
+  const ids = duel ? duel.question_ids : await pickContent(game, false, await skillOf(userId, domainOf(game)));
   if (!ids.length) return { error: 'Nema dovoljno pitanja za ovu igru.' };
   const { data, error } = await db().from('solo_runs').insert({ user_id: userId, team_id: teamId, game, question_ids: ids, duel_id: duel?.id ?? null }).select('id').single();
   if (error || !data) return { error: 'Igra se nije mogla pokrenuti.' };
@@ -142,6 +148,7 @@ export async function answerSurvival(userId: string, runId: number, index: numbe
     .eq('current_index', index)
     .select('id');
   if (!upd?.length) return null;
+  await rate(userId, 'quiz', 'q', q.id, verdictY(g.verdict));
   const record = finished ? await finishRun(run, score) : false;
   return { verdict: g.verdict, points: ok ? 1 : 0, score, reason: 'reason' in g ? g.reason : undefined, byAi: g.byAi, listHits: 'listHits' in g ? g.listHits : undefined, question: q, finished, timedOut, record };
 }
@@ -219,6 +226,8 @@ export async function careerGuess(userId: string, runId: number, index: number, 
     .eq('current_index', index)
     .select('id');
   if (!upd?.length) return null;
+  // pogodak s malo otkrivenih klubova vrijedi više (znao je bolje)
+  await rate(userId, 'quiz', 'q', q.id, ok ? 0.5 + 0.5 * (points / Math.max(1, careerPoints(1, rows.length))) : 0);
   const record = finished ? await finishRun(run, score) : false;
   return { ok, points, answer: q.answer, explanation: q.explanation, allRows: rows, finished, score, record };
 }
@@ -267,6 +276,8 @@ export async function lineupFinish(userId: string, runId: number) {
   if (run && !run.finished_at) {
     const { data: upd } = await db().from('solo_runs').update({ finished_at: new Date().toISOString() }).eq('id', runId).is('finished_at', null).select('id');
     if (upd?.length) {
+      const total = (await question(run.question_ids[0]))?.lineup?.players?.length ?? 11;
+      await rate(userId, 'quiz', 'q', run.question_ids[0], run.score / Math.max(1, total));
       const record = await finishRun(run, run.score);
       const v = await lineupView(userId, runId);
       return v ? { ...v, record } : null;

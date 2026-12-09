@@ -1,13 +1,15 @@
 import 'server-only';
+import { rate, verdictY } from './skill';
 import { QUESTION_FIELDS, type Question } from './data';
 import { gradeAnswer, GRACE_MS, hideAnswers, timeLimitMs } from './grade';
 import { answerPoints, dayStreak, daysInMonth, localDay, monthStandings, prevMonth, rankDay, type Play } from './league';
 import { createAdminClient } from './supabase/admin';
+import { BASE_SKILL, questionPrior } from './skill';
 import { awardXp } from './xp-server';
 
 export const DAILY_COUNT = 7;
 
-type Lite = { id: number; format: string; kind: string | null; difficulty: number };
+type Lite = { id: number; format: string; kind: string | null; difficulty: number; rating: number | null; r: number };
 
 /** Jednostavan nasumični generator sa sjemenom – isti dan uvijek daje isti izbor (ako se dvaput računa). */
 function seeded(seed: string) {
@@ -33,12 +35,12 @@ export async function pickDailyQuestions(day: string): Promise<number[]> {
       for (let from = 0; ; from += 1000) {
         const { data } = await admin
           .from('questions')
-          .select('id,format,kind,difficulty')
+          .select('id,format,kind,difficulty,rating')
           .eq('status', 'active')
           .or('quality.is.null,quality->>verdict.neq.sumnjivo')
           .order('id')
           .range(from, from + 999);
-        out.push(...((data as Lite[]) ?? []));
+        out.push(...((data as Lite[]) ?? []).map((q) => ({ ...q, r: q.rating ?? questionPrior(q.difficulty) })));
         if (!data || data.length < 1000) return out;
       }
     })(),
@@ -59,14 +61,16 @@ export async function pickDailyQuestions(day: string): Promise<number[]> {
     kinds.add(q.kind ?? '');
   };
 
-  // redoslijed: zagrijavanje → raznolikost → teže na kraju
-  take((q) => (q.format === 'ABC' || q.format === 'Otvoreno') && q.difficulty <= 2);
-  take((q) => q.format === 'Otvoreno' && q.difficulty === 3);
-  take((q) => q.format === 'Karijera');
-  take((q) => q.format === 'Slika' || (q.format === 'Otvoreno' && q.difficulty <= 3));
-  take((q) => q.format === 'Postava');
-  take((q) => ['Tragovi', 'Nabrajanje', 'Damoklov mač', 'Asocijacija'].includes(q.format));
-  take((q) => (q.format === 'Otvoreno' || q.format === 'ABC') && q.difficulty >= 4);
+  // Dnevni kviz je isti za sve, pa ga slažemo za tipičnog igrača aplikacije (iskusni kvizaš, razina 1100):
+  // zagrijavanje malo ispod te razine → sve teže → zadnje pitanje za najbolje.
+  const near = (lo: number, hi: number) => (q: Lite) => q.r >= BASE_SKILL + lo && q.r < BASE_SKILL + hi;
+  take((q) => (q.format === 'ABC' || q.format === 'Otvoreno') && near(-200, 0)(q));
+  take((q) => q.format === 'Otvoreno' && near(-50, 100)(q));
+  take((q) => q.format === 'Karijera' && near(-100, 150)(q));
+  take((q) => (q.format === 'Slika' || q.format === 'Otvoreno') && near(0, 150)(q));
+  take((q) => q.format === 'Postava' && near(-100, 200)(q));
+  take((q) => ['Tragovi', 'Nabrajanje', 'Damoklov mač', 'Asocijacija'].includes(q.format) && near(50, 250)(q));
+  take((q) => (q.format === 'Otvoreno' || q.format === 'ABC') && q.r >= BASE_SKILL + 150);
   // ako nešto od gore nije našlo kandidata, dopuni bilo čime
   while (chosen.length < DAILY_COUNT && chosen.length < pool.length) take(() => true);
   return chosen.map((q) => q.id);
@@ -177,6 +181,7 @@ export async function answerDailyQuestion(userId: string, index: number, typed: 
     .eq('current_index', index)
     .select('day');
   if (!updated?.length) return null;
+  await rate(userId, 'quiz', 'q', q.id, verdictY(g.verdict));
   if (finished) {
     // XP: za odigran kviz (više za točne) i za niz dana zaredom
     await awardXp(userId, 'daily_quiz', 40 + 10 * correct, daily.day, play.team_id);

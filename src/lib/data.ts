@@ -1,4 +1,5 @@
 import 'server-only';
+import { questionPrior, skillOf } from './skill';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { knownCounts, pickDaily, type DailyPick, type QuestionLite } from './daily';
 import { startOfWeek, streak, topicStats, type TopicStat } from './progress';
@@ -77,7 +78,7 @@ async function fetchAll<T>(query: (from: number, to: number) => PromiseLike<{ da
 
 // pitanja s oznakom "provjeri točnost" ne idu u trening dok ih generator ne provjeri
 async function allActiveLite(sb: SupabaseClient) {
-  return fetchAll<QuestionLite>((a, b) => sb.from('questions').select('id,topics,format,created_at,published_at').eq('status', 'active').or('quality.is.null,quality->>verdict.neq.sumnjivo').order('id').range(a, b));
+  return fetchAll<QuestionLite>((a, b) => sb.from('questions').select('id,topics,format,created_at,published_at,rating,difficulty').eq('status', 'active').or('quality.is.null,quality->>verdict.neq.sumnjivo').order('id').range(a, b));
 }
 
 /** Koliko pitanja u treningu ima svaki format (za ciljani trening po formatu). */
@@ -126,7 +127,15 @@ export async function buildTraining(
   const remaining = opts.extra || opts.topic || opts.format ? DAILY_SIZE : Math.max(0, DAILY_SIZE - doneToday);
   if (remaining === 0) return { questions: [], doneToday };
 
-  const pool = qs.filter((q) => !inQuiz.has(q.id) && (!opts.topic || q.topics.includes(opts.topic)) && (!opts.format || q.format === opts.format));
+  let pool = qs.filter((q) => !inQuiz.has(q.id) && (!opts.topic || q.topics.includes(opts.topic)) && (!opts.format || q.format === opts.format));
+  // nova pitanja oko razine igrača (ne prelagana za znalce, ne preteška za početnike); ponavljanja ostaju sva
+  const skill = await skillOf(me.id, 'quiz');
+  const rOf = (q: QuestionLite) => ((q as { rating?: number | null }).rating ?? questionPrior((q as { difficulty?: number }).difficulty));
+  const near = pool.filter((q) => !myReviews.has(q.id) && rOf(q) >= skill - 250 && rOf(q) <= skill + 300);
+  if (near.length >= 30) {
+    const keep = new Set(near.map((q) => q.id));
+    pool = pool.filter((q) => myReviews.has(q.id) || keep.has(q.id));
+  }
   const picks = pickDaily({
     questions: pool,
     myReviews,
