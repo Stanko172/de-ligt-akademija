@@ -7,6 +7,9 @@ Kad se odluka promijeni, stara se ne briše: označi se kao zamijenjena i doda s
 
 ## 9. 12. 2026.
 
+**Kreće se od nule: obrisani svi testni korisnici i njihova aktivnost.**
+Seedani profili, demo ekipe i njihova igra (odgovori, dueli, XP, ocjene, prijave, ekipni kvizovi) iskrivljivali su statistiku i ljestvice. Ostali su samo admin Stanko (resetiran: XP 0, rejting 1000) i njegova ekipa. Sadržaj (pitanja, mini igre, AI pamćenje, dnevni kvizovi) ostaje. Kopija obrisanog je u shemi `reset_backup_20261209`.
+
 **AI pamćenje: najviše 100 pravila (umjesto 70).**
 Admin s puno ručnih tura sadržaja skuplja više pravila nego što 70 mjesta drži; 100 i dalje drži upute kratkima.
 
