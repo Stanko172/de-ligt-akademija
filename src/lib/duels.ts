@@ -95,6 +95,10 @@ export async function createDuel(userId: string, kind: Kind, opponent: string | 
   if (opponent === userId) return { error: 'Ne možeš izazvati sam sebe.' };
   const row: Record<string, unknown> = { kind, challenger: userId, opponent: opts.solo ? null : opponent, solo: !!opts.solo };
   if (isRunKind(kind)) {
+    if (kind === 'lanac') {
+      const { chainGamesToday, CHAIN_PER_DAY } = await import('./minigames');
+      if ((await chainGamesToday(userId)) >= CHAIN_PER_DAY) return { error: `Danas si već odigrao ${CHAIN_PER_DAY} Lanaca (AI provjere). Nove sutra – ostale igre su neograničene.` };
+    }
     const { pickContent } = await import('./solo');
     const ids = await pickContent(kind, true);
     if (!ids.length) return { error: 'Nema dovoljno sadržaja za ovu igru.' };

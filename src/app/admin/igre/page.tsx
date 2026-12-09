@@ -29,7 +29,7 @@ export default async function SadrzajIgara() {
     <div className="flex flex-col gap-8">
       <PageHeader
         title="Sadržaj igara"
-        description={<>Sve što igre koriste. Novi sadržaj dodaješ iz svog Claude chata (kopiraš upute, zalijepiš odgovor) ili ga generira AI ovdje. Novo ide u <strong>skice</strong> dok ga ne objaviš. Igrano zadnjih 7 dana: {plays ?? 0} solo partija.</>}
+        description={<>Sve što igre koriste. Novi sadržaj dodaje Claude iz tvog chata izravno u bazu ili ga generira AI ovdje. Novo ide u <strong>skice</strong> dok ga ne objaviš. Igrano zadnjih 7 dana: {plays ?? 0} solo partija.</>}
       />
       <section className="flex flex-col gap-3">
         <SectionTitle>Igre</SectionTitle>
@@ -51,7 +51,6 @@ export default async function SadrzajIgara() {
                   {g !== 'visanize' && g !== 'bingo' && (
                     <span className="flex gap-3 text-[12px] text-muted">{[1, 2, 3].map((d) => <span key={d}>{DIFF_LABEL[d]} <strong className="tabular-nums text-text-soft">{s.diff[d - 1]}</strong></span>)}</span>
                   )}
-                  {g === 'bingo' && <span className="text-[12px] text-muted">Iste igrače koristi i Lanac.</span>}
                 </Link>
               </li>
             );

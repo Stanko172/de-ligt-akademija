@@ -4,7 +4,7 @@
  */
 import { BINGO_CATS } from './bingo';
 
-export type ContentGame = 'visanize' | 'redoslijed' | 'uljez' | 'veze' | 'bingo';
+export type ContentGame = 'visanize' | 'redoslijed' | 'uljez' | 'veze' | 'bingo' | 'lanac';
 export type Parsed = { payload: Record<string, unknown>; difficulty: number; key: string };
 
 export const DIFF_LABEL: Record<number, string> = { 1: 'Lako', 2: 'Srednje', 3: 'Teško' };
@@ -191,6 +191,34 @@ export const CONTENT: Record<ContentGame, Spec> = {
     target: 300,
     schema: obj({ name: { type: 'string' }, nat: { type: 'string' }, clubs: { type: 'array', items: { type: 'string' } }, trophies: { type: 'array', items: { type: 'string' } }, pos: { type: 'string' } }),
   },
+  lanac: {
+  label: 'Lanac',
+  icon: '🔗',
+  what: 'Igrač povezuje dva nogometaša preko suigrača (isti klub ili ista reprezentacija u isto vrijeme). Svaku poveznicu koju upiše provjerava AI, pa smije upisati bilo kojeg igrača.',
+  format: '{ "start": "Ime Prezime", "target": "Ime Prezime", "path": ["start", "…suigrači…", "target"], "diff": 1–3 }',
+  example: [{ start: 'Zlatan Ibrahimović', target: 'Kylian Mbappé', path: ['Zlatan Ibrahimović', 'Marco Verratti', 'Kylian Mbappé'], diff: 1 }],
+  rules: [
+    'Start i cilj NIKAD nisu bili suigrači (ni u klubu ni u reprezentaciji).',
+    '"path" je jedan ispravan, što kraći put: svaka dva susjedna igrača bila su suigrači u isto vrijeme. Provjeri svaku poveznicu.',
+    'Igrači barem srednje poznati, da se može smisliti put; razdoblje uglavnom 1990.–danas, s balkanskim vezama gdje je prirodno.',
+  ],
+  difficulty: '1 = jedan igrač između, poznata imena; 2 = dva igrača između ili manje očita veza; 3 = tri između ili različita razdoblja/lige.',
+  parse: (o) => {
+    const start = str(o.start, 60);
+    const target = str(o.target, 60);
+    const path = Array.isArray(o.path) ? o.path.map((x) => str(x, 60)).filter(Boolean) : [];
+    if (!start || !target) return 'nedostaje "start" ili "target"';
+    if (fold(start) === fold(target)) return 'start i cilj su isti igrač';
+    if (path.length < 3) return '"path" treba barem 3 igrača (start, netko između, cilj)';
+    if (fold(path[0]) !== fold(start) || fold(path[path.length - 1]) !== fold(target)) return '"path" mora početi startom i završiti ciljem';
+    if (new Set(path.map(fold)).size !== path.length) return 'igrač se ponavlja u "path"';
+    const diff = typeof o.diff === 'number' ? diffOf(o.diff) : Math.min(3, path.length - 2);
+    return { payload: { start, target, path }, difficulty: diff, key: `${fold(start)}|${fold(target)}` };
+  },
+  preview: (p) => ({ title: `${p.start} → ${p.target}`, sub: (p.path as string[]).join(' → ') }),
+  target: 90,
+  schema: obj({ start: { type: 'string' }, target: { type: 'string' }, path: { type: 'array', items: { type: 'string' } }, diff: { type: 'integer' } }),
+},
 };
 
 export const CONTENT_GAMES = Object.keys(CONTENT) as ContentGame[];

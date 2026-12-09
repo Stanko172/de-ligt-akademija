@@ -449,7 +449,6 @@ export function Bingo({ runId, back, fresh }: { runId: number; back: string; fre
 
 type ChainV = NonNullable<Awaited<ReturnType<typeof chainGet>>>;
 type ChainLast = { points: number; path: string[]; best: string[] };
-const fold = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase();
 
 export function ChainGame({ runId, back, fresh }: { runId: number; back: string; fresh: boolean }) {
   const [started, setStarted] = useState(!fresh);
@@ -463,13 +462,16 @@ export function ChainGame({ runId, back, fresh }: { runId: number; back: string;
 
   useEffect(() => { if (started) chainGet(runId).then(setV); }, [started, runId]);
 
+  const [checking, setChecking] = useState(false);
   const send = async (name: string) => {
     if (!v || v.done || busy.current) return;
     busy.current = true;
+    if (name) setChecking(true);
     input.current?.focus();
     const r = await chainPlay(runId, v.round, name);
     busy.current = false;
-    setTyped('');
+    setChecking(false);
+    setTyped(r.error ? name : '');
     setError(r.error ?? '');
     if (r.record) setRecord(true);
     const nv = r.view;
@@ -481,7 +483,7 @@ export function ChainGame({ runId, back, fresh }: { runId: number; back: string;
   };
   const left = useClock(v && !v.done && !between ? v.remainingMs : null, () => send(''), v && !v.done ? v.round : -1);
 
-  if (!started) return <Intro back={back} eyebrow="🔗 Lanac" title="Poveži dva igrača." rules={['Upiši igrača koji je igrao u istom klubu kao zadnji u lancu.', 'Čim netko dijeli klub s ciljem – lanac je gotov.', '3 runde po 60 sekundi, do 5 bodova po rundi (manje za duži lanac).']} onStart={() => setStarted(true)} />;
+  if (!started) return <Intro back={back} eyebrow="🔗 Lanac" title="Poveži dva igrača." rules={['Upiši suigrača zadnjeg igrača u lancu – isti klub ili reprezentacija u isto vrijeme.', 'Čim je netko bio suigrač cilju – lanac je spojen.', '3 runde po 2 minute, do 5 bodova po rundi (manje za duži lanac). Bilo koji igrač na svijetu – AI provjerava.']} onStart={() => setStarted(true)} />;
   if (!v) return <Spinner />;
 
   const Path = ({ r }: { r: ChainLast }) => (
@@ -516,9 +518,6 @@ export function ChainGame({ runId, back, fresh }: { runId: number; back: string;
     );
   }
 
-  const q = fold(typed.trim());
-  const used = new Set(v.chain.map((c) => c.name));
-  const sugg = q.length >= 2 ? v.names.filter((n) => !used.has(n) && fold(n).includes(q)).slice(0, 6) : [];
   return (
     <Shell back={back} eyebrow={`🔗 Runda ${v.round + 1}/${v.rounds}`} right={<span className="h-display text-[20px] tabular-nums">{v.score}</span>} timer={{ left, limit: v.limitMs }}>
       <ol className="flex flex-col gap-1.5">
@@ -533,17 +532,14 @@ export function ChainGame({ runId, back, fresh }: { runId: number; back: string;
           <span className="rounded-full border border-dashed border-ok/60 px-4 py-1.5 text-[15px] font-semibold text-ok">🎯 {v.target.name}</span>
         </li>
       </ol>
-      <form onSubmit={(e) => { e.preventDefault(); if (typed.trim()) send(sugg.length === 1 ? sugg[0] : typed); }} className="flex flex-col gap-2">
+      <form onSubmit={(e) => { e.preventDefault(); if (typed.trim() && !checking) send(typed); }} className="flex flex-col gap-2">
         <div className="flex gap-2">
-          <input ref={input} value={typed} onChange={(e) => { setTyped(e.target.value); setError(''); }} placeholder={`Suigrač iz kluba – ${v.chain[v.chain.length - 1].name}`} className="field min-h-[52px] flex-1 bg-surface text-[16px]" aria-label="Igrač" autoComplete="off" autoCorrect="off" spellCheck={false} autoCapitalize="words" enterKeyHint="send" autoFocus />
-          <button className="btn-primary w-14 px-0 text-[20px]" aria-label="Dodaj" onPointerDown={(e) => e.preventDefault()}>→</button>
+          <input ref={input} value={typed} onChange={(e) => { setTyped(e.target.value); setError(''); }} placeholder={`Suigrač od: ${v.chain[v.chain.length - 1].name}`} readOnly={checking} className="field min-h-[52px] flex-1 bg-surface text-[16px]" aria-label="Igrač" autoComplete="off" autoCorrect="off" spellCheck={false} autoCapitalize="words" enterKeyHint="send" autoFocus />
+          <button disabled={checking} className="btn-primary w-14 px-0 text-[20px]" aria-label="Provjeri" onPointerDown={(e) => e.preventDefault()}>{checking ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : '→'}</button>
         </div>
-        {sugg.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {sugg.map((n) => <button key={n} type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => send(n)} className="rounded-full bg-surface-2 px-3 py-1.5 text-[14px] font-semibold hover:bg-line">{n}</button>)}
-          </div>
-        )}
-        {error && <p role="alert" className="text-[14px] text-warn">{error}</p>}
+        <p role="status" className="min-h-5 text-[14px]">
+          {checking ? <span className="text-muted">Provjeravam „{typed.trim()}”…</span> : error ? <span className="text-warn">{error}</span> : <span className="text-muted">Suigrači = isti klub ili reprezentacija u isto vrijeme · još {v.triesLeft} pokušaja</span>}
+        </p>
       </form>
       <button type="button" onClick={() => send('')} className="mt-auto min-h-10 text-[14px] text-muted underline hover:text-text">Odustani od runde</button>
     </Shell>

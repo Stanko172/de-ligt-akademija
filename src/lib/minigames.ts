@@ -51,7 +51,7 @@ async function itemsById(ids: number[]): Promise<Map<number, Record<string, unkn
 }
 
 export async function pickMiniContent(game: MiniGame, forDuel = false): Promise<number[]> {
-  if (game === 'lanac') return chainPairs(await items('bingo'));
+  if (game === 'lanac') return chainPuzzles(await items('lanac'));
   const all = await items(game);
   if (game === 'visanize') {
     // jedna kategorija po igri, nasumičan niz
@@ -478,93 +478,119 @@ export async function bingoMove(userId: string, runId: number, pos: number, cell
 }
 
 // ───────────────────────── Lanac ─────────────────────────
-// Poveži dva igrača preko igrača koji su igrali u istom klubu. question_ids = [start1, cilj1, start2, cilj2, start3, cilj3]
+// Poveži dva igrača preko suigrača (isti klub ili reprezentacija u isto vrijeme).
+// Slagalice (start, cilj, primjer puta) su u game_items; svaku poveznicu provjerava AI i pamti presudu.
 
 export const CHAIN_ROUNDS = 3;
-export const CHAIN_MS = 60000;
+export const CHAIN_MS = 120000;
 export const CHAIN_MAX = 5;
+export const CHAIN_TRIES = 10;
+export const CHAIN_PER_DAY = 10;
 
-const clubsOf = (p?: Record<string, unknown>) => tagsOf(p).filter((t) => t.startsWith('club:'));
-const clubLabel = (key: string) => BINGO_CATS.find((c) => c.key === key)?.label ?? key;
-const shared = (a?: Record<string, unknown>, b?: Record<string, unknown>) => clubsOf(a).filter((c) => clubsOf(b).includes(c));
+type Puzzle = { start: string; target: string; path: string[] };
+type ChainStep = { name: string; via: string };
+type ChainState = { chain?: ChainStep[]; tries?: number; results?: { points: number; path: string[]; best: string[] }[] };
 
-/** BFS: najkraći put (broj koraka) između dva igrača. */
-function chainDist(all: Item[], from: number, to: number) {
-  const by = new Map(all.map((i) => [i.id, i]));
-  const prev = new Map<number, number>([[from, -1]]);
-  let frontier = [from];
-  for (let d = 1; d <= 6 && frontier.length; d++) {
-    const nxt: number[] = [];
-    for (const id of frontier) {
-      for (const it of all) {
-        if (prev.has(it.id) || !shared(by.get(id)?.payload, it.payload).length) continue;
-        prev.set(it.id, id);
-        if (it.id === to) {
-          const path = [to];
-          let c = id;
-          while (c !== -1) { path.unshift(c); c = prev.get(c)!; }
-          return { d, path };
-        }
-        nxt.push(it.id);
-      }
-    }
-    frontier = nxt;
-  }
-  return null;
+function chainPuzzles(all: Item[]): number[] {
+  const by = (d: number) => shuffle(all.filter((i) => (i.difficulty ?? 2) === d));
+  const picked = [by(1)[0], by(2)[0], by(3)[0] ?? by(2)[1]].filter(Boolean) as Item[];
+  const rest = shuffle(all.filter((i) => !picked.includes(i)));
+  return [...picked, ...rest].slice(0, CHAIN_ROUNDS).sort((a, b) => (a.difficulty ?? 2) - (b.difficulty ?? 2)).map((i) => i.id);
 }
 
-function chainPairs(all: Item[]): number[] {
-  const withClubs = all.filter((i) => clubsOf(i.payload).length);
-  const out: number[] = [];
-  const used = new Set<number>();
-  for (let attempt = 0; attempt < 200 && out.length < CHAIN_ROUNDS * 2; attempt++) {
-    const [a, b] = shuffle(withClubs).slice(0, 2);
-    if (used.has(a.id) || used.has(b.id)) continue;
-    const r = chainDist(withClubs, a.id, b.id);
-    // 1 igrač između (lakše) ili 2 (teže) – prva runda lakša
-    const want = out.length === 0 ? [2] : [2, 3];
-    if (!r || !want.includes(r.d)) continue;
-    out.push(a.id, b.id);
-    used.add(a.id).add(b.id);
-  }
-  return out;
+/** Koliko je partija Lanca igrač danas počeo (AI provjere koštaju, pa je dnevni limit). */
+export async function chainGamesToday(userId: string) {
+  const since = new Date(`${localDay()}T00:00:00+01:00`).toISOString();
+  const { count } = await db().from('solo_runs').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('game', 'lanac').gte('started_at', since);
+  return count ?? 0;
 }
 
-type ChainState = { chain?: number[]; results?: { points: number; path: string[]; best: string[] }[] };
+const nkey = (s: string) => normalize(s).replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+const pairKey = (a: string, b: string) => (a < b ? [a, b] : [b, a]) as [string, string];
 
-async function chainPool() {
-  return items('bingo');
+type Verdict = { ok: boolean; sure: boolean; via: string };
+
+async function cachedLink(a: string, b: string): Promise<Verdict | null> {
+  const [x, y] = pairKey(nkey(a), nkey(b));
+  const { data } = await db().from('chain_links').select('ok,sure,via').eq('a_key', x).eq('b_key', y).maybeSingle();
+  return data ? { ok: data.ok, sure: data.sure, via: data.via ?? '' } : null;
+}
+
+async function saveLink(a: string, b: string, v: Verdict) {
+  const [x, y] = pairKey(nkey(a), nkey(b));
+  const [an, bn] = nkey(a) === x ? [a, b] : [b, a];
+  await db().from('chain_links').upsert({ a_key: x, b_key: y, a_name: an, b_name: bn, ok: v.ok, sure: v.sure, via: v.via || null }, { onConflict: 'a_key,b_key' });
+}
+
+const LINK = { type: 'object', additionalProperties: false, required: ['ok', 'sure', 'via'], properties: { ok: { type: 'boolean' }, sure: { type: 'boolean' }, via: { type: 'string' } } };
+
+/**
+ * Tko je upisani igrač i je li bio suigrač zadnjem u lancu (i cilju). Prvo memorija, AI samo za ono što ne znamo.
+ */
+async function judgeChain(typed: string, last: string, target: string): Promise<{ name: string | null; last: Verdict; target: Verdict }> {
+  const tk = nkey(typed);
+  let name = tk === nkey(target) ? target : tk === nkey(last) ? last : null;
+  if (!name) {
+    const { data } = await db().from('chain_names').select('name').eq('typed_key', tk).maybeSingle();
+    name = data?.name ?? null;
+  }
+  const toLast = name ? await cachedLink(name, last) : null;
+  const toTarget = name ? (nkey(name) === nkey(target) ? { ok: true, sure: true, via: '' } : await cachedLink(name, target)) : null;
+  if (name && toLast && toTarget) return { name, last: toLast, target: toTarget };
+
+  const { askJson, MODELS } = await import('./ai');
+  const r = await askJson<{ found: boolean; name: string; last: Verdict; target: Verdict }>({
+    model: MODELS.extract,
+    maxTokens: 600,
+    schema: { type: 'object', additionalProperties: false, required: ['found', 'name', 'last', 'target'], properties: { found: { type: 'boolean' }, name: { type: 'string' }, last: LINK, target: LINK } },
+    system: `Ti si sudac nogometne igre „Lanac”. Igrači povezuju dva nogometaša preko suigrača.
+SUIGRAČI = bili su istovremeno u seniorskoj momčadi istog kluba ILI iste seniorske reprezentacije (barem jedna zajednička sezona / isto razdoblje). Mlade selekcije se ne računaju. Trener nije suigrač.
+1) Odredi kojeg je nogometaša igrač mislio (dopusti tipfelere, samo prezime, nadimke). Ako je prezime dvosmisleno, uzmi najpoznatijeg koji ima smisla u nogometu. Ako to nije stvaran nogometaš: found=false.
+2) Za par (upisani, ZADNJI) i par (upisani, CILJ) reci jesu li bili suigrači. "via" = gdje i kada, kratko (npr. "Juventus 2012–15" ili "Hrvatska 2006–08"); prazno ako nisu.
+Budi strog i točan. Ako nisi siguran: sure=false (i ok=false). Ne izmišljaj.`,
+    content: `Upisano: ${typed}\nZADNJI u lancu: ${last}\nCILJ: ${target}\n\nname = puno ime upisanog igrača kako se piše kod nas.`,
+  });
+  if (!r.found || !r.name.trim()) return { name: null, last: { ok: false, sure: true, via: '' }, target: { ok: false, sure: true, via: '' } };
+  name = r.name.trim().slice(0, 60);
+  await db().from('chain_names').upsert({ typed_key: tk, name, name_key: nkey(name) }, { onConflict: 'typed_key' });
+  const lastV = { ok: r.last.ok && r.last.sure, sure: r.last.sure, via: r.last.via.slice(0, 60) };
+  const targetV = nkey(name) === nkey(target) ? { ok: true, sure: true, via: '' } : { ok: r.target.ok && r.target.sure, sure: r.target.sure, via: r.target.via.slice(0, 60) };
+  // pamti samo sigurne presude (nesigurne se sljedeći put opet provjere)
+  if (!toLast && r.last.sure) await saveLink(name, last, lastV);
+  if (!toTarget && r.target.sure && nkey(name) !== nkey(target)) await saveLink(name, target, targetV);
+  return { name, last: toLast ?? lastV, target: toTarget ?? targetV };
+}
+
+async function puzzle(id: number): Promise<Puzzle | null> {
+  const m = await itemsById([id]);
+  const p = m.get(id);
+  return p ? { start: p.start as string, target: p.target as string, path: (p.path as string[]) ?? [] } : null;
 }
 
 export async function chainView(userId: string, runId: number, clock = true) {
   let run = await runFor(userId, runId, 'lanac');
   if (!run) return null;
-  const pool = await chainPool();
-  const by = new Map(pool.map((i) => [i.id, i]));
-  const name = (id: number) => (by.get(id)?.payload.name as string) ?? '?';
   const st = run.state as ChainState;
-  const rounds = Math.floor(run.question_ids.length / 2);
+  const rounds = Math.min(CHAIN_ROUNDS, run.question_ids.length);
   const results = st.results ?? [];
   const done = !!run.finished_at || run.current_index >= rounds;
   if (done) return { done: true as const, score: run.score, rounds, results, duelId: run.duel_id };
+  const pz = await puzzle(run.question_ids[run.current_index]);
+  if (!pz) return { done: true as const, score: run.score, rounds, results, duelId: run.duel_id };
   if (!run.q_started_at && clock) run = await startClock(run);
-  const r = run.current_index;
-  const start = run.question_ids[r * 2];
-  const target = run.question_ids[r * 2 + 1];
-  const chain = st.chain?.length ? st.chain : [start];
-  const best = chainDist(pool.filter((i) => clubsOf(i.payload).length), start, target);
+  const chain = st.chain?.length ? st.chain : [{ name: pz.start, via: '' }];
   return {
     done: false as const,
-    round: r,
+    round: run.current_index,
     rounds,
-    start: name(start),
-    target: { name: name(target) },
-    chain: chain.map((id, i) => ({ name: name(id), via: i ? shared(by.get(chain[i - 1])?.payload, by.get(id)?.payload).map(clubLabel) : [] })),
-    optimal: best ? best.d - 1 : 1,
-    names: pool.filter((i) => clubsOf(i.payload).length).map((i) => i.payload.name as string).sort((a, b) => a.localeCompare(b, 'hr')),
+    start: pz.start,
+    target: { name: pz.target },
+    chain: chain.map((c) => ({ name: c.name, via: c.via ? [c.via] : [] })),
+    optimal: Math.max(1, pz.path.length - 2),
+    triesLeft: CHAIN_TRIES - (st.tries ?? 0),
     score: run.score,
     results,
-    remainingMs: remaining(run, CHAIN_MS),
+    remainingMs: run.q_started_at ? remaining(run, CHAIN_MS) : CHAIN_MS,
     limitMs: CHAIN_MS,
     duelId: run.duel_id,
   };
@@ -574,51 +600,48 @@ export async function chainView(userId: string, runId: number, clock = true) {
 export async function chainMove(userId: string, runId: number, round: number, typed: string) {
   const run = await runFor(userId, runId, 'lanac');
   if (!run || run.finished_at || run.current_index !== round || !run.q_started_at) return { view: await chainView(userId, runId) };
-  const pool = await chainPool();
-  const by = new Map(pool.map((i) => [i.id, i]));
-  const name = (id: number) => (by.get(id)?.payload.name as string) ?? '?';
+  const pz = await puzzle(run.question_ids[round]);
+  if (!pz) return { view: await chainView(userId, runId) };
   const st = run.state as ChainState;
-  const start = run.question_ids[round * 2];
-  const target = run.question_ids[round * 2 + 1];
-  const chain = st.chain?.length ? [...st.chain] : [start];
+  const chain: ChainStep[] = st.chain?.length ? [...st.chain] : [{ name: pz.start, via: '' }];
+  const tries = (st.tries ?? 0) + (typed.trim() ? 1 : 0);
   const late = Date.now() - new Date(run.q_started_at).getTime() > CHAIN_MS + GRACE_MS;
-  const best = chainDist(pool.filter((i) => clubsOf(i.payload).length), start, target);
-  const optimal = best ? best.d - 1 : 1;
   let solved = false;
   let error: string | null = null;
 
-  if (!late && typed.trim()) {
-    const t = normalize(typed);
-    const hits = pool.filter((i) => normalize(i.payload.name as string) === t);
-    const loose = hits.length ? hits : pool.filter((i) => normalize(i.payload.name as string).split(' ').pop() === t || normalize(i.payload.name as string).includes(t));
-    const pick = loose.length === 1 ? loose[0] : null;
-    const last = chain[chain.length - 1];
-    if (!pick) error = loose.length > 1 ? 'Više igrača odgovara – upiši puno ime.' : 'Tog igrača nema u igri – odaberi s popisa.';
-    else if (chain.includes(pick.id)) error = `${pick.payload.name} je već u lancu.`;
-    else if (!shared(by.get(last)?.payload, pick.payload).length) error = `${pick.payload.name} i ${name(last)} nisu igrali u istom klubu.`;
-    else {
-      chain.push(pick.id);
-      if (pick.id === target) solved = true;
-      else if (shared(pick.payload, by.get(target)?.payload).length) { chain.push(target); solved = true; }
+  if (!late && typed.trim() && (st.tries ?? 0) < CHAIN_TRIES) {
+    const last = chain[chain.length - 1].name;
+    let j: Awaited<ReturnType<typeof judgeChain>> | null = null;
+    try { j = await judgeChain(typed.trim().slice(0, 60), last, pz.target); } catch { error = 'Provjera trenutno ne radi – probaj ponovno.'; }
+    if (j) {
+      if (!j.name) error = `Ne prepoznajem nogometaša „${typed.trim()}”.`;
+      else if (chain.some((c) => nkey(c.name) === nkey(j.name!))) error = `${j.name} je već u lancu.`;
+      else if (!j.last.ok) error = j.last.sure ? `${j.name} i ${last} nisu bili suigrači.` : `Nisam siguran da su ${j.name} i ${last} igrali zajedno – probaj drugog.`;
+      else {
+        chain.push({ name: j.name, via: j.last.via });
+        if (nkey(j.name) === nkey(pz.target)) solved = true;
+        else if (j.target.ok) { chain.push({ name: pz.target, via: j.target.via }); solved = true; }
+      }
     }
-    if (!solved) {
-      await db().from('solo_runs').update({ state: { ...st, chain } }).eq('id', runId).eq('current_index', round);
+    if (!solved && tries < CHAIN_TRIES) {
+      await db().from('solo_runs').update({ state: { ...st, chain, tries } }).eq('id', runId).eq('current_index', round);
       return { error, view: await chainView(userId, runId) };
     }
   }
 
-  // kraj runde: riješeno ili odustao/isteklo
-  const steps = chain.length - 2; // igrači između
+  // kraj runde: spojeno, odustao, isteklo ili potrošeni pokušaji
+  const steps = chain.length - 2;
+  const optimal = Math.max(1, pz.path.length - 2);
   const points = solved ? Math.max(1, CHAIN_MAX - Math.max(0, steps - optimal)) : 0;
-  const results = [...(st.results ?? []), { points, path: chain.map(name), best: best ? best.path.map(name) : [] }];
+  const results = [...(st.results ?? []), { points, path: chain.map((c) => c.name), best: pz.path }];
   const score = run.score + points;
-  const rounds = Math.floor(run.question_ids.length / 2);
-  const state = { chain: [], results };
+  const rounds = Math.min(CHAIN_ROUNDS, run.question_ids.length);
+  const state = { chain: [], tries: 0, results };
   if (round + 1 >= rounds) {
     const record = await finish(run, score, { state, current_index: round + 1 });
-    return { solved, points, record, view: await chainView(userId, runId) };
+    return { error, solved, points, record, view: await chainView(userId, runId) };
   }
   await db().from('solo_runs').update({ state, score, current_index: round + 1, q_started_at: null }).eq('id', runId).eq('current_index', round);
   // sat iduće runde kreće tek kad igrač klikne „Sljedeća runda”
-  return { solved, points, record: false, view: await chainView(userId, runId, false), last: results[results.length - 1] };
+  return { error, solved, points, record: false, view: await chainView(userId, runId, false), last: results[results.length - 1] };
 }

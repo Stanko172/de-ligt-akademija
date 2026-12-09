@@ -39,6 +39,10 @@ export async function playSolo(_: NewDuelState, form: FormData): Promise<NewDuel
     if (r.error || !r.duel) return { error: r.error ?? 'Nije uspjelo.' };
     redirect(`/igraj/60/${r.duel.id}${taskId ? '?kreni=1' : ''}`);
   }
+  if (game === 'lanac') {
+    const { chainGamesToday, CHAIN_PER_DAY } = await import('@/lib/minigames');
+    if ((await chainGamesToday(profile.id)) >= CHAIN_PER_DAY) return { error: `Danas si već odigrao ${CHAIN_PER_DAY} Lanaca (AI provjere). Nove sutra.` };
+  }
   const { startSolo, isSoloGame } = await import('@/lib/solo');
   if (!isSoloGame(game)) return { error: 'Nepoznata igra.' };
   const r = await startSolo(profile.id, profile.team_id, game);
