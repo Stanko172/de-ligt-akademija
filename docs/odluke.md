@@ -7,6 +7,9 @@ Kad se odluka promijeni, stara se ne briše: označi se kao zamijenjena i doda s
 
 ## 9. 12. 2026.
 
+**Sadržaj iz svih razdoblja, a novije dublje ispod površine.**
+Admin je pregledao prvi uzorak (sve odobreno) i tražio da se ne izbjegavaju 2010-e i 2020-e. Za novije razdoblje pitaju se manje poznati igrači i detalji, jer je svježe pa ga znalci prate.
+
 **Viša letvica za sadržaj igara i donja granica 900 u igrama.**
 Velik dio sadržaja igara bio je prelagan za iskusne kvizaše (npr. 72 od 78 Redoslijeda označeno lako). Nova letvica: lako = ~70 % ekipe zna, teško = 15–30 %. Općepoznato je zabranjeno, a fokus je na 90-ima i 2000-ima, kultnim igračima, nižim ligama i Balkanu. Igre ne biraju sadržaj ispod 900, ali ga ne brišu: dok novog nema dovoljno, dopune se najtežima od lakših.
 

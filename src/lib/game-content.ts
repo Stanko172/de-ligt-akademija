@@ -267,7 +267,8 @@ export const EXPERT_BAR = {
     'Lanac kroz najslavnije igrače (Ronaldo, Messi, Ibrahimović…) kao poveznice.',
   ],
   focus: [
-    'Razdoblje 1990.–2015. najviše, ali i nedavno i povijest kad je zanimljivo.',
+    'Sva razdoblja od 1990. do danas, ravnomjerno – 2010-e i 2020-e jednako kao 90-e i 2000-e (povijest prije 1990. kad je zanimljivo).',
+    'Što je novije, to dublje ispod površine: za zadnjih 10-ak godina ne pitaj o zvijezdama i velikim naslovima nego o manje poznatim igračima, transferima, golovima i detaljima – svježe je, pa i manje poznato znalci prate.',
     'Kultni igrači, „putnici” po ligama, igrači koji su bljesnuli pa nestali, treneri.',
     'Niže europske lige (Portugal, Nizozemska, Belgija, Škotska, Grčka, Turska, Rusija) i Balkan: HNL, BiH, Srbija, Slovenija, bivša Jugoslavija.',
     'Detalji koje znaju oni koji su gledali: tko je zabio, tko je promašio penal, kome je to bio jedini trofej.',
