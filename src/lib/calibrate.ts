@@ -108,3 +108,36 @@ export async function calibrateBatch(): Promise<{ done: number; kind: 'q' | 'g' 
   );
   return { done: items.length, kind: 'g' };
 }
+
+/** Dopuna Bingo igrača proširenim podacima (više klubova, lige). Vraća koliko je obrađeno (0 = gotovo). */
+export async function enrichBingoBatch(): Promise<{ done: number; left: number }> {
+  const { CONTENT } = await import('./game-content');
+  const { bingoV2 } = await import('./bingo');
+  const db = createAdminClient();
+  const { data: all } = await db.from('game_items').select('id,payload').eq('game', 'bingo').neq('status', 'archived').order('id');
+  const todo = (all ?? []).filter((r) => !bingoV2(r.payload as Record<string, unknown>) && !(r.payload as { skip?: boolean }).skip);
+  if (!todo.length) return { done: 0, left: 0 };
+  const batch = todo.slice(0, 15);
+  const spec = CONTENT.bingo;
+  const r = await askJson<{ items: (Record<string, unknown> & { id: number; sure: boolean })[] }>({
+    model: MODELS.extract,
+    maxTokens: 6000,
+    thinking: 'on',
+    schema: {
+      type: 'object', additionalProperties: false, required: ['items'],
+      properties: { items: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['id', 'sure', 'nat', 'clubs', 'leagues', 'trophies', 'pos'], properties: { id: { type: 'integer' }, sure: { type: 'boolean' }, nat: { type: 'string' }, clubs: { type: 'array', items: { type: 'string' } }, leagues: { type: 'array', items: { type: 'string' } }, trophies: { type: 'array', items: { type: 'string' } }, pos: { type: 'string' } } } } },
+    },
+    system: `Dopunjavaš podatke o nogometašima za igru Bingo. Format i pravila:\n${spec.format}\n${spec.rules.map((x) => `- ${x}`).join('\n')}\nZa svakog igrača navedi CIJELU karijeru (seniorski klubovi i lige, uključujući posudbe sa službenim nastupima), stanje zaključno s 2025. sure=false ako nisi siguran za cijelu karijeru.`,
+    content: batch.map((b) => `#${b.id} ${(b.payload as { name: string }).name}`).join('\n'),
+  });
+  const byId = new Map(r.items.map((x) => [x.id, x]));
+  await Promise.all(batch.map(async (b) => {
+    const name = (b.payload as { name: string }).name;
+    const got = byId.get(b.id);
+    if (!got || !got.sure) return db.from('game_items').update({ payload: { ...(b.payload as object), skip: true } }).eq('id', b.id);
+    const parsed = spec.parse({ ...got, name });
+    if (typeof parsed === 'string') return db.from('game_items').update({ payload: { ...(b.payload as object), skip: true } }).eq('id', b.id);
+    return db.from('game_items').update({ payload: parsed.payload }).eq('id', b.id);
+  }));
+  return { done: batch.length, left: todo.length - batch.length };
+}

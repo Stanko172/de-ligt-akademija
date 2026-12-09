@@ -6,6 +6,8 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { PageHeader } from '../../_components/ui';
 import { AddContent } from './AddContent';
 import { ItemList } from './ItemList';
+import { EnrichBingo } from '../Calibrate';
+import { bingoV2 } from '@/lib/bingo';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -30,7 +32,11 @@ export default async function SadrzajIgre({ params, searchParams }: { params: Pr
   let query = db.from('game_items').select('id,payload,status,difficulty,source', { count: 'exact' }).eq('game', game).eq('status', status).order('id', { ascending: false }).range(page * PER, page * PER + PER - 1);
   if (diff) query = query.eq('difficulty', diff);
   if (q) query = query.ilike('search', `%${q.toLowerCase().replace(/[%_]/g, '')}%`);
-  const { data, count: total } = await query;
+  const [{ data, count: total }, { data: bingoAll }] = await Promise.all([
+    query,
+    game === 'bingo' ? db.from('game_items').select('payload').eq('game', 'bingo').neq('status', 'archived') : Promise.resolve({ data: [] as { payload: unknown }[] }),
+  ]);
+  const bingoLeft = (bingoAll ?? []).filter((r) => !bingoV2(r.payload as Record<string, unknown>) && !(r.payload as { skip?: boolean }).skip).length;
   const items = (data ?? []).map((r) => {
     const pv = spec.preview(r.payload as Record<string, unknown>);
     return { id: r.id as number, status: r.status as Status, difficulty: r.difficulty as number, source: r.source as string, title: pv.title, sub: pv.sub ?? '' };
@@ -47,6 +53,7 @@ export default async function SadrzajIgre({ params, searchParams }: { params: Pr
   return (
     <div className="flex flex-col gap-8">
       <PageHeader back={{ href: '/admin/igre', label: 'Sadržaj igara' }} title={`${spec.icon} ${spec.label}`} description={spec.what} />
+      {game === 'bingo' && <EnrichBingo left={bingoLeft} />}
       <AddContent game={game} showDiff={showDiff} />
       <ItemList
         game={game}

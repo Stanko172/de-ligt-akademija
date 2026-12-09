@@ -5,7 +5,7 @@ import { GRACE_MS } from './grade';
 import { createAdminClient } from './supabase/admin';
 import { normalize } from './answers';
 import { BASE_SKILL, itemPrior, pickRamp, rate } from './skill';
-import { BINGO_CATS, BINGO_CELLS, BINGO_DECK, BINGO_MS, bingoTags } from './bingo';
+import { BINGO_CATS, BINGO_CELLS, BINGO_DECK, BINGO_MS, BINGO_V2, bingoTags, bingoV2 } from './bingo';
 
 /**
  * Igre bez AI-ja tijekom igranja: Viša ili niža, Redoslijed, Uljez, Veze.
@@ -376,12 +376,19 @@ export async function vezeDaily(userId: string) {
 
 const tagsOf = (p: Record<string, unknown> | undefined) => bingoTags(p);
 
-function bingoBoard(all: Item[], level = BASE_SKILL): number[] {
+function bingoBoard(everyone: Item[], level = BASE_SKILL): number[] {
+  // proširene kategorije (više klubova, lige) samo kad je dovoljno igrača s dopunjenim podacima – i tada samo s njima,
+  // inače bi igrač kojem fali podatak bio „kriv” na polju gdje zapravo pripada
+  const v2 = everyone.filter((it) => bingoV2(it.payload));
+  const useV2 = v2.length >= 80;
+  const all = useV2 ? v2 : everyone;
   const fits = (it: Item, ci: number) => tagsOf(it.payload).includes(BINGO_CATS[ci].key);
-  const ok = BINGO_CATS.map((_, ci) => all.filter((it) => fits(it, ci)).length >= 4);
+  const ok = BINGO_CATS.map((c, ci) => (useV2 || !BINGO_V2.has(c.key)) && all.filter((it) => fits(it, ci)).length >= 4);
   const pick = (group: string, n: number) => shuffle(BINGO_CATS.map((c, i) => ({ c, i })).filter((x) => x.c.group === group && ok[x.i])).slice(0, n).map((x) => x.i);
-  for (let attempt = 0; attempt < 30; attempt++) {
-    const cells = shuffle([...pick('club', 6), ...pick('nat', 4), ...pick('trophy', 4), ...pick('pos', 2)]);
+  // znalci dobivaju više „teških” kategorija (lige, manji klubovi) umjesto trofeja
+  const plan: [string, number][] = useV2 ? (level >= BASE_SKILL ? [['club', 6], ['nat', 3], ['trophy', 2], ['league', 3], ['pos', 2]] : [['club', 6], ['nat', 4], ['trophy', 3], ['league', 1], ['pos', 2]]) : [['club', 6], ['nat', 4], ['trophy', 4], ['pos', 2]];
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const cells = shuffle(plan.flatMap(([g, n]) => pick(g, n)));
     if (cells.length !== BINGO_CELLS) continue;
     // svako polje mora imati svog igrača u špilu (sparivanje, Kuhn)
     const owner = new Map<number, number>(); // id igrača → polje

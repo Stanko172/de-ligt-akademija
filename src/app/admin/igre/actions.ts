@@ -102,3 +102,15 @@ export async function calibrateStep(): Promise<{ done: number; left: { questions
     return { done: 0, left: await pendingCalibration(), error: e instanceof Error ? e.message : 'greška' };
   }
 }
+
+export async function enrichBingoStep(): Promise<{ done: number; left: number; error?: string }> {
+  await requireAdmin();
+  const { enrichBingoBatch } = await import('@/lib/calibrate');
+  try {
+    const r = await enrichBingoBatch();
+    if (!r.left) done('bingo');
+    return r;
+  } catch (e) {
+    return { done: 0, left: -1, error: e instanceof Error ? e.message : 'greška' };
+  }
+}

@@ -20,6 +20,9 @@ export const HOL_BUILTIN: Record<string, { title: string; unit: string; more: st
 const NAT = BINGO_CATS.filter((c) => c.group === 'nat').map((c) => c.key.slice(4));
 const CLUBS = BINGO_CATS.filter((c) => c.group === 'club').map((c) => c.key.slice(5));
 const TROPHIES = BINGO_CATS.filter((c) => c.group === 'trophy').map((c) => c.key);
+const LEAGUES = BINGO_CATS.filter((c) => c.group === 'league').map((c) => c.key.slice(3));
+const CLUB_LIST = BINGO_CATS.filter((c) => c.group === 'club').map((c) => `${c.key.slice(5)} ${c.label}`).join(', ');
+const LEAGUE_LIST = BINGO_CATS.filter((c) => c.group === 'league').map((c) => `${c.key.slice(3)} (${c.label.replace('Igrao u ', '')})`).join(', ');
 
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
 const str = (v: unknown, max = 160) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -162,10 +165,13 @@ export const CONTENT: Record<ContentGame, Spec> = {
     label: 'Bingo (igrači)',
     icon: '🎱',
     what: 'Igrač dobiva igrače jednog po jednog i stavlja ih na ploču s kategorijama (klub, reprezentacija, trofej, pozicija).',
-    format: '{ "name": "Ime Prezime", "nat": "šifra države", "clubs": ["šifre klubova"], "trophies": ["šifre trofeja"], "pos": "gk" | "def" | "" }',
-    example: [{ name: 'Luka Modrić', nat: 'hr', clubs: ['rma'], trophies: ['ucl', 'ballon'], pos: '' }],
+    format: '{ "name": "Ime Prezime", "nat": "šifra države", "clubs": ["šifre klubova"], "leagues": ["šifre liga"], "trophies": ["šifre trofeja"], "pos": "gk" | "def" | "" }',
+    example: [{ name: 'Luka Modrić', nat: 'hr', clubs: ['din', 'tot', 'rma', 'mil'], leagues: ['hr', 'en', 'es', 'it'], trophies: ['ucl', 'ballon'], pos: '' }],
     rules: [
-      `Klubovi (samo ovi, ostali se izostave): ${CLUBS.join(', ')} (rma Real Madrid, bar Barcelona, bay Bayern, juv Juventus, mil Milan, int Inter, mun Man United, che Chelsea, liv Liverpool, ars Arsenal, psg PSG, atm Atlético, bvb Dortmund, mci Man City, aja Ajax).`,
+      `Klubovi – navedi SVE iz ovog popisa za koje je igrao seniorski (i posudbe sa službenim nastupima), ostale izostavi: ${CLUB_LIST}.`,
+      `Lige – SVE u kojima je igrao seniorski: ${LEAGUE_LIST}. „as” = bilo koja azijska liga (Kina, Japan, Koreja, Saudijska Arabija, Katar, UAE…).`,
+      'Podaci moraju biti POTPUNI: igra pita „je li igrao za X” – ako klub ili liga fali, igrač će biti krivo ocijenjen. Ako nisi siguran za cijelu karijeru, izostavi igrača.',
+      'Publika su znalci: osim zvijezda dodaj i kultne igrače, regionalne putnike i solidne reprezentativce (vidi Profil pitanja).',
       `Države: ${NAT.join(', ')} – za ostale napiši dvoslovnu ISO šifru malim slovima.`,
       `Trofeji kao igrač: ${TROPHIES.join(', ')} (ucl = Kup prvaka/LP, wc = SP, euro = EP, ballon = Zlatna lopta, el = Kup UEFA/EL).`,
       '"pos": "gk" za vratare, "def" za braniče, inače prazno. Svi klubovi u karijeri iz popisa moraju biti navedeni (i posudbe sa službenim nastupima).',
@@ -175,6 +181,9 @@ export const CONTENT: Record<ContentGame, Spec> = {
       const name = str(o.name, 60);
       const nat = str(o.nat, 2).toLowerCase();
       const clubs = Array.isArray(o.clubs) ? o.clubs.map((x) => str(x, 5).toLowerCase()) : [];
+      const leagues = Array.isArray(o.leagues) ? o.leagues.map((x) => str(x, 3).toLowerCase()) : [];
+      const badLg = leagues.find((l) => !LEAGUES.includes(l));
+      if (badLg) return `nepoznata liga "${badLg}"`;
       const trophies = Array.isArray(o.trophies) ? o.trophies.map((x) => str(x, 8).toLowerCase()) : [];
       const pos = str(o.pos, 3).toLowerCase();
       if (!name) return 'nedostaje "name"';
@@ -184,12 +193,13 @@ export const CONTENT: Record<ContentGame, Spec> = {
       const badT = trophies.find((t) => !TROPHIES.includes(t));
       if (badT) return `nepoznat trofej "${badT}"`;
       if (pos && pos !== 'gk' && pos !== 'def') return '"pos" mora biti gk, def ili prazno';
-      const tags = [`nat:${nat}`, ...[...new Set(clubs)].map((c) => `club:${c}`), ...[...new Set(trophies)], ...(pos ? [pos] : [])];
-      return { payload: { name, tags }, difficulty: 2, key: fold(name) };
+      if (!leagues.length) return 'nedostaje "leagues" (u kojim je ligama igrao)';
+      const tags = [`nat:${nat}`, ...[...new Set(clubs)].map((c) => `club:${c}`), ...[...new Set(leagues)].map((l) => `lg:${l}`), ...[...new Set(trophies)], ...(pos ? [pos] : [])];
+      return { payload: { name, tags, v: 2 }, difficulty: 2, key: fold(name) };
     },
     preview: (p) => ({ title: p.name as string, sub: bingoTags(p).map((t) => BINGO_CATS.find((c) => c.key === t)?.label ?? t.replace('nat:', '').toUpperCase()).join(', ') }),
     target: 300,
-    schema: obj({ name: { type: 'string' }, nat: { type: 'string' }, clubs: { type: 'array', items: { type: 'string' } }, trophies: { type: 'array', items: { type: 'string' } }, pos: { type: 'string' } }),
+    schema: obj({ name: { type: 'string' }, nat: { type: 'string' }, clubs: { type: 'array', items: { type: 'string' } }, leagues: { type: 'array', items: { type: 'string' } }, trophies: { type: 'array', items: { type: 'string' } }, pos: { type: 'string' } }),
   },
   lanac: {
   label: 'Lanac',
@@ -261,10 +271,13 @@ export function claudeBrief(game: ContentGame, opts: { count: number; diff?: num
   const s = CONTENT[game];
   return `Pišem sadržaj za nogometnu kviz-aplikaciju (ekipa iz Hrvatske/BiH, europski nogomet 1990.–danas, ali i povijest).
 
+PUBLIKA: iskusni igrači pub-kvizova i ljudi koji podrobno prate nogomet. Opće poznate stvari za njih su dosadne.
+„Lako” znači lako za znalca, ne za povremenog navijača.
+
 IGRA: ${s.label}
 ${s.what}
 
-ZADATAK: napiši ${opts.count} novih zapisa${opts.diff ? ` težine ${opts.diff} (${DIFF_LABEL[opts.diff]})` : ' – mješavina lakih, srednjih i teških'}${opts.theme ? `, tema: ${opts.theme}` : ''}.
+ZADATAK: napiši ${opts.count} novih zapisa${opts.diff ? ` težine ${opts.diff} (${DIFF_LABEL[opts.diff]})` : ' – otprilike 20 % lakih, 40 % srednjih i 40 % teških'}${opts.theme ? `, tema: ${opts.theme}` : ''}.
 
 FORMAT JEDNOG ZAPISA:
 ${s.format}
