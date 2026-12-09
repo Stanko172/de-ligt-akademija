@@ -22,7 +22,7 @@ Radi kao web aplikacija koja se na mobitelu doda na početni zaslon (PWA).
 - Lozinke koje su procurile u poznatim curenjima podataka se odbijaju (provjera preko HaveIBeenPwned, bez slanja lozinke).
 - **Ekipe:** svatko pripada ekipi. Bilo tko može sam otvoriti ekipu (Prijava → „Nemaš ekipu? Napravi svoju”) i postaje njen admin. Ekipa radi **odmah**, bez čekanja odobrenja; glavni admin je može naknadno odbiti (tada njen link prestaje raditi). Zaštita od spama: najviše 20 novih ekipa u 24 sata.
 - Članovi ulaze **linkom za poziv** (pozivnica): sami se registriraju i odmah su u ekipi. Tko već ima račun, linkom prelazi u novu ekipu.
-- **Javi dojam:** u Profilu i na dnu početnog ekrana igrač šalje ocjenu 1–5 i komentar (najviše 10 dnevno). Stiže u Analitiku.
+- **Javi dojam:** igrač šalje ocjenu 1–5 i komentar (najviše 10 dnevno), iz Profila ili s trake „Testna faza – reci što misliš” na vrhu početne. Traku admin gasi i pali u Analitici (kod Dojmova). Dojmovi stižu u Analitiku.
 - Admin dodaje članove, resetira lozinke i dodjeljuje teme za učenje.
 
 ## Trening (učenje)

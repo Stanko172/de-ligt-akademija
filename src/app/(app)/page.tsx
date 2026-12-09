@@ -9,13 +9,14 @@ import { DAILY_COUNT, myPlay } from '@/lib/daily-quiz';
 import { myDuels } from '@/lib/duels';
 import { localDay, rankDay } from '@/lib/league';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { isTestPhase } from '@/lib/settings';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Pocetna() {
   const { supabase, profile } = await requireMember();
   const today = localDay();
-  const [done, days, daily, duels, week, stats, teamToday] = await Promise.all([
+  const [done, days, daily, duels, week, stats, teamToday, testPhase] = await Promise.all([
     attemptsToday(supabase, profile.id),
     myStreak(supabase, profile.id),
     myPlay(profile.id, today),
@@ -25,6 +26,7 @@ export default async function Pocetna() {
     profile.team_id
       ? createAdminClient().from('daily_plays').select('day,user_id,score,finished_at').eq('day', today).eq('team_id', profile.team_id).not('finished_at', 'is', null)
       : Promise.resolve({ data: [] as { day: string; user_id: string; score: number; finished_at: string }[] }),
+    isTestPhase(),
   ]);
   const trainLeft = Math.max(0, DAILY_SIZE - done);
   const trainDone = trainLeft === 0;
@@ -53,6 +55,16 @@ export default async function Pocetna() {
 
   return (
     <div className="stagger flex flex-col gap-7">
+      {testPhase && (
+        <Link href="/dojam?od=/" className="card card-link flex items-center gap-3 border border-red/30 px-4 py-3 text-text">
+          <span aria-hidden className="text-[22px]">🧪</span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="text-[15px] font-semibold">Testna faza – reci što misliš</span>
+            <span className="text-[13px] text-muted">Što valja, što ne valja, što fali. Treba 30 sekundi.</span>
+          </span>
+          <span className="shrink-0 rounded-full bg-red px-3.5 py-2 text-[13px] font-bold text-white">Javi dojam</span>
+        </Link>
+      )}
       <header className="flex items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
           <span className="text-[14px] text-muted">{dateLabel.charAt(0).toUpperCase() + dateLabel.slice(1)}</span>
@@ -139,9 +151,6 @@ export default async function Pocetna() {
           )}
         </div>
       </div>
-      <p className="text-center text-[14px] text-muted">
-        Aplikacija je u testiranju. <Link href="/dojam?od=/" className="font-semibold">Javi dojam →</Link>
-      </p>
     </div>
   );
 }

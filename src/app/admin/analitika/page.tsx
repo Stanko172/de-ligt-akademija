@@ -5,7 +5,8 @@ import { insights, type Analytics } from '@/lib/analytics-insights';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { EmptyState, PageHeader, Pill, SectionTitle } from '../_components/ui';
 import { ActiveChart } from './ActiveChart';
-import { markFeedbackSeen, setTeamDemo } from './actions';
+import { markFeedbackSeen, setTeamDemo, toggleTestPhase } from './actions';
+import { isTestPhase } from '@/lib/settings';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,7 +56,10 @@ export default async function Analitika({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const days = PERIODS.includes(Number(sp.dana) as (typeof PERIODS)[number]) ? Number(sp.dana) : 30;
   const demo = sp.demo === '1';
-  const { data, error } = await createAdminClient().rpc('admin_analytics', { p_days: days, p_demo: demo });
+  const [{ data, error }, testPhase] = await Promise.all([
+    createAdminClient().rpc('admin_analytics', { p_days: days, p_demo: demo }),
+    isTestPhase(),
+  ]);
   if (error || !data) return <EmptyState title="Analitika se nije učitala" text={error?.message} />;
   const a = data as Analytics;
   const { kpi } = a;
@@ -200,6 +204,13 @@ export default async function Analitika({ searchParams }: { searchParams: Promis
           count={kpi.feedback_new || null}
           actions={kpi.feedback_new > 0 ? <form action={markFeedbackSeen.bind(null, null)}><button className="btn-ghost btn-xs">Označi sve pročitano</button></form> : undefined}
         >Dojmovi</SectionTitle>
+        <div className="card flex flex-wrap items-center gap-3 p-4">
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="text-[15px] font-semibold">Traka „Testna faza – Javi dojam” na vrhu početne</span>
+            <span className="text-[13px] text-muted">{testPhase ? 'Uključena: svi je vide na početnom ekranu.' : 'Ugašena: dojam se i dalje može poslati iz Profila.'}</span>
+          </span>
+          <form action={toggleTestPhase.bind(null, !testPhase)}><button className={testPhase ? 'btn-ghost btn-sm' : 'btn-primary btn-sm'}>{testPhase ? 'Ugasi' : 'Uključi'}</button></form>
+        </div>
         {a.feedback.length ? (
           <ul className="flex flex-col gap-2.5">
             {a.feedback.map((f) => (
