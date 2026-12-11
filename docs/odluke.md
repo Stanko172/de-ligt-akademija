@@ -7,6 +7,8 @@ Kad se odluka promijeni, stara se ne briše: označi se kao zamijenjena i doda s
 
 ## 11. 12. 2026.
 
+**AI procjena težine se pokreće gumbom, ne sama.** Admin želi sam odlučiti kad AI radi (zamjenjuje automatsko pokretanje čim je admin u panelu).
+
 **Uživo = vidiš protivnika.** Traka s protivnikovim rezultatom bila je samo u penalima; bez nje „uživo” u ostalim igrama nema smisla. Sad je u svim igrama.
 
 **Raspucavanje završava čim je odlučeno** (kao na terenu), a ne nakon obaveznih 5 serija.

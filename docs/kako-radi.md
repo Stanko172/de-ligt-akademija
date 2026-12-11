@@ -115,7 +115,7 @@ Sve igre se igraju **sam** ili **1 na 1** (izazov ili uživo kad je suigrač onl
 - Svako pitanje i svaki sadržaj ima **rejting težine**.
 - Model je Elo/Rasch: šansa za točan odgovor ovisi o razlici razine i težine. 1100 = tipičan iskusni kvizaš.
 - Nakon odgovora se pomiču i razina igrača i težina pitanja, ali samo kod **prvog susreta** s tim pitanjem.
-- **Početnu težinu** procijeni AI („koliki postotak znalaca to zna”) **sam, čim stigne novi sadržaj** (pitanja i zapisi igara iz bilo kojeg izvora) i admin je u panelu – u kutu piše „AI procjenjuje težinu novog sadržaja…”. Bez gumba i prekidača. Poslije je odgovori igrača sami ispravljaju. Viša ili niža se ne procjenjuje (težina = razlika brojeva).
+- **Početnu težinu** procijeni AI („koliki postotak znalaca to zna”) **kad admin to pokrene**: u kutu admin panela piše „N bez procjene težine” s gumbom **Procijeni** (vrijedi za pitanja i zapise igara iz bilo kojeg izvora). Dok procjena ne prođe, igre koriste težinu iz oznake 1–5. Poslije je odgovori igrača sami ispravljaju. Viša ili niža se ne procjenjuje (težina = razlika brojeva).
 - Igre biraju sadržaj **oko tvoje razine**, s malim rasponom lakših i težih.
   - U dvobojima se bira oko prosjeka oba igrača.
   - Dnevni kviz je fiksan za sve.
@@ -183,7 +183,7 @@ Limiti postoje samo na igrama koje troše AI. Ostalo je neograničeno.
 | Ponedjeljak 4:00 (+ nastavci do 7:00) | AI generator pitanja – **samo ako je uključen prekidač** u AI generatoru |
 | Svaki dan 18:00 | Večernji podsjetnik (bez AI-ja) i brisanje događaja analitike starijih od 180 dana |
 
-Nijedan zakazani posao koji troši AI ne radi bez uključenog prekidača. Ono što radi samo kad je admin u panelu: procjena težine novog sadržaja (bilo koja stranica admina). Bingo provjera ide samo nakon AI generiranja ili kad je Claude pokrene za igrače iz chata.
+Nijedan zakazani posao koji troši AI ne radi bez uključenog prekidača. Procjenu težine novog sadržaja admin pokreće gumbom „Procijeni” u kutu admin panela. Bingo provjera ide samo nakon AI generiranja ili kad je Claude pokrene za igrače iz chata.
 
 Vrijeme je UTC.
 
