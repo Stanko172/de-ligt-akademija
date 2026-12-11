@@ -1,7 +1,7 @@
 # Kako De Ligt Akademija radi
 
 Pregled cijele aplikacije: što radi i po kojim pravilima. Razlozi za važne odluke su u [odluke.md](odluke.md).
-Zadnje ažurirano: 11. 12. 2026. (Izbriši u sadržaju igara)
+Zadnje ažurirano: 11. 12. 2026. (Bingo bez mrtvih karata)
 
 ## Ukratko
 
@@ -84,7 +84,7 @@ Sve igre se igraju **sam** ili **1 na 1** (izazov ili uživo kad je suigrač onl
 | 📅 Redoslijed | 5 rundi po 4 događaja; teže = događaji bliže u vremenu. |
 | 🕵️ Uljez | 10 rundi, koji od 4 ne pripada; nakon svake objašnjenje. |
 | 🧩 Veze | 16 pojmova u 4 skupine, najviše 4 greške. Igra se kao ostale igre (iz Igara, koliko god puta): svaki put slagalica koju igrač još nije igrao, oko njegove razine; kad odigra sve, dobiva onu najdavnije igranu. Nema više „Veze dana” na Kvizu. |
-| 🎱 Bingo | Igrači jedan po jedan na ploču 4×4 (klub, liga, reprezentacija, trofej, pozicija); 22 karte, 1 džoker. |
+| 🎱 Bingo | Igrači jedan po jedan na ploču 4×4 (klub, liga, reprezentacija, trofej, pozicija); 22 karte, 1 džoker. Svaka karta koja se pokaže paše u bar jedno još otvoreno polje (ako nema takve, igra završava). |
 | 🔗 Lanac | Poveži dva igrača preko suigrača (isti klub ili reprezentacija u isto vrijeme); 3 runde po 2 min, kraći lanac = više bodova. |
 | 🔥 Preživljavanje | Pitanja sve teža, jedan krivi = kraj. |
 | 🔎 Pogodi karijeru | Klubovi se otkrivaju jedan po jedan; ranije = više bodova; 5 igrača po igri. |

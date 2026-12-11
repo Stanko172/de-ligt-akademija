@@ -413,7 +413,8 @@ function bingoBoard(everyone: Item[], level = BASE_SKILL): number[] {
     };
     if (!cells.every((_, ci) => tryCell(ci, new Set()))) continue;
     const must = [...owner.keys()];
-    const extra = order.filter((it) => !owner.has(it.id)).slice(0, BINGO_DECK - must.length).map((it) => it.id);
+    // i ostale karte moraju pasati bar u jedno polje ploče (inače su „mrtve” karte)
+    const extra = order.filter((it) => !owner.has(it.id) && cells.some((ci) => fits(it, ci))).slice(0, BINGO_DECK - must.length).map((it) => it.id);
     return [...cells.map((ci) => -(ci + 1)), ...shuffle([...must, ...extra])];
   }
   return [];
@@ -488,9 +489,23 @@ export async function bingoMove(userId: string, runId: number, pos: number, cell
   }
   const next = pos + 1;
   const count = Object.keys(filled).length;
+  // sljedeća karta mora pasati u bar jedno još otvoreno polje: prvu takvu iz ostatka špila dovedi naprijed
+  const stillOpen = cells.filter((_, i) => filled[i] === undefined).map((ci) => BINGO_CATS[ci].key);
+  let ids = run.question_ids as number[];
+  let playable = true;
+  if (count < BINGO_CELLS && next < deck.length) {
+    const rest = await itemsById(deck.slice(next));
+    const j = deck.findIndex((id, k) => k >= next && tagsOf(rest.get(id)).some((t) => stillOpen.includes(t)));
+    if (j < 0) playable = false;
+    else if (j > next) {
+      const d = [...deck];
+      [d[next], d[j]] = [d[j], d[next]];
+      ids = [...cells.map((ci) => -(ci + 1)), ...d];
+    }
+  }
   const score = bingoScore(count, deck.length - next);
   const state = { cells: filled, wild, misses, last };
-  if (count >= BINGO_CELLS || next >= deck.length) {
+  if (count >= BINGO_CELLS || next >= deck.length || !playable) {
     // težina ploče = prosjek igrača u špilu (poznatiji = lakše)
     const { data: dr } = await db().from('game_items').select('rating,difficulty').in('id', deck);
     const avg = (dr ?? []).reduce((a, r) => a + (r.rating ?? itemPrior(r.difficulty)), 0) / Math.max(1, dr?.length ?? 1);
@@ -498,7 +513,7 @@ export async function bingoMove(userId: string, runId: number, pos: number, cell
     const record = await finish(run, score, { state, current_index: next });
     return { ...(await bingoView(userId, runId))!, record };
   }
-  await db().from('solo_runs').update({ state, score, current_index: next, q_started_at: null }).eq('id', runId).eq('current_index', pos);
+  await db().from('solo_runs').update({ state, score, current_index: next, q_started_at: null, question_ids: ids }).eq('id', runId).eq('current_index', pos);
   return { ...(await bingoView(userId, runId))!, record: false };
 }
 
