@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { DIFF_LABEL } from '@/lib/game-content';
-import { deleteDrafts, setItemDifficulty, setItemStatus } from '../actions';
+import { deleteItems, setItemDifficulty, setItemStatus } from '../actions';
 
 type Item = { id: number; status: 'active' | 'draft' | 'archived'; difficulty: number; source: string; title: string; sub: string };
 const STATUS = [
@@ -74,7 +74,7 @@ export function ItemList({ game, items, showDiff, status, diff, q, counts, base,
             <>
               {status !== 'active' && <button type="button" disabled={pending} onClick={() => run(() => setItemStatus(game, ids, 'active'))} className="btn-primary btn-xs">{status === 'archived' ? 'Vrati' : 'Objavi'}</button>}
               {status !== 'archived' && <button type="button" disabled={pending} onClick={() => run(() => setItemStatus(game, ids, 'archived'))} className="btn-ghost btn-xs">Arhiviraj</button>}
-              {status === 'draft' && <button type="button" disabled={pending} onClick={() => { if (confirm(`Obrisati ${ids.length} skica? Ovo se ne može vratiti.`)) run(() => deleteDrafts(game, ids)); }} className="btn-ghost btn-xs text-red-text">Obriši</button>}
+              <button type="button" disabled={pending} onClick={() => { if (confirm(`Izbrisati ${ids.length} zapisa? Ovo se ne može vratiti.`)) run(() => deleteItems(game, ids)); }} className="btn-ghost btn-xs text-red-text">Izbriši</button>
             </>
           )}
         </div>
@@ -98,7 +98,9 @@ export function ItemList({ game, items, showDiff, status, diff, q, counts, base,
                     {[1, 2, 3].map((d) => <option key={d} value={d}>{DIFF_LABEL[d]}</option>)}
                   </select>
                 )}
-                {i.status === 'draft' && <button type="button" disabled={pending} onClick={() => run(() => setItemStatus(game, [i.id], 'active'))} className="btn-primary btn-xs">Objavi</button>}
+                {i.status !== 'active' && <button type="button" disabled={pending} onClick={() => run(() => setItemStatus(game, [i.id], 'active'))} className="btn-primary btn-xs">{i.status === 'archived' ? 'Vrati' : 'Objavi'}</button>}
+                {i.status !== 'archived' && <button type="button" disabled={pending} onClick={() => run(() => setItemStatus(game, [i.id], 'archived'))} className="btn-ghost btn-xs">Arhiviraj</button>}
+                <button type="button" disabled={pending} onClick={() => { if (confirm('Izbrisati ovaj zapis? Ovo se ne može vratiti.')) run(() => deleteItems(game, [i.id])); }} className="btn-ghost btn-xs text-red-text">Izbriši</button>
               </span>
             </li>
           ))}

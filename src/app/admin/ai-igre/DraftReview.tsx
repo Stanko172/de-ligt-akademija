@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
-import { deleteDrafts, setItemStatus } from '../igre/actions';
+import { deleteItems, setItemStatus } from '../igre/actions';
 
 export type DraftRow = {
   id: number;
@@ -34,7 +34,7 @@ export function DraftReview({ rows }: { rows: DraftRow[] }) {
   const publish = (ids: number[]) => run(() => Promise.all(byGame(ids).map(([g, list]) => setItemStatus(g, list, 'active'))));
   const remove = (ids: number[]) => {
     if (!confirm(`Obrisati ${ids.length} skica? Ovo se ne može vratiti.`)) return;
-    run(() => Promise.all(byGame(ids).map(([g, list]) => deleteDrafts(g, list))));
+    run(() => Promise.all(byGame(ids).map(([g, list]) => deleteItems(g, list))));
   };
   const toggle = (id: number) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const ids = [...sel];

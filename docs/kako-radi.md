@@ -1,7 +1,7 @@
 # Kako De Ligt Akademija radi
 
 Pregled cijele aplikacije: što radi i po kojim pravilima. Razlozi za važne odluke su u [odluke.md](odluke.md).
-Zadnje ažurirano: 11. 12. 2026. (uživo traka u svim igrama, raspucavanje do odluke)
+Zadnje ažurirano: 11. 12. 2026. (Izbriši u sadržaju igara)
 
 ## Ukratko
 
@@ -161,7 +161,7 @@ Limiti postoje samo na igrama koje troše AI. Ostalo je neograničeno.
 ## Admin (Upravljanje)
 
 - Pregled (s analitikom u karticama), Baza pitanja (sve radnje uz pitanje, „Reci AI-ju”, „Isprobaj u treningu”), Prijave, AI generator, AI pamćenje, Materijal za AI (prezentacije), Ekipe, Članovi.
-- **Sadržaj igara** (izbornik Ekipa): sve igre s listama (50 po stranici), filtrima, objavom i arhivom.
+- **Sadržaj igara** (izbornik Ekipa): sve igre s listama (50 po stranici), filtrima, objavom i arhivom. Svaki zapis ima Arhiviraj i Izbriši (trajno, uz potvrdu), pojedinačno i za odabrane.
 - **AI za igre** (izbornik AI):
   - ✦ Generiraj s AI (igra, koliko, težina, tema);
   - **Za pregled**: skice svih igara (objavi / obriši, pojedinačno ili odabrane) i Bingo igrači na pregledu;

@@ -91,11 +91,11 @@ export async function setItemDifficulty(game: string, id: number, difficulty: nu
   done(game);
 }
 
-/** Skice koje ne želiš – briše ih (samo skice; objavljeno se arhivira, jer ga igre možda koriste). */
-export async function deleteDrafts(game: string, ids: number[]) {
+/** Trajno briše zapise (bilo kojeg statusa). Admin potvrđuje u pregledniku. */
+export async function deleteItems(game: string, ids: number[]) {
   await requireAdmin();
   if (!ids.length) return;
-  await createAdminClient().from('game_items').delete().in('id', ids.slice(0, 1000)).eq('status', 'draft');
+  await createAdminClient().from('game_items').delete().in('id', ids.slice(0, 1000)).eq('game', game);
   done(game);
 }
 

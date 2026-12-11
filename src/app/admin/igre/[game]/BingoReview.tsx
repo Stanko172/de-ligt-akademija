@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useTransition } from 'react';
 import { BINGO_CATS } from '@/lib/bingo';
-import { acceptWiki, recheckPlayer, setItemStatus } from '../actions';
+import { acceptWiki, deleteItems, recheckPlayer, setItemStatus } from '../actions';
 
 type Row = { id: number; name: string; reason: string; title: string | null; wiki: string[] | null; wikidata: string[] | null; tags: string[] | null };
 const label = (code: string) => BINGO_CATS.find((c) => c.key === `club:${code}`)?.label ?? code;
@@ -40,6 +40,7 @@ export function BingoReview({ rows }: { rows: Row[] }) {
                 {r.tags?.some((t) => t.startsWith('nat:')) && <button type="button" disabled={pending} onClick={() => run(() => acceptWiki(r.id))} className="btn-primary btn-xs">Prihvati Wikipediju</button>}
                 <button type="button" disabled={pending} onClick={() => run(() => recheckPlayer(r.id))} className="btn-ghost btn-xs">Provjeri ponovno</button>
                 <button type="button" disabled={pending} onClick={() => run(() => setItemStatus('bingo', [r.id], 'archived'))} className="btn-ghost btn-xs">Arhiviraj</button>
+                <button type="button" disabled={pending} onClick={() => { if (confirm('Izbrisati ovog igrača? Ovo se ne može vratiti.')) run(() => deleteItems('bingo', [r.id])); }} className="btn-ghost btn-xs text-red-text">Izbriši</button>
               </div>
             </li>
           );
