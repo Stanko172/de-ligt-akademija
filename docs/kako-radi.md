@@ -194,7 +194,7 @@ Vrijeme je UTC.
   - Vercel (regija dub1), projekt `de-ligt-akademija`;
   - Anthropic API za AI.
 - Repo: `github.com/Stanko172/de-ligt-akademija`. Push na `main` se sam objavljuje (oko 2 min).
-- **Baza:** migracije su u `supabase/migrations/` (redom). Prava pristupa su izričita za `authenticated` i `service_role`.
+- **Baza:** migracije su u `supabase/migrations/` (redom). Prava pristupa su izričita za `authenticated` i `service_role`. Pitanja (s odgovorima) član nikad ne čita izravno, nego samo preko servera; u igrama se odgovori ne šalju pregledniku dok igrač ne odgovori.
 - **Tajne** (ključevi, CRON_SECRET, VAPID) su samo u Vercelu. Nikad se ne pišu u kod, chat ni dokumente.
 - **Važne datoteke u `src/lib/`:**
 

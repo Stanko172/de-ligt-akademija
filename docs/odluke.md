@@ -7,8 +7,8 @@ Kad se odluka promijeni, stara se ne briše: označi se kao zamijenjena i doda s
 
 ## 11. 12. 2026.
 
-**Članovi nemaju izravan pristup bazi (samo preko servera).**
-QA pregled: s javnim ključem i svojim tokenom član je mogao pročitati sve odgovore iz baze pitanja ili upisati lažne pokušaje. Aplikacija to nikad ne koristi (sve ide preko servera), pa su ta prava ukinuta (migracija 0026). Admin zadržava pristup.
+**Članovi ne mogu izravno čitati tablicu pitanja (odgovore).**
+QA pregled: s javnim ključem i svojim tokenom član je mogao pročitati sve odgovore i tako varati u penalima, dnevnom kvizu i dvobojima. Trening i početna sad čitaju pitanja preko servera, a pravo čitanja je ukinuto (migracija 0028). Prvi pokušaj (0026) ukinuo je i ostala prava, ali ih trening, početna, profil i ekipa koriste, pa su vraćena (0027).
 
 **Poziv uživo vrijedi 2 minute svugdje.**
 Skočni prozor je trajao 60 s, obavijest je govorila 2 minute, a prelazak u običan izazov je bio nakon 3 minute – zbunjujuće.
