@@ -22,7 +22,7 @@ export type CheckResponse = {
 export async function judgeAnswer(questionId: number, typed: string): Promise<CheckResponse> {
   const me = await getMe();
   if (!me) throw new Error('Nisi prijavljen');
-  const { data: q } = await me.supabase.from('questions').select(QUESTION_FIELDS).eq('id', questionId).single<Question>();
+  const { data: q } = await createAdminClient().from('questions').select(QUESTION_FIELDS).eq('id', questionId).single<Question>();
   if (!q) throw new Error('Pitanje ne postoji');
 
   const local = localCheck(q, typed);

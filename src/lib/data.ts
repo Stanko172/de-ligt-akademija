@@ -78,7 +78,7 @@ async function fetchAll<T>(query: (from: number, to: number) => PromiseLike<{ da
 
 // pitanja s oznakom "provjeri točnost" ne idu u trening dok ih generator ne provjeri
 async function allActiveLite(sb: SupabaseClient) {
-  return fetchAll<QuestionLite>((a, b) => sb.from('questions').select('id,topics,format,created_at,published_at,rating,difficulty').eq('status', 'active').or('quality.is.null,quality->>verdict.neq.sumnjivo').order('id').range(a, b));
+  return fetchAll<QuestionLite>((a, b) => createAdminClient().from('questions').select('id,topics,format,created_at,published_at,rating,difficulty').eq('status', 'active').or('quality.is.null,quality->>verdict.neq.sumnjivo').order('id').range(a, b));
 }
 
 /** Koliko pitanja u treningu ima svaki format (za ciljani trening po formatu). */
@@ -147,7 +147,8 @@ export async function buildTraining(
   });
   if (!picks.length) return { questions: [], doneToday };
 
-  const { data } = await sb.from('questions').select(QUESTION_FIELDS).in('id', picks.map((p) => p.id));
+  // pitanja (s odgovorima) čita server; članovi nemaju izravno pravo čitanja tablice pitanja
+  const { data } = await createAdminClient().from('questions').select(QUESTION_FIELDS).eq('status', 'active').in('id', picks.map((p) => p.id));
   const byId = new Map(((data ?? []) as Question[]).map((q) => [q.id, q]));
   return {
     questions: picks.flatMap((p) => (byId.has(p.id) ? [{ ...byId.get(p.id)!, reason: p.reason }] : [])),
