@@ -53,9 +53,9 @@ Igrač vidi broj za jedan pojam i pogađa je li broj sljedećeg pojma iz iste ka
 **Payload:** `{ "cat": "šifra kategorije", "label": "pojam", "value": broj, "title"?: "naslov nove kategorije", "unit"?: "jedinica", "more"?: "Više", "less"?: "Manje" }`
 
 **Pravila:**
-- Postojeće kategorije: "lp" (Naslovi prvaka Europe), "zlatna" (Zlatne lopte), "sp" (Naslovi prvaka svijeta), "osnovan" (Godina osnutka kluba). Za novu kategoriju smisli kratku šifru i u SVAKI zapis te kategorije stavi "title" i "unit" (po želji "more"/"less", npr. "Kasnije"/"Ranije" za godine).
+- Postojeće kategorije: "osnovan" (Godina osnutka kluba), "stadion" (Kapacitet stadiona), "zkop" (Golovi dobitnika Zlatne kopačke u sezoni), "repgolsv" (Golovi za reprezentaciju (umirovljeni)), "repgol" (Golovi za Hrvatsku), "repnast" (Nastupi za Hrvatsku). Za novu kategoriju smisli kratku šifru i u SVAKI zapis te kategorije stavi "title" i "unit" (po želji "more"/"less", npr. "Kasnije"/"Ranije" za godine).
 - Brojevi moraju biti točni i provjerljivi, stanje zaključno s 2025. (za stvari koje se mijenjaju napiši to u "title").
-- Jedna kategorija treba barem 15 pojmova s raznolikim brojevima (ne svi 1 ili 2).
+- Jedna kategorija treba barem 15 pojmova s raznolikim brojevima. Kategorije s malim brojevima (naslovi i trofeji 1–5, npr. naslovi LP, Zlatne lopte, naslovi SP) se ne koriste: previše jednakih, a općepoznate su. Za igrače koji još igraju brojevi se mijenjaju – uzimaj umirovljene.
 - Za znalce su najbolje kategorije s BLISKIM brojevima: nastupi za reprezentaciju, golovi za reprezentaciju, golovi ili nastupi u LP, kapacitet stadiona, nastupi u ligi za klub. Ne iznosi transfera (izvori se ne slažu). Brojke se uzimaju s Wikipedije.
 
 **Težina:** Težina se ne upisuje – ovdje je težina razlika između dva broja (igra je sama slaže).

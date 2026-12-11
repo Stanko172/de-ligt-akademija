@@ -7,6 +7,8 @@ Kad se odluka promijeni, stara se ne briše: označi se kao zamijenjena i doda s
 
 ## 11. 12. 2026.
 
+**Viša ili niža teža.** Bila je prelagana: kategorije s malim brojevima (naslovi LP, Zlatne lopte, naslovi SP) imale su puno jednakih (jednako je uvijek točno) i općepoznate brojke. Te kategorije se arhiviraju; dolaze kapaciteti stadiona, golovi dobitnika Zlatne kopačke, golovi za reprezentaciju (umirovljeni) i više Hrvata. Igra kreće oko razine igrača (ne 250 ispod), par s istim brojem se ne nudi, 10 s po odluci (umjesto 15). Iznosi transfera i dalje ne (izvori se ne slažu).
+
 **AI procjena težine se pokreće gumbom, ne sama.** Admin želi sam odlučiti kad AI radi (zamjenjuje automatsko pokretanje čim je admin u panelu).
 
 **Uživo = vidiš protivnika.** Traka s protivnikovim rezultatom bila je samo u penalima; bez nje „uživo” u ostalim igrama nema smisla. Sad je u svim igrama.

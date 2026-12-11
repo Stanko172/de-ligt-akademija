@@ -11,10 +11,12 @@ export const DIFF_LABEL: Record<number, string> = { 1: 'Lako', 2: 'Srednje', 3: 
 
 /** Kategorije za Višu ili nižu koje igra već poznaje; nove se mogu dodati s naslovom i jedinicom. */
 export const HOL_BUILTIN: Record<string, { title: string; unit: string; more: string; less: string }> = {
-  lp: { title: 'Naslovi prvaka Europe', unit: 'naslova LP', more: 'Više', less: 'Manje' },
-  zlatna: { title: 'Zlatne lopte', unit: 'Zlatnih lopti', more: 'Više', less: 'Manje' },
-  sp: { title: 'Naslovi prvaka svijeta', unit: 'naslova SP', more: 'Više', less: 'Manje' },
   osnovan: { title: 'Godina osnutka kluba', unit: 'osnovan', more: 'Kasnije', less: 'Ranije' },
+  stadion: { title: 'Kapacitet stadiona', unit: 'mjesta', more: 'Više', less: 'Manje' },
+  zkop: { title: 'Golovi dobitnika Zlatne kopačke u sezoni', unit: 'golova u ligi', more: 'Više', less: 'Manje' },
+  repgolsv: { title: 'Golovi za reprezentaciju (umirovljeni)', unit: 'golova za reprezentaciju', more: 'Više', less: 'Manje' },
+  repgol: { title: 'Golovi za Hrvatsku', unit: 'golova za reprezentaciju', more: 'Više', less: 'Manje' },
+  repnast: { title: 'Nastupi za Hrvatsku', unit: 'nastupa za reprezentaciju', more: 'Više', less: 'Manje' },
 };
 
 const NAT = BINGO_CATS.filter((c) => c.group === 'nat').map((c) => c.key.slice(4));
@@ -59,7 +61,7 @@ export const CONTENT: Record<ContentGame, Spec> = {
     rules: [
       `Postojeće kategorije: ${Object.entries(HOL_BUILTIN).map(([k, v]) => `"${k}" (${v.title})`).join(', ')}. Za novu kategoriju smisli kratku šifru i u SVAKI zapis te kategorije stavi "title" i "unit" (po želji "more"/"less", npr. "Kasnije"/"Ranije" za godine).`,
       'Brojevi moraju biti točni i provjerljivi, stanje zaključno s 2025. (za stvari koje se mijenjaju napiši to u "title").',
-      'Jedna kategorija treba barem 15 pojmova s raznolikim brojevima (ne svi 1 ili 2).',
+      'Jedna kategorija treba barem 15 pojmova s raznolikim brojevima. Kategorije s malim brojevima (naslovi i trofeji 1–5, npr. naslovi LP, Zlatne lopte, naslovi SP) se ne koriste: previše jednakih, a općepoznate su. Za igrače koji još igraju brojevi se mijenjaju – uzimaj umirovljene.',
       'Za znalce su najbolje kategorije s BLISKIM brojevima: nastupi za reprezentaciju, golovi za reprezentaciju, golovi ili nastupi u LP, kapacitet stadiona, nastupi u ligi za klub. Ne iznosi transfera (izvori se ne slažu). Brojke se uzimaju s Wikipedije.',
     ],
     difficulty: 'Težina se ne upisuje – ovdje je težina razlika između dva broja (igra je sama slaže).',

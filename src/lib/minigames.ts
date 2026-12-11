@@ -15,7 +15,7 @@ export type MiniGame = 'visanize' | 'redoslijed' | 'uljez' | 'veze' | 'bingo' | 
 
 const db = () => createAdminClient();
 
-export const HOL_MS = 15000;
+export const HOL_MS = 10000;
 export const ORDER_MS = 45000;
 export const ODD_MS = 15000;
 export const ORDER_ROUNDS = 5;
@@ -71,14 +71,17 @@ export async function pickMiniContent(game: MiniGame, forDuel = false, level = B
     const cats = [...counts.entries()].filter(([, n]) => n >= 8).map(([c]) => c);
     if (!cats.length) return [];
     const cat = cats[Math.floor(Math.random() * cats.length)];
-    // niz u kojem su parovi sve bliži (teži): rampa težine para od (razina − 250) do (razina + 300)
+    // niz u kojem su parovi sve bliži (teži): rampa težine para od (razina − 50) do (razina + 400) – za znalce odmah ozbiljno
     const pool = shuffle(all.filter((i) => i.payload.cat === cat));
     const seq: Item[] = [pool.shift()!];
     const n = pool.length;
     for (let k = 0; pool.length; k++) {
-      const t = level - 250 + (550 * k) / Math.max(1, n - 1);
+      const t = level - 50 + (450 * k) / Math.max(1, n - 1);
       const prev = seq[seq.length - 1].payload.value as number;
-      const scored = pool.map((it, idx) => ({ idx, d: Math.abs(pairRating(prev, it.payload.value as number, cat) - t) + (it.payload.value === prev ? 400 : 0) }));
+      // par s istim brojem se ne nudi (jednako bi uvijek bilo točno)
+      const options = pool.map((it, idx) => ({ it, idx })).filter((o) => o.it.payload.value !== prev);
+      if (!options.length) break;
+      const scored = options.map(({ it, idx }) => ({ idx, d: Math.abs(pairRating(prev, it.payload.value as number, cat) - t) }));
       scored.sort((a, b) => a.d - b.d);
       const pickIdx = scored[Math.floor(Math.random() * Math.min(3, scored.length))].idx;
       seq.push(pool.splice(pickIdx, 1)[0]);

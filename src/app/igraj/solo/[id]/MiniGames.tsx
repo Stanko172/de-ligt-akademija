@@ -124,7 +124,7 @@ export function HigherLower({ runId, back, fresh }: { runId: number; back: strin
   };
   const left = useClock(v && !v.done && !reveal && !chosen ? v.remainingMs : null, () => guess('isteklo'));
 
-  if (!started) return <Intro back={back} eyebrow="⬆️ Viša ili niža" title="Više ili manje?" rules={['Vidiš broj za prvi pojam – je li drugi veći ili manji?', 'Ista kategorija cijelu igru, 15 sekundi po odluci.', 'Jednako se računa kao pogodak. Prva greška – kraj.']} onStart={() => setStarted(true)} />;
+  if (!started) return <Intro back={back} eyebrow="⬆️ Viša ili niža" title="Više ili manje?" rules={['Vidiš broj za prvi pojam – je li drugi veći ili manji?', 'Ista kategorija cijelu igru, 10 sekundi po odluci.', 'Parovi su sve bliži. Prva greška – kraj.']} onStart={() => setStarted(true)} />;
   if (!v) return <Spinner />;
   if (v.done) {
     return (

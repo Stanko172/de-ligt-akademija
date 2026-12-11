@@ -80,7 +80,7 @@ Sve igre se igraju **sam** ili **1 na 1** (izazov ili uživo kad je suigrač onl
 |---|---|
 | ⚽ Penali | 5 pitanja, točan = gol; neriješeno → raspucavanje (najviše 5 serija, gotovo čim u istoj seriji jedan zabije, a drugi promaši). Samo 1 na 1. |
 | ⏱ 60 sekundi | Nabroji što više u minuti na temu. Točno +1, netočno −1 (ne ispod 0). AI sudac provjeri na kraju. Može vlastita tema. |
-| ⬆️ Viša ili niža | Je li sljedeći broj veći ili manji; 15 s po odluci, do prve greške. Težina = koliko su brojevi blizu. |
+| ⬆️ Viša ili niža | Je li sljedeći broj veći ili manji; 10 s po odluci, do prve greške. Težina = koliko su brojevi blizu; kreće odmah oko tvoje razine i parovi su sve bliži; par s istim brojem se ne nudi. |
 | 📅 Redoslijed | 5 rundi po 4 događaja; teže = događaji bliže u vremenu. |
 | 🕵️ Uljez | 10 rundi, koji od 4 ne pripada; nakon svake objašnjenje. |
 | 🧩 Veze | 16 pojmova u 4 skupine, najviše 4 greške. Igra se kao ostale igre (iz Igara, koliko god puta): svaki put slagalica koju igrač još nije igrao, oko njegove razine; kad odigra sve, dobiva onu najdavnije igranu. Nema više „Veze dana” na Kvizu. |

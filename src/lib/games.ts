@@ -16,7 +16,7 @@ export type GameMeta = {
 export const GAMES: GameMeta[] = [
   { id: 'penali', label: 'Penali', icon: '⚽', desc: '5 pitanja, točan odgovor je gol', rules: ['Oboje pucate ista pitanja, svako ima svoj sat.', 'Neriješeno ide na raspucavanje.'], solo: false, duel: true, unit: 'golova' },
   { id: 'sezdeset', label: '60 sekundi', icon: '⏱', desc: 'Nabroji što više u minuti', rules: ['Biraš temu (ili upišeš svoju).', 'Točno +1, netočno −1 – AI sudac provjeri na kraju.'], solo: true, duel: true, unit: 'bodova' },
-  { id: 'visanize', label: 'Viša ili niža', icon: '⬆️', desc: 'Više ili manje? Niz do prve greške', rules: ['Vidiš broj za prvi pojam, pogađaš je li sljedeći veći ili manji.', '15 sekundi po odluci, kraj kod prve greške.'], solo: true, duel: true, unit: 'zaredom' },
+  { id: 'visanize', label: 'Viša ili niža', icon: '⬆️', desc: 'Više ili manje? Niz do prve greške', rules: ['Vidiš broj za prvi pojam, pogađaš je li sljedeći veći ili manji.', '10 sekundi po odluci, kraj kod prve greške.'], solo: true, duel: true, unit: 'zaredom' },
   { id: 'redoslijed', label: 'Redoslijed', icon: '📅', desc: 'Složi događaje po vremenu', rules: ['5 rundi po 4 događaja.', 'Bod za svaki događaj na pravom mjestu.'], solo: true, duel: true, unit: 'od 20' },
   { id: 'uljez', label: 'Uljez', icon: '🕵️', desc: 'Koji od 4 ne pripada?', rules: ['10 rundi, 15 sekundi svaka.', 'Nakon svake vidiš zašto.'], solo: true, duel: true, unit: 'od 10' },
   { id: 'bingo', label: 'Bingo', icon: '🎱', desc: 'Igrač po igrač na ploču 4×4', rules: ['Igrači dolaze jedan po jedan – stavi ga u polje kojem pripada.', 'Krivo polje ili preskok troše kartu. Jedan džoker po igri.', 'Popuni svih 16 polja s 22 karte.'], solo: true, duel: true, unit: 'polja' },
