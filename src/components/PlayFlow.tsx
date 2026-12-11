@@ -218,6 +218,8 @@ export function PlayFlow({
         <p className="max-w-[340px] text-[16px] leading-relaxed text-text-soft">
           {style === 'survival'
             ? goals >= 15 ? 'Nevjerojatan niz!' : goals >= 8 ? 'Odličan niz. Može li bolje?' : goals >= 3 ? 'Solidno. Probaj ponovno!' : 'Kratko je trajalo. Revanš?'
+            : style === 'penalty' && title === 'Raspucavanje'
+            ? 'Raspucavanje je gotovo – pogledaj tko je slavio.'
             : style === 'penalty'
             ? goals >= 4 ? 'Hladna glava s bijele točke.' : goals >= 2 ? 'Solidno. Sad čekamo protivnika.' : 'Vratar je danas bio raspoložen.'
             : goals === n ? 'Savršeno! Sve točno.' : goals >= n * 0.7 ? 'Odlično odigrano.' : goals >= n * 0.4 ? 'Solidno. Sutra još bolje.' : 'Težak dan. Sutra je novi kviz.'}
