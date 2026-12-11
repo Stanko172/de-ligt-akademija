@@ -39,5 +39,5 @@ export function LiveBar({ duelId, opponent, total, floating, scoreAtEnd }: { due
     </div>
   );
   if (!floating) return bar;
-  return <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+8px)] z-50 mx-auto w-fit max-w-[92vw] bg-bg/80 rounded-full">{bar}</div>;
+  return <div data-live-float className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+8px)] z-50 mx-auto w-fit max-w-[92vw] bg-bg/80 rounded-full">{bar}</div>;
 }

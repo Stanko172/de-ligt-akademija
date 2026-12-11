@@ -204,3 +204,8 @@
 @media (pointer: coarse) {
   input:not([type='checkbox']):not([type='radio']), textarea, select { font-size: max(16px, 1em); }
 }
+
+/* Igra uživo: plutajuća traka protivnika na dnu – odmakni gumbe igre da ih ne prekriva */
+body:has([data-live-float]) .min-h-dvh {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 56px) !important;
+}
