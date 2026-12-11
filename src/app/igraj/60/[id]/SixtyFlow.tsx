@@ -126,7 +126,6 @@ export function SixtyFlow({ duelId, autoStart = false , solo = false}: { duelId:
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted">Zadatak</span>
               <h1 className="h-display text-[21px] leading-snug">{task.prompt}</h1>
-              {task.example && <p className="text-[13px] text-muted">{task.example}</p>}
             </div>
           </header>
           <form onSubmit={add} className="flex gap-2">

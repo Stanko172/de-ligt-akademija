@@ -188,7 +188,6 @@ export function GamePicker({ members, sixtyLeft, me, records }: { members: Membe
                     <input type="radio" name="topic" checked={task === t.id} onChange={() => setTask(t.id)} className="sr-only" />
                     <span className="flex min-w-0 flex-1 flex-col leading-snug">
                       <span className="text-[15px] font-semibold">{t.prompt}</span>
-                      {t.example && <span className="text-[12px] text-muted">{t.example}</span>}
                     </span>
                   </label>
                 ))}
