@@ -1,7 +1,7 @@
 # Kako De Ligt Akademija radi
 
 Pregled cijele aplikacije: što radi i po kojim pravilima. Razlozi za važne odluke su u [odluke.md](odluke.md).
-Zadnje ažurirano: 11. 12. 2026. (Bingo bez mrtvih karata)
+Zadnje ažurirano: 11. 12. 2026. (Viša ili niža: sredina težine)
 
 ## Ukratko
 

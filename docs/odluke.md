@@ -7,6 +7,8 @@ Kad se odluka promijeni, stara se ne briše: označi se kao zamijenjena i doda s
 
 ## 11. 12. 2026.
 
+**Viša ili niža: sredina.** Nakon pooštravanja bila je preteška (parovi odmah preblizu, čista sreća). Rampa sad kreće 250 ispod razine igrača i do 25. para raste do 150 iznad (zamjenjuje „kreće oko razine” niže).
+
 **Bingo bez mrtvih karata.** Prije je 6 od 22 karte bilo nasumično pa su se pojavljivali igrači koji ne pašu nigdje (npr. Kurányi uz ploču bez Njemačke/Schalkea), što je izgledalo kao greška. Sad svaka karta u špilu paše u bar jedno polje ploče, a sljedeća karta se uvijek bira tako da paše u neko još otvoreno polje. Ako takve više nema, igra završava.
 
 **Viša ili niža teža.** Bila je prelagana: kategorije s malim brojevima (naslovi LP, Zlatne lopte, naslovi SP) imale su puno jednakih (jednako je uvijek točno) i općepoznate brojke. Te kategorije se arhiviraju; dolaze kapaciteti stadiona, golovi dobitnika Zlatne kopačke, golovi za reprezentaciju (umirovljeni) i više Hrvata. Igra kreće oko razine igrača (ne 250 ispod), par s istim brojem se ne nudi, 10 s po odluci (umjesto 15). Iznosi transfera i dalje ne (izvori se ne slažu).

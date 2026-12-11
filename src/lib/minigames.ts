@@ -71,12 +71,12 @@ export async function pickMiniContent(game: MiniGame, forDuel = false, level = B
     const cats = [...counts.entries()].filter(([, n]) => n >= 8).map(([c]) => c);
     if (!cats.length) return [];
     const cat = cats[Math.floor(Math.random() * cats.length)];
-    // niz u kojem su parovi sve bliži (teži): rampa težine para od (razina − 50) do (razina + 400) – za znalce odmah ozbiljno
+    // niz u kojem su parovi sve bliži (teži): rampa težine para od (razina − 250) do (razina + 150) – lagan početak, pa sve bliže
     const pool = shuffle(all.filter((i) => i.payload.cat === cat));
     const seq: Item[] = [pool.shift()!];
     const n = pool.length;
     for (let k = 0; pool.length; k++) {
-      const t = level - 50 + (450 * k) / Math.max(1, n - 1);
+      const t = level - 250 + (400 * Math.min(k, 25)) / 25;
       const prev = seq[seq.length - 1].payload.value as number;
       // par s istim brojem se ne nudi (jednako bi uvijek bilo točno)
       const options = pool.map((it, idx) => ({ it, idx })).filter((o) => o.it.payload.value !== prev);
