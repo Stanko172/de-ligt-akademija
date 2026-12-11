@@ -77,7 +77,8 @@ export async function startSolo(userId: string, teamId: number | null, game: Sol
   const { data, error } = await db().from('solo_runs').insert({ user_id: userId, team_id: teamId, game, question_ids: ids, duel_id: duel?.id ?? null }).select('id').single();
   if ((error || !data) && duel) {
     // dvostruki dodir: drugi zahtjev je već otvorio igru za ovaj dvoboj – samo nastavi u njoj
-    const { data: again } = await db().from('solo_runs').select('id').eq('duel_id', duel.id).eq('user_id', userId).maybeSingle();
+    // drugačiji upit od provjere na vrhu: isti GET bi React u renderu stranice vratio iz memorije (prazno)
+    const { data: again } = await db().from('solo_runs').select('id,duel_id').eq('user_id', userId).eq('duel_id', duel.id).maybeSingle();
     if (again) return { id: again.id as number };
   }
   if (error || !data) return { error: 'Igra se nije mogla pokrenuti.' };
