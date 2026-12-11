@@ -1,7 +1,7 @@
 # Kako De Ligt Akademija radi
 
 Pregled cijele aplikacije: što radi i po kojim pravilima. Razlozi za važne odluke su u [odluke.md](odluke.md).
-Zadnje ažurirano: 11. 12. 2026. (poziv uživo 2 min, QA popravci)
+Zadnje ažurirano: 11. 12. 2026. (uživo traka u svim igrama, raspucavanje do odluke)
 
 ## Ukratko
 
@@ -78,7 +78,7 @@ Sve igre se igraju **sam** ili **1 na 1** (izazov ili uživo kad je suigrač onl
 
 | Igra | Ukratko |
 |---|---|
-| ⚽ Penali | 5 pitanja, točan = gol; neriješeno → raspucavanje (5). Samo 1 na 1. |
+| ⚽ Penali | 5 pitanja, točan = gol; neriješeno → raspucavanje (najviše 5 serija, gotovo čim u istoj seriji jedan zabije, a drugi promaši). Samo 1 na 1. |
 | ⏱ 60 sekundi | Nabroji što više u minuti na temu. Točno +1, netočno −1 (ne ispod 0). AI sudac provjeri na kraju. Može vlastita tema. |
 | ⬆️ Viša ili niža | Je li sljedeći broj veći ili manji; 15 s po odluci, do prve greške. Težina = koliko su brojevi blizu. |
 | 📅 Redoslijed | 5 rundi po 4 događaja; teže = događaji bliže u vremenu. |
@@ -90,6 +90,7 @@ Sve igre se igraju **sam** ili **1 na 1** (izazov ili uživo kad je suigrač onl
 | 🔎 Pogodi karijeru | Klubovi se otkrivaju jedan po jedan; ranije = više bodova; 5 igrača po igri. |
 | 📋 Imenuj postavu | 11 igrača u 2 minute. |
 
+- **Uživo:** oba igrača kreću u isto vrijeme i cijelo vrijeme vide traku s protivnikovim rezultatom i stanjem (u svim igrama; kod 60 sekundi rezultat se vidi kad AI ocijeni). Raspucavanje poslije penala uživo ostaje uživo.
 - Izazovi istječu nakon 7 dana. Započet a nedovršen dvoboj se tada zatvara s postojećim rezultatom.
 - Poziv uživo vrijedi 2 minute (skočni prozor, obavijest i prelazak u običan izazov imaju isti rok); prije toga postaje običan izazov ako protivnik klikne „Ne sad”.
 - **Letvica za novi sadržaj:** lako = ~70 % ekipe zna, srednje = ~50 %, teško = 15–30 %. Općepoznate stvari su zabranjene, a fokus su sva razdoblja od 1990. do danas (novije dublje ispod površine), kultni igrači i niže lige; Hrvati i regija otprilike četvrtina do trećina, ostalo strano (detalji u [sadrzaj-igara.md](sadrzaj-igara.md)). Sadržaj koji piše Claude u chatu admin prvo pregleda u tablici (Claude Sheets: Odluka Dodaj / Izmijeni / Odbaci + Komentar), pa se tek onda upiše.

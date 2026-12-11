@@ -36,7 +36,7 @@ const UI: Record<Verdict, { label: string; color: string; seg: string; icon: str
 /** Igra s odbrojavanjem (dnevni kviz, penali, kviz ekipe):
  *  uvod → 3-2-1 → pitanja jedno po jedno sa servera → završni ekran. Sat kreće tek kad igrač pritisne „Kreni”. */
 export function PlayFlow({
-  title,
+  title: titleProp,
   open,
   answer,
   doneHref,
@@ -61,6 +61,8 @@ export function PlayFlow({
   aside?: React.ReactNode;
 }) {
   const router = useRouter();
+  // naslov iz prvog prikaza: osvježenje stranice na kraju igre (npr. dvoboj prelazi u raspucavanje) ne smije promijeniti naslov odigrane faze
+  const [title] = useState(titleProp);
   const [phase, setPhase] = useState<'intro' | 'countdown' | 'play' | 'summary'>(intro && fresh ? 'intro' : 'play');
   const [count, setCount] = useState(3);
   const [cur, setCur] = useState<Extract<Open, { index: number }> | null>(null);

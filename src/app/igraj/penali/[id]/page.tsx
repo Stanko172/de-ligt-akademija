@@ -30,10 +30,10 @@ export default async function Penali({ params, searchParams }: { params: Promise
       doneLabel="Rezultat dvoboja"
       exitHref={`/igre/${id}`}
       aside={live ? <LiveBar duelId={id} opponent={oppName} total={sudden ? (d.sudden_ids?.length ?? 5) : (d.question_ids?.length ?? 5)} /> : undefined}
-      fresh={live ? false : sudden ? !(mine?.sudden?.length) && !mine?.q_started_at : !mine}
+      fresh={sudden ? !(mine?.sudden?.length) && !mine?.q_started_at : live ? false : !mine}
       intro={
         sudden
-          ? { eyebrow: '⚽ Raspucavanje', title: 'Neriješeno. Idemo na raspucavanje!', rules: ['5 pitanja, isto kao i protivnik.', 'Pobjeđuje tko prvi zabije kad drugi promaši.'], cta: 'Na bijelu točku' }
+          ? { eyebrow: '⚽ Raspucavanje', title: 'Neriješeno. Idemo na raspucavanje!', rules: ['Ista pitanja kao protivnik, najviše 5.', 'Čim u istoj seriji jedan zabije, a drugi promaši – gotovo.'], cta: 'Na bijelu točku' }
           : { eyebrow: '⚽ Penali', title: '5 pitanja. Točan odgovor je gol.', rules: ['Protivnik puca ista pitanja – rezultat vidiš kad oboje odigrate.', 'Svaki penal ima svoj sat.', 'Neriješeno ide na raspucavanje.'], cta: 'Na bijelu točku' }
       }
     />

@@ -57,14 +57,28 @@ export async function answerTeamQuiz(quizId: number, index: number, typed: strin
 export async function liveStatus(duelId: number) {
   const id = await myId();
   const profile = { id };
-  const { getDuel, duelPlays } = await import('@/lib/duels');
+  const { getDuel, duelPlays, isRunKind } = await import('@/lib/duels');
+  const { createAdminClient } = await import('@/lib/supabase/admin');
   // polling svake 2 s: dvoboj i igre paralelno, bez upita za profil
-  const [d, plays] = await Promise.all([getDuel(duelId), duelPlays(duelId)]);
+  const [d, plays, runs] = await Promise.all([
+    getDuel(duelId),
+    duelPlays(duelId),
+    createAdminClient().from('solo_runs').select('user_id,score,current_index,finished_at').eq('duel_id', duelId).then((r) => r.data ?? []),
+  ]);
   if (!d || (d.challenger !== profile.id && d.opponent !== profile.id)) return null;
   const view = (uid: string | null) => {
+    // run-igre (Preživljavanje, Veze, Viša ili niža…) imaju napredak u solo_runs
+    if (isRunKind(d.kind)) {
+      const r = runs.find((x) => x.user_id === uid);
+      return { played: r?.current_index ?? 0, score: r?.score ?? 0, done: !!r?.finished_at, started: !!r };
+    }
     const p = plays.find((x) => x.user_id === uid);
-    const answers = (p?.answers ?? []) as { verdict?: string }[];
-    return { played: answers.length, score: p?.score ?? 0, done: !!p?.finished_at };
+    const sudden = d.status === 'sudden' && !!p?.finished_at;
+    const list = ((sudden ? p?.sudden : p?.answers) ?? []) as { verdict?: string }[];
+    // raspucavanje: broje se golovi iz raspucavanja; 60 sekundi: bodovi se znaju tek na kraju
+    const score = sudden ? list.filter((x) => x.verdict === 'correct').length : p?.score ?? 0;
+    const done = sudden ? list.length >= 5 || d.status !== 'sudden' : !!p?.finished_at;
+    return { played: list.length, score, done, started: !!p };
   };
   const other = d.challenger === profile.id ? d.opponent : d.challenger;
   return { me: view(profile.id), opp: view(other), status: d.status };

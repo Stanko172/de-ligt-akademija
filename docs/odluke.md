@@ -7,6 +7,12 @@ Kad se odluka promijeni, stara se ne briše: označi se kao zamijenjena i doda s
 
 ## 11. 12. 2026.
 
+**Uživo = vidiš protivnika.** Traka s protivnikovim rezultatom bila je samo u penalima; bez nje „uživo” u ostalim igrama nema smisla. Sad je u svim igrama.
+
+**Raspucavanje završava čim je odlučeno** (kao na terenu), a ne nakon obaveznih 5 serija.
+
+**Kašnjenje odgovora iza osvježavanja trake (0,2–1 s) ostaje** – ne utječe na bodove ni rok.
+
 **Članovi ne mogu izravno čitati tablicu pitanja (odgovore).**
 QA pregled: s javnim ključem i svojim tokenom član je mogao pročitati sve odgovore i tako varati u penalima, dnevnom kvizu i dvobojima. Trening i početna sad čitaju pitanja preko servera, a pravo čitanja je ukinuto (migracija 0028). Prvi pokušaj (0026) ukinuo je i ostala prava, ali ih trening, početna, profil i ekipa koriste, pa su vraćena (0027).
 

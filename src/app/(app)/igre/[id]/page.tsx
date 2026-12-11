@@ -30,7 +30,8 @@ export default async function Duel({ params, searchParams }: { params: Promise<{
   const run = isRunKind(d.kind);
   const meta = gameMeta(d.kind);
   const title = meta?.label ?? 'Dvoboj';
-  const playHref = hrefFor(d.kind, d.id);
+  // dvoboj uživo (npr. raspucavanje poslije penala) ostaje uživo – s trakom protivnikova rezultata
+  const playHref = hrefFor(d.kind, d.id) + (d.live && d.live_start_at ? '?uzivo=1' : '');
   const myTurn = d.status !== 'done' && (!mine?.finished_at || (d.status === 'sudden' && (mine.sudden?.length ?? 0) < SUDDEN));
   const link = `${siteUrl()}/izazov/${d.code}`;
   const showTheirs = both || d.status === 'done';

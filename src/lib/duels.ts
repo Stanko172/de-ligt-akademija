@@ -249,8 +249,13 @@ export async function answerDuelQuestion(userId: string, duelId: number, index: 
   const { data: upd } = await db().from('duel_plays').update(patch).eq('duel_id', duelId).eq('user_id', userId).eq('q_started_at', p.q_started_at).select('duel_id');
   if (!upd?.length) return null;
   await rate(userId, 'quiz', 'q', q.id, verdictY(g.verdict));
-  if (finishedStage) await resolveDuel(duelId);
-  return { verdict: g.verdict, points: goal, score: (patch.score as number) ?? p.score, reason: 'reason' in g ? g.reason : undefined, byAi: g.byAi, listHits: 'listHits' in g ? g.listHits : undefined, question: q, finished: finishedStage, timedOut };
+  let finished = finishedStage;
+  if (finishedStage || st.phase === 'sudden') {
+    await resolveDuel(duelId);
+    // raspucavanje je možda odlučeno prije 5. penala
+    if (!finished) finished = (await getDuel(duelId))?.status === 'done';
+  }
+  return { verdict: g.verdict, points: goal, score: (patch.score as number) ?? p.score, reason: 'reason' in g ? g.reason : undefined, byAi: g.byAi, listHits: 'listHits' in g ? g.listHits : undefined, question: q, finished, timedOut };
 }
 
 /** Promjena rejtinga nakon završenog dvoboja (jednom po dvoboju; protiv istog protivnika najviše 2 dnevno). */
@@ -335,13 +340,14 @@ export async function resolveDuel(duelId: number) {
     await db().from('duels').update({ status: 'sudden' }).eq('id', duelId).eq('status', 'open');
     return;
   }
-  // raspucavanje: oba moraju odigrati svih 5; pobjeđuje tko prvi zabije kad drugi promaši
-  if (a.sudden.length < SUDDEN || b.sudden.length < SUDDEN) return;
-  for (let k = 0; k < SUDDEN; k++) {
+  // raspucavanje: pucaju se parovi redom; čim u istom paru jedan zabije a drugi promaši – gotovo (kao na terenu)
+  const pairs = Math.min(a.sudden.length, b.sudden.length);
+  for (let k = 0; k < pairs; k++) {
     const ga = a.sudden[k]?.verdict === 'correct';
     const gb = b.sudden[k]?.verdict === 'correct';
     if (ga !== gb) return done(ga ? a.user_id : b.user_id);
   }
+  if (a.sudden.length < SUDDEN || b.sudden.length < SUDDEN) return;
   return done(null);
 }
 
