@@ -1,7 +1,7 @@
 # Kako De Ligt Akademija radi
 
 Pregled cijele aplikacije: što radi i po kojim pravilima. Razlozi za važne odluke su u [odluke.md](odluke.md).
-Zadnje ažurirano: 9. 12. 2026. (AI pamćenje do 100 pravila)
+Zadnje ažurirano: 11. 12. 2026. (poziv uživo 2 min, QA popravci)
 
 ## Ukratko
 
@@ -91,7 +91,7 @@ Sve igre se igraju **sam** ili **1 na 1** (izazov ili uživo kad je suigrač onl
 | 📋 Imenuj postavu | 11 igrača u 2 minute. |
 
 - Izazovi istječu nakon 7 dana. Započet a nedovršen dvoboj se tada zatvara s postojećim rezultatom.
-- Poziv uživo bez odaziva postaje običan izazov nakon 3 min (ili kad protivnik klikne „Ne sad”).
+- Poziv uživo vrijedi 2 minute (skočni prozor, obavijest i prelazak u običan izazov imaju isti rok); prije toga postaje običan izazov ako protivnik klikne „Ne sad”.
 - **Letvica za novi sadržaj:** lako = ~70 % ekipe zna, srednje = ~50 %, teško = 15–30 %. Općepoznate stvari su zabranjene, a fokus su sva razdoblja od 1990. do danas (novije dublje ispod površine), kultni igrači i niže lige; Hrvati i regija otprilike četvrtina do trećina, ostalo strano (detalji u [sadrzaj-igara.md](sadrzaj-igara.md)). Sadržaj koji piše Claude u chatu admin prvo pregleda u tablici (Claude Sheets: Odluka Dodaj / Izmijeni / Odbaci + Komentar), pa se tek onda upiše.
 - Sadržaj mini igara (Viša ili niža, Redoslijed, Uljez, Veze, Bingo, Lanac) je u tablici `game_items`. Kako se dodaje: [sadrzaj-igara.md](sadrzaj-igara.md). Novi sadržaj je uvijek **skica** dok ga admin ne objavi u „AI za igre”.
 - Teme za 60 sekundi koje predloži AI u adminu su skice („AI prijedlozi – čekaju pregled”). Vlastite teme igrača se odobre odmah, ali ne ulaze u nasumični izbor drugima.

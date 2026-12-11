@@ -75,6 +75,11 @@ export async function startSolo(userId: string, teamId: number | null, game: Sol
   const ids = duel ? duel.question_ids : await pickContent(game, false, await skillOf(userId, domainOf(game)), userId);
   if (!ids.length) return { error: 'Nema dovoljno pitanja za ovu igru.' };
   const { data, error } = await db().from('solo_runs').insert({ user_id: userId, team_id: teamId, game, question_ids: ids, duel_id: duel?.id ?? null }).select('id').single();
+  if ((error || !data) && duel) {
+    // dvostruki dodir: drugi zahtjev je već otvorio igru za ovaj dvoboj – samo nastavi u njoj
+    const { data: again } = await db().from('solo_runs').select('id').eq('duel_id', duel.id).eq('user_id', userId).maybeSingle();
+    if (again) return { id: again.id as number };
+  }
   if (error || !data) return { error: 'Igra se nije mogla pokrenuti.' };
   return { id: data.id as number };
 }

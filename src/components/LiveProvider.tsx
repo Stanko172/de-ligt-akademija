@@ -59,10 +59,10 @@ export function LiveProvider({ channel, me, children }: { channel: string | null
     decline: (i) => ch.current?.send({ type: 'broadcast', event: 'decline', payload: i }),
   }), [online]);
 
-  // poziv istječe nakon 60 s
+  // poziv istječe nakon 2 min (isto kao obavijest i prelazak u običan izazov)
   useEffect(() => {
     if (!incoming) return;
-    const t = setTimeout(() => { dismissed.current.add(incoming.duelId); setIncoming(null); }, 60000);
+    const t = setTimeout(() => { dismissed.current.add(incoming.duelId); setIncoming(null); }, 120000);
     if ('vibrate' in navigator) navigator.vibrate([60, 60, 60]);
     return () => clearTimeout(t);
   }, [incoming]);

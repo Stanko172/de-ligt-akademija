@@ -5,6 +5,16 @@ Kad se odluka promijeni, stara se ne briše: označi se kao zamijenjena i doda s
 
 ---
 
+## 11. 12. 2026.
+
+**Članovi nemaju izravan pristup bazi (samo preko servera).**
+QA pregled: s javnim ključem i svojim tokenom član je mogao pročitati sve odgovore iz baze pitanja ili upisati lažne pokušaje. Aplikacija to nikad ne koristi (sve ide preko servera), pa su ta prava ukinuta (migracija 0026). Admin zadržava pristup.
+
+**Poziv uživo vrijedi 2 minute svugdje.**
+Skočni prozor je trajao 60 s, obavijest je govorila 2 minute, a prelazak u običan izazov je bio nakon 3 minute – zbunjujuće.
+
+**AI sudac i u dvobojima pamti prihvaćene odgovore.** Admin je odlučio da ostane kako je.
+
 ## 9. 12. 2026.
 
 **Kreće se od nule: obrisani svi testni korisnici i njihova aktivnost.**

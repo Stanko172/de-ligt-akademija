@@ -16,6 +16,8 @@ export const SUDDEN = 5;
 export const SIXTY_MS = 60000;
 /** Koliko igara s AI provjerom (60 sekundi) igrač smije započeti dnevno. */
 export const AI_GAMES_PER_DAY = 10;
+/** Koliko dugo vrijedi poziv uživo (skočni prozor, obavijest, prelazak u običan izazov). */
+export const LIVE_INVITE_MS = 120000;
 
 export type Kind = 'penali' | 'sezdeset' | 'prezivljavanje' | 'karijera' | 'toplista' | 'visanize' | 'redoslijed' | 'uljez' | 'veze' | 'bingo' | 'lanac';
 /** Igre koje se igraju kroz "solo" motor (svaki igrač ima svoj run s istim sadržajem). */
@@ -470,8 +472,8 @@ export const EXPIRE_MS = 7 * 86400000;
 export async function myDuels(userId: string) {
   const { data } = await db().from('duels').select('*').or(`challenger.eq.${userId},opponent.eq.${userId}`).eq('solo', false).order('created_at', { ascending: false }).limit(60);
   const duels = (data ?? []) as Duel[];
-  // poziv uživo na koji nitko nije došao u 3 minute postaje običan izazov
-  const stale = duels.filter((d) => d.live && !d.live_start_at && Date.now() - new Date(d.created_at).getTime() > 180000);
+  // poziv uživo na koji nitko nije došao u 2 minute postaje običan izazov
+  const stale = duels.filter((d) => d.live && !d.live_start_at && Date.now() - new Date(d.created_at).getTime() > LIVE_INVITE_MS);
   if (stale.length) {
     await db().from('duels').update({ live: false }).in('id', stale.map((d) => d.id));
     for (const d of stale) d.live = false;

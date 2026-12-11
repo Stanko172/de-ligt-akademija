@@ -151,7 +151,7 @@ async function startClock(run: Run) {
 
 async function finish(run: Run, score: number, patch: Record<string, unknown>) {
   const { data } = await db().from('solo_runs').update({ ...patch, score, q_started_at: null, finished_at: new Date().toISOString() }).eq('id', run.id).is('finished_at', null).select('id');
-  if (!data?.length) return false;
+  if (!data?.length) return null; // već završeno (dvoklik, drugi tab)
   return finishRun(run, score);
 }
 
@@ -202,14 +202,19 @@ export async function holGuess(userId: string, runId: number, index: number, gue
   const late = Date.now() - new Date(run.q_started_at).getTime() > HOL_MS + GRACE_MS;
   const ok = !late && guess !== 'isteklo' && (bv === av || (guess === 'vise' ? bv > av : bv < av));
   const answers = [...(run.answers as unknown[]), { a: a.label, b: b.label, av, bv, ok, late: late || guess === 'isteklo' }];
-  await rate(userId, 'visanize', 'g', null, ok ? 1 : 0, pairRating(av, bv, a.cat as string));
   const score = run.score + (ok ? 1 : 0);
   const last = index + 2 >= run.question_ids.length;
+  const myRating = () => rate(userId, 'visanize', 'g', null, ok ? 1 : 0, pairRating(av, bv, a.cat as string));
   if (!ok || last) {
     const record = await finish(run, score, { answers, current_index: index + 1 });
+    if (record === null) return holView(userId, runId); // dvoklik: odgovor je već upisan
+    await myRating();
     return { ok, late, bv, score, finished: true, record };
   }
-  await db().from('solo_runs').update({ answers, score, current_index: index + 1, q_started_at: null }).eq('id', runId).eq('current_index', index);
+  // uvjet na current_index: dvoklik ne broji isti odgovor (ni razinu) dvaput
+  const { data: upd } = await db().from('solo_runs').update({ answers, score, current_index: index + 1, q_started_at: null }).eq('id', runId).eq('current_index', index).select('id');
+  if (!upd?.length) return holView(userId, runId);
+  await myRating();
   return { ok, late, bv, score, finished: false, record: false };
 }
 
